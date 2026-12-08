@@ -1,0 +1,215 @@
+@import "tailwindcss";
+
+:root {
+  /* Sprout Cozy 2D Palette (Zero #000000) */
+  --cozy-cream: #FFF8E7;
+  --cozy-cream-stripe: #F5ECD3;
+  --cozy-card: #FFFDF5;
+  --cozy-card-butter: #FFF4CC;
+  --cozy-card-mint: #E4F5E1;
+  --cozy-card-peach: #FDE8E1;
+  --cozy-card-sky: #E1F2FE;
+
+  --cozy-wood: #E8C59E;
+  --cozy-wood-deep: #D5A876;
+  --cozy-fox: #E87A3E;
+  --cozy-fox-hover: #D6692F;
+  --cozy-sprout: #4CAF50;
+  --cozy-sprout-hover: #3F9A43;
+  --cozy-ink: #4A2E1B;
+  --cozy-ink-soft: #755038;
+  --cozy-danger: #E85D4A;
+
+  /* Borders, Radii & Hard Tactile Shadows */
+  --border-cozy: 3px solid var(--cozy-ink);
+  --border-cozy-thin: 2.5px solid var(--cozy-ink);
+  --shadow-card: 0 4px 0 var(--cozy-ink);
+  --shadow-btn: 0 4px 0 var(--cozy-ink);
+  --shadow-btn-sm: 0 3px 0 var(--cozy-ink);
+
+  /* Typography */
+  --font-display: "Fredoka", "Nunito", system-ui, sans-serif;
+  --font-sans: "Nunito", "Fredoka", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    min-height: 100dvh;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    background-color: var(--cozy-cream);
+    color: var(--cozy-ink);
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sprout Cozy 2D Primitives */
+.cozy-wall-bg {
+  background-color: var(--cozy-cream);
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--cozy-cream) 0 32px,
+    var(--cozy-cream-stripe) 32px 64px
+  );
+}
+
+.cozy-card {
+  background-color: var(--cozy-card);
+  color: var(--cozy-ink);
+  border: 3px solid var(--cozy-ink);
+  border-radius: 20px;
+  box-shadow: 0 4px 0 var(--cozy-ink);
+}
+
+.cozy-card-wood {
+  background-color: var(--cozy-wood);
+  color: var(--cozy-ink);
+  border: 3px solid var(--cozy-ink);
+  border-radius: 20px;
+  box-shadow: 0 4px 0 var(--cozy-ink);
+}
+
+.cozy-btn {
+  border: 2.5px solid var(--cozy-ink);
+  border-radius: 14px;
+  box-shadow: 0 4px 0 var(--cozy-ink);
+  transition: transform 90ms ease, box-shadow 90ms ease, background-color 140ms ease;
+}
+
+.cozy-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--cozy-ink);
+}
+
+.cozy-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--cozy-ink);
+}
+
+.cozy-btn:focus-visible {
+  outline: 3px solid var(--cozy-fox);
+  outline-offset: 2px;
+}
+
+.cozy-btn-sm {
+  border: 2.5px solid var(--cozy-ink);
+  border-radius: 12px;
+  box-shadow: 0 3px 0 var(--cozy-ink);
+  transition: transform 90ms ease, box-shadow 90ms ease, background-color 140ms ease;
+}
+
+.cozy-btn-sm:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--cozy-ink);
+}
+
+.cozy-title-stroke {
+  font-family: var(--font-display);
+  color: #FFFDF5;
+  -webkit-text-stroke: 4px var(--cozy-ink);
+  paint-order: stroke fill;
+}
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes cozyPetalDrift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translate3d(8px, -12px, 0) rotate(14deg);
+    opacity: 1;
+  }
+}
+
+@keyframes boardShake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-4px, 2px, 0);
+  }
+  40% {
+    transform: translate3d(4px, -2px, 0);
+  }
+  60% {
+    transform: translate3d(-3px, -2px, 0);
+  }
+  80% {
+    transform: translate3d(3px, 2px, 0);
+  }
+}
+
+@keyframes hintPulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 3.6s ease-in-out infinite;
+}
+
+.animate-firefly {
+  animation: cozyPetalDrift 4.4s ease-in-out infinite;
+}
+
+.animate-board-shake {
+  animation: boardShake 220ms ease-out;
+}
+
+.animate-hint-pulse {
+  animation: hintPulse 1.1s ease-in-out infinite;
+}
+
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-firefly,
+  .animate-board-shake,
+  .animate-hint-pulse {
+    animation: none !important;
+  }
+}

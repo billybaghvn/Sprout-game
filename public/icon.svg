@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <clipPath id="rounded-frame">
+      <rect x="16" y="16" width="480" height="480" rx="108" />
+    </clipPath>
+    <pattern id="cream-stripes" width="64" height="512" patternUnits="userSpaceOnUse">
+      <rect width="32" height="512" fill="#FFF8E7" />
+      <rect x="32" width="32" height="512" fill="#F5ECD3" />
+    </pattern>
+  </defs>
+
+  <!-- Warm Cream Striped Background -->
+  <g clip-path="url(#rounded-frame)">
+    <rect x="0" y="0" width="512" height="512" fill="url(#cream-stripes)" />
+    <!-- Subtle sunlit pastel circle behind Sprout -->
+    <circle cx="256" cy="272" r="196" fill="#FFF4CC" stroke="#4A2E1B" stroke-width="12" />
+    <!-- Cute collar/shoulders hint at bottom -->
+    <ellipse cx="256" cy="456" rx="136" ry="74" fill="#E87A3E" stroke="#4A2E1B" stroke-width="14" />
+    <ellipse cx="256" cy="466" rx="76" ry="44" fill="#FCECD4" />
+
+    <!-- Ears -->
+    <path d="M138 228 L104 114 L216 174 Z" fill="#E87A3E" stroke="#4A2E1B" stroke-width="14" stroke-linejoin="round" />
+    <path d="M150 210 L130 148 L194 180 Z" fill="#F9C7A8" />
+    <path d="M374 228 L408 114 L296 174 Z" fill="#E87A3E" stroke="#4A2E1B" stroke-width="14" stroke-linejoin="round" />
+    <path d="M362 210 L382 148 L318 180 Z" fill="#F9C7A8" />
+
+    <!-- Head -->
+    <ellipse cx="256" cy="274" rx="142" ry="114" fill="#E87A3E" stroke="#4A2E1B" stroke-width="14" />
+    <path d="M124 288 Q256 394 388 288 Q356 374 256 384 Q156 374 124 288 Z" fill="#FCECD4" />
+
+    <!-- Acorn Cap Hat -->
+    <path d="M134 196 C142 134 196 116 256 116 C316 116 370 134 378 196 C328 170 184 170 134 196 Z" fill="#8B532D" stroke="#4A2E1B" stroke-width="13" stroke-linejoin="round" />
+    <path d="M170 162 Q256 144 342 162" stroke="#E8C59E" stroke-width="9" fill="none" stroke-linecap="round" />
+
+    <!-- Sprout Leaves on Hat -->
+    <path d="M256 116 Q262 74 270 58" stroke="#4A2E1B" stroke-width="12" stroke-linecap="round" />
+    <path d="M260 88 Q308 38 344 64 Q312 108 260 88 Z" fill="#63C76A" stroke="#4A2E1B" stroke-width="11" stroke-linejoin="round" />
+    <path d="M256 92 Q212 48 180 78 Q214 112 256 92 Z" fill="#4CAF50" stroke="#4A2E1B" stroke-width="11" stroke-linejoin="round" />
+
+    <!-- Rosy Cheeks & Nose -->
+    <ellipse cx="158" cy="298" rx="24" ry="14" fill="#F48B82" opacity="0.82" />
+    <ellipse cx="354" cy="298" rx="24" ry="14" fill="#F48B82" opacity="0.82" />
+    <ellipse cx="256" cy="292" rx="16" ry="11" fill="#4A2E1B" />
+
+    <!-- Friendly Sparkle Eyes -->
+    <circle cx="196" cy="266" r="19" fill="#4A2E1B" />
+    <circle cx="316" cy="266" r="19" fill="#4A2E1B" />
+    <circle cx="190" cy="260" r="7.5" fill="#FFF8E7" />
+    <circle cx="310" cy="260" r="7.5" fill="#FFF8E7" />
+
+    <!-- Smile -->
+    <path d="M232 314 Q244 332 256 318 Q268 332 280 314" fill="none" stroke="#4A2E1B" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  <!-- Outer Frame Stroke -->
+  <rect x="16" y="16" width="480" height="480" rx="108" stroke="#4A2E1B" stroke-width="16" />
+</svg>

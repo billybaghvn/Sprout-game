@@ -1,0 +1,512 @@
+import React, {useState} from 'react';
+import {
+  Check,
+  Coins,
+  Egg,
+  Image as ImageIcon,
+  Sliders,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import {AnimatePresence, motion} from 'motion/react';
+import {getCritterById} from '../data/creatures';
+import {t} from '../data/i18n';
+import {BACKGROUNDS, PET_EGGS} from '../data/shopAndAchievements';
+import {BackgroundId, CritterId, EggItem, PlayerSaveData} from '../types/game';
+import {soundEngine} from '../utils/audio';
+import {CozyBackdrop} from './CozyBackdrop';
+import {CritterPuppet} from './CritterPuppet';
+
+interface ShopModalProps {
+  save: PlayerSaveData;
+  onClose: () => void;
+  onBuyBackground: (bgId: BackgroundId, price: number) => boolean;
+  onEquipBackground: (target: 'home' | 'board', bgId: BackgroundId) => void;
+  onUpdateBgTuning: (patch: {backgroundDim?: number; showAmbientParticles?: boolean}) => void;
+  onHatchEgg: (egg: EggItem) => {
+    success: boolean;
+    critterId?: CritterId;
+    isNew?: boolean;
+  };
+}
+
+interface HatchCeremonyState {
+  egg: EggItem;
+  critterId: CritterId;
+  isNew: boolean;
+  tapsLeft: number;
+  revealed: boolean;
+}
+
+const EggSvg: React.FC<{
+  egg: EggItem;
+  cracks: number;
+  size?: number;
+}> = ({egg, cracks, size = 96}) => (
+  <svg
+    viewBox="0 0 120 140"
+    style={{width: size, height: size * 1.15}}
+    className="overflow-visible"
+    aria-hidden="true"
+  >
+    {/* Flat 2D Egg body with #4A2E1B outline */}
+    <ellipse cx="60" cy="130" rx="34" ry="7" fill="#4A2E1B" opacity="0.18" />
+    <path
+      d="M60 12 C90 12 104 58 102 92 C100 120 82 132 60 132 C38 132 20 120 18 92 C16 58 30 12 60 12 Z"
+      fill={egg.shellColor}
+      stroke="#4A2E1B"
+      strokeWidth="4"
+      strokeLinejoin="round"
+    />
+    {/* Flat highlight band */}
+    <path
+      d="M42 26 C31 40 26 66 28 88"
+      fill="none"
+      stroke="#FFF8E7"
+      strokeWidth="5"
+      strokeLinecap="round"
+      opacity="0.65"
+    />
+    {/* Spots */}
+    <ellipse cx="42" cy="54" rx="10" ry="7" fill={egg.spotColor} stroke="#4A2E1B" strokeWidth="2.2" transform="rotate(-20 42 54)" />
+    <circle cx="78" cy="68" r="8" fill={egg.spotColor} stroke="#4A2E1B" strokeWidth="2.2" />
+    <ellipse cx="48" cy="98" rx="11" ry="7.5" fill={egg.spotColor} stroke="#4A2E1B" strokeWidth="2.2" transform="rotate(14 48 98)" />
+    <circle cx="76" cy="108" r="6" fill={egg.spotColor} stroke="#4A2E1B" strokeWidth="2" />
+    {/* Crack Lines as player taps */}
+    {cracks >= 1 && (
+      <path
+        d="M44 68 L56 76 L50 86 L62 94"
+        fill="none"
+        stroke="#4A2E1B"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    )}
+    {cracks >= 2 && (
+      <path
+        d="M78 58 L66 72 L76 84 L62 94 L72 110"
+        fill="none"
+        stroke="#FFF8E7"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    )}
+  </svg>
+);
+
+export const ShopModal: React.FC<ShopModalProps> = ({
+  save,
+  onClose,
+  onBuyBackground,
+  onEquipBackground,
+  onUpdateBgTuning,
+  onHatchEgg,
+}) => {
+  const lang = save.language;
+  const [tab, setTab] = useState<'backgrounds' | 'eggs'>('backgrounds');
+  const [toast, setToast] = useState<string | null>(null);
+  const [ceremony, setCeremony] = useState<HatchCeremonyState | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 2600);
+  };
+
+  const handleBuyBg = (bgId: BackgroundId, price: number) => {
+    const ok = onBuyBackground(bgId, price);
+    if (!ok) {
+      soundEngine.playInvalidSwap();
+      showToast(t(lang, 'notEnoughCoins'));
+    } else {
+      soundEngine.playSpecialCreate();
+    }
+  };
+
+  const handleBuyEgg = (egg: EggItem) => {
+    const res = onHatchEgg(egg);
+    if (!res.success || !res.critterId) {
+      soundEngine.playInvalidSwap();
+      showToast(t(lang, 'notEnoughCoins'));
+      return;
+    }
+    soundEngine.playTap();
+    setCeremony({
+      egg,
+      critterId: res.critterId,
+      isNew: Boolean(res.isNew),
+      tapsLeft: 3,
+      revealed: false,
+    });
+  };
+
+  const handleTapHatchingEgg = () => {
+    if (!ceremony || ceremony.revealed) return;
+    if (ceremony.tapsLeft > 1) {
+      soundEngine.playTap();
+      setCeremony({...ceremony, tapsLeft: ceremony.tapsLeft - 1});
+    } else {
+      soundEngine.playVictory();
+      setCeremony({...ceremony, tapsLeft: 0, revealed: true});
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#4A2E1B]/55 sm:p-4"
+    >
+      <motion.div
+        initial={{opacity: 0, y: 20}}
+        animate={{opacity: 1, y: 0}}
+        transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
+        className="relative w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-[24px] sm:rounded-[24px] bg-[#FFF8E7] border-[3px] border-[#4A2E1B] text-[#4A2E1B] shadow-[0_6px_0_#4A2E1B] pb-safe"
+      >
+        {/* Header */}
+        <div className="sticky top-0 z-20 bg-[#E8C59E] border-b-[3px] border-[#4A2E1B] px-6 py-4 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="font-display text-xl font-bold truncate text-[#4A2E1B]">{t(lang, 'shopTitle')}</h2>
+              <p className="text-xs font-semibold text-[#4A2E1B]/80 mt-0.5">{t(lang, 'shopSubtitle')}</p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="min-h-[40px] px-3 rounded-xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] inline-flex items-center gap-1.5 font-mono-num text-sm font-bold text-[#4A2E1B]">
+                <Coins className="w-4 h-4 text-[#E87A3E]" strokeWidth={2.5} />
+                <span>{save.dewCoins}</span>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={t(lang, 'closeBtn')}
+                className="cozy-btn-sm min-h-[42px] min-w-[42px] flex items-center justify-center bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC] cursor-pointer"
+              >
+                <X className="w-5 h-5" strokeWidth={2.6} />
+              </button>
+            </div>
+          </div>
+
+          {/* Segmented Tab Switch */}
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#FFF8E7] border-[2.5px] border-[#4A2E1B]">
+            <button
+              type="button"
+              onClick={() => setTab('backgrounds')}
+              className={`min-h-[42px] rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                tab === 'backgrounds'
+                  ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
+                  : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
+              }`}
+            >
+              <ImageIcon className="w-4 h-4" strokeWidth={2.5} />
+              <span>{t(lang, 'tabBackgrounds')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('eggs')}
+              className={`min-h-[42px] rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                tab === 'eggs'
+                  ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
+                  : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
+              }`}
+            >
+              <Egg className="w-4 h-4" strokeWidth={2.5} />
+              <span>{t(lang, 'tabEggs')}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Warning Toast */}
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              initial={{opacity: 0, y: -8}}
+              animate={{opacity: 1, y: 0}}
+              exit={{opacity: 0}}
+              className="mx-6 mt-4 rounded-xl bg-[#FDE8E1] border-[2.5px] border-[#4A2E1B] px-4 py-2.5 text-xs font-bold text-[#9A2E20]"
+            >
+              {toast}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* TAB 1: Backgrounds & Customization */}
+        {tab === 'backgrounds' && (
+          <div className="px-6 py-5 space-y-6">
+            {/* Live Background Tuning Controls */}
+            <div className="rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] p-4 space-y-3.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#E87A3E]">
+                <Sliders className="w-4 h-4" strokeWidth={2.5} />
+                <span>{t(lang, 'bgCustomizeTitle')}</span>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span className="text-[#755038]">{t(lang, 'bgDimLabel')}</span>
+                  <span className="font-mono-num text-[#4A2E1B]">
+                    {Math.round(save.backgroundDim * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={25}
+                  max={85}
+                  value={Math.round(save.backgroundDim * 100)}
+                  onChange={(e) =>
+                    onUpdateBgTuning({backgroundDim: Number(e.target.value) / 100})
+                  }
+                  className="w-full accent-[#E87A3E] cursor-pointer"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-4 pt-1">
+                <span className="text-xs font-bold text-[#4A2E1B]">
+                  {t(lang, 'bgParticlesLabel')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateBgTuning({showAmbientParticles: !save.showAmbientParticles})
+                  }
+                  className={`cozy-btn-sm min-h-[38px] px-4 text-xs font-bold cursor-pointer ${
+                    save.showAmbientParticles
+                      ? 'bg-[#4CAF50] text-[#FFFDF5]'
+                      : 'bg-[#FFF4CC] text-[#4A2E1B]'
+                  }`}
+                >
+                  {save.showAmbientParticles ? t(lang, 'onLabel') : t(lang, 'offLabel')}
+                </button>
+              </div>
+            </div>
+
+            {/* Backgrounds Catalog */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {BACKGROUNDS.map((bg) => {
+                const owned = save.ownedBackgrounds.includes(bg.id);
+                const isHome = save.homeBackgroundId === bg.id;
+                const isBoard = save.boardBackgroundId === bg.id;
+
+                return (
+                  <div
+                    key={bg.id}
+                    className="rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] overflow-hidden flex flex-col"
+                  >
+                    <div className="relative h-32 w-full bg-[#FFF8E7] border-b-[2.5px] border-[#4A2E1B] overflow-hidden">
+                      <CozyBackdrop compact variant={bg.themeVariant} />
+                      <div className="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                        <h3 className="font-display text-xs sm:text-sm font-bold text-[#4A2E1B] bg-[#FFFDF5] border-2 border-[#4A2E1B] rounded-lg px-2.5 py-0.5 truncate">
+                          {bg.name[lang]}
+                        </h3>
+                        {!owned && (
+                          <span className="inline-flex items-center gap-1 font-mono-num text-xs font-bold text-[#4A2E1B] bg-[#FFF4CC] border-2 border-[#4A2E1B] rounded-lg px-2 py-0.5 shrink-0">
+                            <Coins className="w-3.5 h-3.5 text-[#E87A3E]" strokeWidth={2.5} />
+                            {bg.price}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 flex-1 flex flex-col justify-between gap-3">
+                      <p className="text-xs font-medium text-[#755038] leading-relaxed">
+                        {bg.description[lang]}
+                      </p>
+
+                      {!owned ? (
+                        <button
+                          type="button"
+                          onClick={() => handleBuyBg(bg.id, bg.price)}
+                          className="cozy-btn-sm w-full min-h-[44px] bg-[#E87A3E] text-[#FFFDF5] text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#D6692F] cursor-pointer"
+                        >
+                          <Coins className="w-4 h-4" strokeWidth={2.5} />
+                          <span>
+                            {t(lang, 'buyBtn')} · {bg.price}
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            disabled={isHome}
+                            onClick={() => {
+                              soundEngine.playTap();
+                              onEquipBackground('home', bg.id);
+                            }}
+                            className={`min-h-[40px] px-2 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1 ${
+                              isHome
+                                ? 'bg-[#E4F5E1] text-[#245A27] border-2 border-[#4A2E1B] cursor-default'
+                                : 'cozy-btn-sm bg-[#E8C59E] text-[#4A2E1B] hover:bg-[#D5A876] cursor-pointer'
+                            }`}
+                          >
+                            {isHome && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.8} />}
+                            <span className="truncate">
+                              {isHome ? t(lang, 'equippedHomeBtn') : t(lang, 'equipHomeBtn')}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isBoard}
+                            onClick={() => {
+                              soundEngine.playTap();
+                              onEquipBackground('board', bg.id);
+                            }}
+                            className={`min-h-[40px] px-2 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1 ${
+                              isBoard
+                                ? 'bg-[#FFF4CC] text-[#4A2E1B] border-2 border-[#4A2E1B] cursor-default'
+                                : 'cozy-btn-sm bg-[#E8C59E] text-[#4A2E1B] hover:bg-[#D5A876] cursor-pointer'
+                            }`}
+                          >
+                            {isBoard && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.8} />}
+                            <span className="truncate">
+                              {isBoard ? t(lang, 'equippedBoardBtn') : t(lang, 'equipBoardBtn')}
+                            </span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: Pet Eggs Shop */}
+        {tab === 'eggs' && (
+          <div className="px-6 py-5 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {PET_EGGS.map((egg) => (
+                <div
+                  key={egg.id}
+                  className="rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] p-4 flex flex-col items-center text-center justify-between gap-3"
+                >
+                  <motion.div
+                    animate={
+                      save.highGraphics
+                        ? {rotate: [-3, 3, -3], y: [0, -4, 0]}
+                        : undefined
+                    }
+                    transition={{duration: 2.6, repeat: Infinity, ease: 'easeInOut'}}
+                  >
+                    <EggSvg egg={egg} cracks={0} size={84} />
+                  </motion.div>
+
+                  <div className="space-y-1">
+                    <h3 className="font-display text-base font-bold text-[#4A2E1B]">
+                      {egg.name[lang]}
+                    </h3>
+                    <p className="text-xs font-medium text-[#755038] leading-relaxed">
+                      {egg.description[lang]}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleBuyEgg(egg)}
+                    className="cozy-btn-sm w-full min-h-[46px] bg-[#E87A3E] text-[#FFFDF5] text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#D6692F] cursor-pointer"
+                  >
+                    <Coins className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+                    <span>
+                      {t(lang, 'buyAndHatchBtn')} · {egg.price}
+                    </span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Interactive Egg Hatching Overlay Ceremony */}
+        <AnimatePresence>
+          {ceremony && (
+            <motion.div
+              initial={{opacity: 0}}
+              animate={{opacity: 1}}
+              exit={{opacity: 0}}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A2E1B]/65 p-4"
+            >
+              <motion.div
+                initial={{scale: 0.92, opacity: 0}}
+                animate={{scale: 1, opacity: 1}}
+                className="cozy-card w-full max-w-sm bg-[#FFF8E7] p-6 text-center space-y-4"
+              >
+                {!ceremony.revealed ? (
+                  <>
+                    <h3 className="font-display text-xl font-bold text-[#4A2E1B]">
+                      {ceremony.egg.name[lang]}
+                    </h3>
+                    <p className="text-xs font-semibold text-[#755038]">{t(lang, 'hatchTapHint')}</p>
+
+                    <div className="py-4 flex justify-center">
+                      <motion.button
+                        type="button"
+                        onClick={handleTapHatchingEgg}
+                        key={ceremony.tapsLeft}
+                        initial={{rotate: -12, scale: 1.08}}
+                        animate={{
+                          rotate: [0, -10, 10, -6, 6, 0],
+                          scale: [1, 1.05, 0.96, 1],
+                        }}
+                        whileTap={{scale: 0.9}}
+                        transition={{duration: 0.4}}
+                        className="cursor-pointer focus:outline-none"
+                      >
+                        <EggSvg egg={ceremony.egg} cracks={3 - ceremony.tapsLeft} size={135} />
+                      </motion.button>
+                    </div>
+
+                    <p className="font-mono-num text-sm font-bold text-[#E87A3E]">
+                      {t(lang, 'hatchRemaining')}: {ceremony.tapsLeft}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <motion.div
+                      initial={{scale: 0.5, opacity: 0}}
+                      animate={{scale: 1, opacity: 1}}
+                      transition={{type: 'spring', stiffness: 320, damping: 18}}
+                      className="flex flex-col items-center space-y-2"
+                    >
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#4A2E1B] bg-[#FFF4CC] border-2 border-[#4A2E1B] px-3 py-1 rounded-xl">
+                        <Sparkles className="w-4 h-4 text-[#E87A3E]" strokeWidth={2.5} />
+                        {ceremony.isNew
+                          ? t(lang, 'hatchedNewTitle')
+                          : t(lang, 'hatchedDuplicateTitle')}
+                      </span>
+
+                      <CritterPuppet
+                        id={ceremony.critterId}
+                        reaction="superDance"
+                        size={175}
+                      />
+
+                      <h3 className="font-display text-2xl font-bold text-[#4A2E1B]">
+                        {getCritterById(ceremony.critterId).name[lang]}
+                      </h3>
+                      <p className="text-xs font-semibold text-[#755038]">
+                        {getCritterById(ceremony.critterId).title[lang]}
+                      </p>
+                      {!ceremony.isNew && (
+                        <p className="text-xs font-bold text-[#245A27] pt-1">
+                          {t(lang, 'hatchedDuplicateBonus')}
+                        </p>
+                      )}
+                    </motion.div>
+
+                    <button
+                      type="button"
+                      onClick={() => setCeremony(null)}
+                      className="cozy-btn w-full min-h-[48px] bg-[#4CAF50] text-[#FFFDF5] font-bold text-sm hover:bg-[#3F9A43] cursor-pointer"
+                    >
+                      {t(lang, 'awesomeBtn')}
+                    </button>
+                  </>
+                )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
+    </div>
+  );
+};

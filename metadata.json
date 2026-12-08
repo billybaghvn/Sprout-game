@@ -1,0 +1,6 @@
+{
+  "name": "Momo's Acorn Quest: Cozy Valley",
+  "description": "Momo's Acorn Quest: Cozy Valley — Khu vườn Match-3 phép thuật với cáo hạt dẻ Momo tương tác vui nhộn, kỹ năng đồng hành, đa ngôn ngữ Việt/Anh và sao lưu tài khoản cục bộ chuẩn PWA cho Android.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

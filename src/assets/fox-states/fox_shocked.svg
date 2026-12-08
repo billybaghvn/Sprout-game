@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none">
+  <!-- Fluffy tail -->
+  <path d="M114 114 C146 106 156 76 138 66 C125 60 112 78 108 98 Z" fill="#E87A3E" stroke="#4A2E1B" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M138 66 C146 71 146 82 138 89 C130 85 129 74 138 66 Z" fill="#FFF3DC"/>
+  <!-- Body -->
+  <ellipse cx="80" cy="116" rx="34" ry="26" fill="#E87A3E" stroke="#4A2E1B" stroke-width="4"/>
+  <ellipse cx="80" cy="121" rx="20" ry="16" fill="#FCECD4"/>
+  <!-- Raised panicked paws -->
+  <ellipse cx="58" cy="126" rx="9" ry="6" fill="#8B532D" stroke="#4A2E1B" stroke-width="3"/>
+  <ellipse cx="102" cy="126" rx="9" ry="6" fill="#8B532D" stroke="#4A2E1B" stroke-width="3"/>
+  <!-- Ears -->
+  <path d="M46 66 L36 33 L68 50 Z" fill="#E87A3E" stroke="#4A2E1B" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M50 61 L44 43 L62 52 Z" fill="#F9C7A8"/>
+  <path d="M114 66 L124 33 L92 50 Z" fill="#E87A3E" stroke="#4A2E1B" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M110 61 L116 43 L98 52 Z" fill="#F9C7A8"/>
+  <!-- Head -->
+  <ellipse cx="80" cy="78" rx="40" ry="32" fill="#E87A3E" stroke="#4A2E1B" stroke-width="4"/>
+  <path d="M43 82 Q80 112 117 82 Q108 106 80 109 Q52 106 43 82 Z" fill="#FCECD4"/>
+  <!-- Acorn Cap Hat -->
+  <path d="M46 56 C48 39 63 34 80 34 C97 34 112 39 114 56 C100 49 60 49 46 56 Z" fill="#8B532D" stroke="#4A2E1B" stroke-width="3.6" stroke-linejoin="round"/>
+  <path d="M56 47 Q80 42 104 47" stroke="#E8C59E" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <!-- Sprout -->
+  <path d="M80 34 Q82 22 84 18" stroke="#4A2E1B" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M81 26 Q94 12 104 19 Q95 31 81 26 Z" fill="#63C76A" stroke="#4A2E1B" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M80 27 Q68 15 59 23 Q67 32 80 27 Z" fill="#4CAF50" stroke="#4A2E1B" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Nose -->
+  <ellipse cx="80" cy="83" rx="4.2" ry="3" fill="#4A2E1B"/>
+  <!-- Shocked Eyes -->
+  <circle cx="63" cy="76" r="8" fill="#FFF8E7" stroke="#4A2E1B" stroke-width="3"/>
+  <circle cx="97" cy="76" r="8" fill="#FFF8E7" stroke="#4A2E1B" stroke-width="3"/>
+  <circle cx="63" cy="76" r="2.7" fill="#4A2E1B"/>
+  <circle cx="97" cy="76" r="2.7" fill="#4A2E1B"/>
+  <!-- Sweat drop -->
+  <path d="M111 63 C114 68 115 72 111 73 C107 72 108 68 111 63 Z" fill="#7DD3FC" stroke="#4A2E1B" stroke-width="2"/>
+  <!-- Shocked O Mouth -->
+  <ellipse cx="80" cy="93" rx="5.5" ry="6.2" fill="#F06449" stroke="#4A2E1B" stroke-width="2.8"/>
+</svg>

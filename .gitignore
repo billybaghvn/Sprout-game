@@ -1,0 +1,13 @@
+node_modules/
+build/
+dist/
+dev-dist/
+coverage/
+android/app/build/
+android/.gradle/
+.aistudio/
+.DS_Store
+Thumbs.db
+*.log
+.env*
+!.env.example

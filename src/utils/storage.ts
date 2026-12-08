@@ -1,0 +1,370 @@
+import {CRITTERS, getBondLevelFromXp} from '../data/creatures';
+import {
+  AchievementId,
+  BackgroundId,
+  CritterId,
+  CritterProgress,
+  DailyQuest,
+  PlayerSaveData,
+  SignedSaveEnvelope,
+} from '../types/game';
+
+const STORAGE_KEY = 'lumigrove_player_save_v1';
+const SAVE_VERSION = 2;
+
+export function getTodayKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getDaysBetween(prevDateKey: string, nextDateKey: string): number {
+  const [py, pm, pd] = prevDateKey.split('-').map(Number);
+  const [ny, nm, nd] = nextDateKey.split('-').map(Number);
+  if (!py || !pm || !pd || !ny || !nm || !nd) return 0;
+  const prevMs = Date.UTC(py, pm - 1, pd);
+  const nextMs = Date.UTC(ny, nm - 1, nd);
+  return Math.round((nextMs - prevMs) / (1000 * 60 * 60 * 24));
+}
+
+export function createDailyQuestsForDate(dateKey: string): DailyQuest[] {
+  const seed = dateKey.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const gemPool = ['acorn', 'leaf', 'berry', 'blossom', 'amber'] as const;
+  const gemOfDay = gemPool[seed % gemPool.length];
+  return [
+    {
+      id: `q-match-${dateKey}`,
+      type: 'matchGems',
+      gem: gemOfDay,
+      target: 24,
+      progress: 0,
+      rewardTreats: 3,
+      rewardCoins: 45,
+      claimed: false,
+    },
+    {
+      id: `q-special-${dateKey}`,
+      type: 'triggerSpecials',
+      target: 3,
+      progress: 0,
+      rewardTreats: 4,
+      rewardCoins: 60,
+      claimed: false,
+    },
+    {
+      id: `q-care-${dateKey}`,
+      type: 'careCritter',
+      target: 3,
+      progress: 0,
+      rewardTreats: 3,
+      rewardCoins: 40,
+      claimed: false,
+    },
+    {
+      id: `q-win-${dateKey}`,
+      type: 'winLevels',
+      target: 2,
+      progress: 0,
+      rewardTreats: 5,
+      rewardCoins: 75,
+      claimed: false,
+    },
+  ];
+}
+
+export function createInitialSaveData(): PlayerSaveData {
+  const nowIso = new Date().toISOString();
+  const today = getTodayKey();
+  const critters = {} as Record<CritterId, CritterProgress>;
+
+  for (const c of CRITTERS) {
+    critters[c.id] = {
+      id: c.id,
+      unlocked: c.unlockRequirement.type === 'starter',
+      bondXp: 0,
+      bondLevel: 1,
+      mood: 85,
+      petCount: 0,
+      feedCount: 0,
+      lastInteractedAt: Date.now(),
+    };
+  }
+
+  return {
+    version: SAVE_VERSION,
+    playerName: 'Grove Keeper',
+    createdAt: nowIso,
+    lastSavedAt: nowIso,
+    lastExportedAt: null,
+    hasSeenTutorialBackupWarning: false,
+    language: 'vi',
+    soundEnabled: true,
+    hapticsEnabled: true,
+    highGraphics: true,
+    treats: 5,
+    dewCoins: 160,
+    endlessBestScore: 0,
+    activeCompanionId: 'momo',
+    levels: {},
+    critters,
+    dailyQuestDate: today,
+    dailyQuests: createDailyQuestsForDate(today),
+    totalMatches: 0,
+    totalSpecialsTriggered: 0,
+    loginStreak: 1,
+    lastLoginDate: today,
+    ownedBackgrounds: ['grove_default', 'twilight_default'],
+    homeBackgroundId: 'grove_default',
+    boardBackgroundId: 'twilight_default',
+    backgroundDim: 0.52,
+    showAmbientParticles: true,
+    eggsHatched: 0,
+    claimedAchievements: [],
+  };
+}
+
+export function getTotalStars(save: PlayerSaveData): number {
+  return Object.values(save.levels).reduce((sum, lvl) => sum + (lvl.stars || 0), 0);
+}
+
+export function getHighestCompletedLevel(save: PlayerSaveData): number {
+  let max = 0;
+  for (const [idStr, prog] of Object.entries(save.levels)) {
+    const id = Number(idStr);
+    if (prog.completed && id > max) max = id;
+  }
+  return max;
+}
+
+export function evaluateCritterUnlocks(save: PlayerSaveData): {
+  nextSave: PlayerSaveData;
+  newlyUnlocked: CritterId[];
+} {
+  const totalStars = getTotalStars(save);
+  const maxCleared = getHighestCompletedLevel(save);
+  const newlyUnlocked: CritterId[] = [];
+  const nextCritters = {...save.critters};
+
+  for (const c of CRITTERS) {
+    const current = nextCritters[c.id];
+    if (!current || current.unlocked) continue;
+    let shouldUnlock = false;
+    if (c.unlockRequirement.type === 'starter') shouldUnlock = true;
+    if (c.unlockRequirement.type === 'level' && maxCleared >= c.unlockRequirement.value) {
+      shouldUnlock = true;
+    }
+    if (c.unlockRequirement.type === 'stars' && totalStars >= c.unlockRequirement.value) {
+      shouldUnlock = true;
+    }
+    if (shouldUnlock) {
+      nextCritters[c.id] = {...current, unlocked: true, mood: 95};
+      newlyUnlocked.push(c.id);
+    }
+  }
+
+  if (newlyUnlocked.length === 0) {
+    return {nextSave: save, newlyUnlocked};
+  }
+
+  return {
+    nextSave: {...save, critters: nextCritters},
+    newlyUnlocked,
+  };
+}
+
+export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData {
+  const base = createInitialSaveData();
+  const today = getTodayKey();
+
+  const mergedCritters = {...base.critters};
+  if (raw.critters) {
+    for (const c of CRITTERS) {
+      const inc = raw.critters[c.id];
+      if (inc) {
+        const xp = Math.max(0, Number(inc.bondXp) || 0);
+        mergedCritters[c.id] = {
+          id: c.id,
+          unlocked: Boolean(inc.unlocked) || c.unlockRequirement.type === 'starter',
+          bondXp: xp,
+          bondLevel: getBondLevelFromXp(xp),
+          mood: Math.min(100, Math.max(20, Number(inc.mood) || 80)),
+          petCount: Math.max(0, Number(inc.petCount) || 0),
+          feedCount: Math.max(0, Number(inc.feedCount) || 0),
+          lastInteractedAt: Number(inc.lastInteractedAt) || Date.now(),
+        };
+      }
+    }
+  }
+
+  const sameDay =
+    raw.dailyQuestDate === today &&
+    Array.isArray(raw.dailyQuests) &&
+    raw.dailyQuests.length > 0;
+
+  const dailyQuests: DailyQuest[] = sameDay
+    ? raw.dailyQuests!.map((q) => ({
+        ...q,
+        rewardCoins: typeof q.rewardCoins === 'number' ? q.rewardCoins : 50,
+      }))
+    : createDailyQuestsForDate(today);
+
+  // Update consecutive login streak safely
+  let loginStreak = Math.max(1, Number(raw.loginStreak) || 1);
+  const prevLoginDate = typeof raw.lastLoginDate === 'string' ? raw.lastLoginDate : today;
+  const dayDiff = getDaysBetween(prevLoginDate, today);
+  if (dayDiff === 1) {
+    loginStreak += 1;
+  } else if (dayDiff > 1) {
+    loginStreak = 1;
+  }
+
+  const validBgs: BackgroundId[] = [
+    'grove_default',
+    'twilight_default',
+    'cherry_blossom',
+    'autumn_maple',
+    'starlight_lake',
+  ];
+  const rawOwned = Array.isArray(raw.ownedBackgrounds) ? raw.ownedBackgrounds : [];
+  const ownedSet = new Set<BackgroundId>(['grove_default', 'twilight_default']);
+  rawOwned.forEach((bg) => {
+    if (validBgs.includes(bg)) ownedSet.add(bg);
+  });
+  const ownedBackgrounds = Array.from(ownedSet);
+
+  const homeBackgroundId: BackgroundId =
+    raw.homeBackgroundId && ownedSet.has(raw.homeBackgroundId)
+      ? raw.homeBackgroundId
+      : 'grove_default';
+
+  const boardBackgroundId: BackgroundId =
+    raw.boardBackgroundId && ownedSet.has(raw.boardBackgroundId)
+      ? raw.boardBackgroundId
+      : 'twilight_default';
+
+  const normalized: PlayerSaveData = {
+    ...base,
+    ...raw,
+    version: SAVE_VERSION,
+    language: raw.language === 'en' ? 'en' : 'vi',
+    soundEnabled: raw.soundEnabled !== false,
+    hapticsEnabled: raw.hapticsEnabled !== false,
+    highGraphics: raw.highGraphics !== false,
+    treats: Math.max(0, Number(raw.treats ?? base.treats)),
+    dewCoins: Math.max(0, Number(raw.dewCoins ?? base.dewCoins)),
+    endlessBestScore: Math.max(0, Number(raw.endlessBestScore ?? 0)),
+    activeCompanionId:
+      raw.activeCompanionId && mergedCritters[raw.activeCompanionId]?.unlocked
+        ? raw.activeCompanionId
+        : 'momo',
+    levels: raw.levels && typeof raw.levels === 'object' ? raw.levels : {},
+    critters: mergedCritters,
+    dailyQuestDate: today,
+    dailyQuests,
+    loginStreak,
+    lastLoginDate: today,
+    ownedBackgrounds,
+    homeBackgroundId,
+    boardBackgroundId,
+    backgroundDim:
+      typeof raw.backgroundDim === 'number'
+        ? Math.min(0.85, Math.max(0.25, raw.backgroundDim))
+        : 0.52,
+    showAmbientParticles: raw.showAmbientParticles !== false,
+    eggsHatched: Math.max(0, Number(raw.eggsHatched) || 0),
+    claimedAchievements: Array.isArray(raw.claimedAchievements)
+      ? (raw.claimedAchievements as AchievementId[])
+      : [],
+  };
+
+  return evaluateCritterUnlocks(normalized).nextSave;
+}
+
+export function loadSaveFromLocalStorage(): PlayerSaveData {
+  try {
+    const rawStr = localStorage.getItem(STORAGE_KEY);
+    if (!rawStr) return createInitialSaveData();
+    const parsed = JSON.parse(rawStr) as Partial<PlayerSaveData>;
+    return normalizeSaveData(parsed);
+  } catch {
+    return createInitialSaveData();
+  }
+}
+
+export function persistSaveToLocalStorage(save: PlayerSaveData): void {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        ...save,
+        lastSavedAt: new Date().toISOString(),
+      })
+    );
+  } catch {
+    // Ignore storage quota errors gracefully
+  }
+}
+
+function computeChecksum(payload: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < payload.length; i++) {
+    hash ^= payload.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+export function exportAccountBackupFile(save: PlayerSaveData): PlayerSaveData {
+  const exportedAt = new Date().toISOString();
+  const updatedSave: PlayerSaveData = {
+    ...save,
+    lastExportedAt: exportedAt,
+    lastSavedAt: exportedAt,
+  };
+  const serializedData = JSON.stringify(updatedSave);
+  const envelope: SignedSaveEnvelope = {
+    app: 'LumiGrove',
+    schemaVersion: SAVE_VERSION,
+    exportedAt,
+    checksum: computeChecksum(serializedData),
+    data: updatedSave,
+  };
+
+  const blob = new Blob([JSON.stringify(envelope, null, 2)], {type: 'application/json'});
+  const url = URL.createObjectURL(blob);
+  const dateTag = getTodayKey().replace(/-/g, '');
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `lumigrove-account-${dateTag}.json`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  persistSaveToLocalStorage(updatedSave);
+  return updatedSave;
+}
+
+export function parseAndValidateBackupFile(content: string): {
+  valid: boolean;
+  data?: PlayerSaveData;
+} {
+  try {
+    const parsed = JSON.parse(content) as Partial<SignedSaveEnvelope>;
+    if (parsed.app !== 'LumiGrove' || !parsed.data || typeof parsed.checksum !== 'string') {
+      return {valid: false};
+    }
+    const expected = computeChecksum(JSON.stringify(parsed.data));
+    if (expected !== parsed.checksum) {
+      return {valid: false};
+    }
+    return {
+      valid: true,
+      data: normalizeSaveData(parsed.data),
+    };
+  } catch {
+    return {valid: false};
+  }
+}

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none">
+  <!-- Fluffy tail -->
+  <path d="M114 114 C146 106 156 76 138 66 C125 60 112 78 108 98 Z" fill="#E87A3E" stroke="#4A2E1B" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M138 66 C146 71 146 82 138 89 C130 85 129 74 138 66 Z" fill="#FFF3DC"/>
+  <!-- Body -->
+  <ellipse cx="80" cy="116" rx="34" ry="26" fill="#E87A3E" stroke="#4A2E1B" stroke-width="4"/>
+  <ellipse cx="80" cy="121" rx="20" ry="16" fill="#FCECD4"/>
+  <!-- Joyful raised paws -->
+  <ellipse cx="58" cy="131" rx="9" ry="6" fill="#8B532D" stroke="#4A2E1B" stroke-width="3"/>
+  <ellipse cx="102" cy="131" rx="9" ry="6" fill="#8B532D" stroke="#4A2E1B" stroke-width="3"/>
+  <!-- Ears -->
+  <path d="M46 66 L36 33 L68 50 Z" fill="#E87A3E" stroke="#4A2E1B" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M50 61 L44 43 L62 52 Z" fill="#F9C7A8"/>
+  <path d="M114 66 L124 33 L92 50 Z" fill="#E87A3E" stroke="#4A2E1B" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M110 61 L116 43 L98 52 Z" fill="#F9C7A8"/>
+  <!-- Head -->
+  <ellipse cx="80" cy="78" rx="40" ry="32" fill="#E87A3E" stroke="#4A2E1B" stroke-width="4"/>
+  <path d="M43 82 Q80 112 117 82 Q108 106 80 109 Q52 106 43 82 Z" fill="#FCECD4"/>
+  <!-- Acorn Cap Hat -->
+  <path d="M46 56 C48 39 63 34 80 34 C97 34 112 39 114 56 C100 49 60 49 46 56 Z" fill="#8B532D" stroke="#4A2E1B" stroke-width="3.6" stroke-linejoin="round"/>
+  <path d="M56 47 Q80 42 104 47" stroke="#E8C59E" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <!-- Sprout -->
+  <path d="M80 34 Q82 22 84 18" stroke="#4A2E1B" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M81 26 Q94 12 104 19 Q95 31 81 26 Z" fill="#63C76A" stroke="#4A2E1B" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M80 27 Q68 15 59 23 Q67 32 80 27 Z" fill="#4CAF50" stroke="#4A2E1B" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Rosy Cheeks & Nose -->
+  <ellipse cx="52" cy="85" rx="7.5" ry="4.5" fill="#F48B82" opacity="0.88"/>
+  <ellipse cx="108" cy="85" rx="7.5" ry="4.5" fill="#F48B82" opacity="0.88"/>
+  <ellipse cx="80" cy="83" rx="4.5" ry="3.2" fill="#4A2E1B"/>
+  <!-- Happy ^ ^ Eyes -->
+  <path d="M56 77 Q63 69 70 77" fill="none" stroke="#4A2E1B" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M90 77 Q97 69 104 77" fill="none" stroke="#4A2E1B" stroke-width="3.4" stroke-linecap="round"/>
+  <!-- Big Open Happy Smile -->
+  <path d="M72 89 Q80 101 88 89 Z" fill="#F06449" stroke="#4A2E1B" stroke-width="2.6" stroke-linejoin="round"/>
+</svg>

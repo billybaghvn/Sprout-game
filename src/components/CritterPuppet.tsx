@@ -1,0 +1,472 @@
+import React from 'react';
+import {motion} from 'motion/react';
+import foxCuriousSvg from '../assets/fox-states/fox_curious.svg';
+import foxFocusedSvg from '../assets/fox-states/fox_focused.svg';
+import foxHappySvg from '../assets/fox-states/fox_happy.svg';
+import foxIdleSvg from '../assets/fox-states/fox_idle.svg';
+import foxShockedSvg from '../assets/fox-states/fox_shocked.svg';
+import foxSmugSvg from '../assets/fox-states/fox_smug.svg';
+import {CritterId, ReactionType} from '../types/game';
+
+interface CritterPuppetProps {
+  id: CritterId;
+  reaction?: ReactionType;
+  size?: number;
+  locked?: boolean;
+  onTap?: () => void;
+  className?: string;
+}
+
+function resolveSproutSvg(reaction: ReactionType): string {
+  switch (reaction) {
+    case 'happy':
+    case 'cheer':
+    case 'superDance':
+    case 'bounce':
+    case 'giggle':
+    case 'eat':
+      return foxHappySvg;
+    case 'shocked':
+    case 'sneeze':
+    case 'spin':
+      return foxShockedSvg;
+    case 'smug':
+      return foxSmugSvg;
+    case 'curious':
+    case 'blush':
+      return foxCuriousSvg;
+    case 'focused':
+      return foxFocusedSvg;
+    case 'idle':
+    default:
+      return foxIdleSvg;
+  }
+}
+
+export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
+  id,
+  reaction = 'idle',
+  size = 180,
+  locked = false,
+  onTap,
+  className = '',
+}) => {
+  const getBodyAnimate = () => {
+    if (locked) return {scale: 1, y: 0, rotate: 0};
+    switch (reaction) {
+      case 'bounce':
+      case 'happy':
+        return {
+          y: [0, -18, 3, -10, 0],
+          scaleX: [1, 0.92, 1.12, 0.97, 1],
+          scaleY: [1, 1.12, 0.88, 1.05, 1],
+          transition: {duration: 0.58, ease: 'easeOut' as const},
+        };
+      case 'giggle':
+      case 'curious':
+        return {
+          rotate: [0, -7, 7, -5, 5, 0],
+          scaleX: [1, 1.06, 0.96, 1.04, 1],
+          scaleY: [1, 0.94, 1.04, 0.96, 1],
+          y: [0, -4, 0, -4, 0],
+          transition: {duration: 0.6},
+        };
+      case 'spin':
+        return {
+          rotate: [0, 360],
+          y: [0, -14, 0],
+          scale: [1, 1.06, 0.97, 1],
+          transition: {duration: 0.64, ease: 'easeInOut' as const},
+        };
+      case 'blush':
+      case 'smug':
+        return {
+          scaleX: [1, 1.06, 1.02, 1],
+          scaleY: [1, 0.95, 0.99, 1],
+          rotate: [0, -3, 3, 0],
+          transition: {duration: 0.6},
+        };
+      case 'shocked':
+      case 'sneeze':
+        return {
+          scaleX: [1, 0.9, 1.14, 0.96, 1],
+          scaleY: [1, 1.12, 0.86, 1.04, 1],
+          y: [0, -8, 4, 0],
+          rotate: [0, -6, 6, 0],
+          transition: {duration: 0.52},
+        };
+      case 'eat':
+        return {
+          scaleY: [1, 0.93, 1.05, 0.93, 1.05, 1],
+          scaleX: [1, 1.07, 0.96, 1.07, 0.96, 1],
+          y: [0, 2, -5, 2, -5, 0],
+          transition: {duration: 0.68},
+        };
+      case 'focused':
+        return {
+          y: [0, -2, 0],
+          scale: [1, 1.02, 1],
+          transition: {duration: 1.4, repeat: Infinity, ease: 'easeInOut' as const},
+        };
+      case 'superDance':
+      case 'cheer':
+        return {
+          y: [0, -18, 0, -14, 0],
+          rotate: [0, -10, 10, -8, 8, 0],
+          scale: [1, 1.1, 0.96, 1.08, 1],
+          transition: {duration: 0.78},
+        };
+      default:
+        return {
+          y: [0, -4, 0],
+          scaleY: [1, 1.02, 1],
+          scaleX: [1, 0.985, 1],
+          transition: {duration: 2.8, repeat: Infinity, ease: 'easeInOut' as const},
+        };
+    }
+  };
+
+  const renderEyes = (lx: number, rx: number, y: number) => {
+    if (reaction === 'giggle' || reaction === 'eat' || reaction === 'superDance' || reaction === 'cheer' || reaction === 'happy') {
+      return (
+        <g stroke="#4A2E1B" strokeWidth="3.2" strokeLinecap="round" fill="none">
+          <path d={`M${lx - 6} ${y + 1} Q${lx} ${y - 6} ${lx + 6} ${y + 1}`} />
+          <path d={`M${rx - 6} ${y + 1} Q${rx} ${y - 6} ${rx + 6} ${y + 1}`} />
+        </g>
+      );
+    }
+    if (reaction === 'blush') {
+      return (
+        <g fill="#E85D4A">
+          <path d={`M${lx} ${y + 5} C${lx - 8} ${y - 1} ${lx - 5} ${y - 7} ${lx} ${y - 2} C${lx + 5} ${y - 7} ${lx + 8} ${y - 1} ${lx} ${y + 5} Z`} />
+          <path d={`M${rx} ${y + 5} C${rx - 8} ${y - 1} ${rx - 5} ${y - 7} ${rx} ${y - 2} C${rx + 5} ${y - 7} ${rx + 8} ${y - 1} ${rx} ${y + 5} Z`} />
+        </g>
+      );
+    }
+    if (reaction === 'shocked' || reaction === 'sneeze') {
+      return (
+        <g>
+          <circle cx={lx} cy={y} r="7" fill="#FFF8E7" stroke="#4A2E1B" strokeWidth="2.8" />
+          <circle cx={rx} cy={y} r="7" fill="#FFF8E7" stroke="#4A2E1B" strokeWidth="2.8" />
+          <circle cx={lx} cy={y} r="2.4" fill="#4A2E1B" />
+          <circle cx={rx} cy={y} r="2.4" fill="#4A2E1B" />
+        </g>
+      );
+    }
+    if (reaction === 'spin') {
+      return (
+        <g stroke="#4A2E1B" strokeWidth="2.6" fill="none" strokeLinecap="round">
+          <circle cx={lx} cy={y} r="5.5" />
+          <circle cx={lx} cy={y} r="2" />
+          <circle cx={rx} cy={y} r="5.5" />
+          <circle cx={rx} cy={y} r="2" />
+        </g>
+      );
+    }
+    return (
+      <g>
+        <circle cx={lx} cy={y} r="5.4" fill="#4A2E1B" />
+        <circle cx={rx} cy={y} r="5.4" fill="#4A2E1B" />
+        <circle cx={lx - 1.8} cy={y - 1.8} r="2" fill="#FFF8E7" />
+        <circle cx={rx - 1.8} cy={y - 1.8} r="2" fill="#FFF8E7" />
+      </g>
+    );
+  };
+
+  const renderMouth = (cx: number, y: number) => {
+    if (reaction === 'giggle' || reaction === 'cheer' || reaction === 'superDance' || reaction === 'happy') {
+      return (
+        <path
+          d={`M${cx - 8} ${y} Q${cx} ${y + 11} ${cx + 8} ${y} Z`}
+          fill="#F06449"
+          stroke="#4A2E1B"
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+        />
+      );
+    }
+    if (reaction === 'eat' || reaction === 'sneeze' || reaction === 'spin' || reaction === 'shocked') {
+      return <ellipse cx={cx} cy={y + 3} rx="5" ry="4.5" fill="#F06449" stroke="#4A2E1B" strokeWidth="2.5" />;
+    }
+    return (
+      <path
+        d={`M${cx - 7} ${y} Q${cx - 3.5} ${y + 5} ${cx} ${y + 1} Q${cx + 3.5} ${y + 5} ${cx + 7} ${y}`}
+        fill="none"
+        stroke="#4A2E1B"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+      />
+    );
+  };
+
+  const renderOtherCritterSvg = () => {
+    switch (id) {
+      case 'pip':
+        return (
+          <g>
+            <path
+              d="M36 98 C34 62 52 44 80 44 C108 44 126 62 124 98 C122 128 104 140 80 140 C56 140 38 128 36 98 Z"
+              fill="#4CAF50"
+              stroke="#4A2E1B"
+              strokeWidth="4"
+            />
+            <ellipse cx="80" cy="112" rx="28" ry="20" fill="#BCEAD5" />
+            <ellipse cx="62" cy="138" rx="10" ry="6" fill="#3B8E52" stroke="#4A2E1B" strokeWidth="3" />
+            <ellipse cx="98" cy="138" rx="10" ry="6" fill="#3B8E52" stroke="#4A2E1B" strokeWidth="3" />
+            <path d="M80 45 L80 24" stroke="#4A2E1B" strokeWidth="4" strokeLinecap="round" />
+            <path d="M80 30 C94 10 116 14 114 30 C112 42 92 40 80 30 Z" fill="#86EFAC" stroke="#4A2E1B" strokeWidth="3.5" />
+            <path d="M80 31 C66 12 44 16 46 31 C48 42 68 41 80 31 Z" fill="#4CAF50" stroke="#4A2E1B" strokeWidth="3.5" />
+            <circle cx="96" cy="52" r="7" fill="#FDE047" stroke="#4A2E1B" strokeWidth="2.5" />
+            <circle cx="96" cy="52" r="2.5" fill="#E87A3E" />
+            <ellipse cx="52" cy="96" rx="7" ry="4" fill="#F48B82" opacity="0.72" />
+            <ellipse cx="108" cy="96" rx="7" ry="4" fill="#F48B82" opacity="0.72" />
+            {renderEyes(64, 96, 86)}
+            {renderMouth(80, 96)}
+          </g>
+        );
+      case 'bubu':
+        return (
+          <g>
+            <circle cx="48" cy="48" r="14" fill="#C98B55" stroke="#4A2E1B" strokeWidth="4" />
+            <circle cx="48" cy="48" r="7" fill="#FCECD4" />
+            <circle cx="112" cy="48" r="14" fill="#C98B55" stroke="#4A2E1B" strokeWidth="4" />
+            <circle cx="112" cy="48" r="7" fill="#FCECD4" />
+            <ellipse cx="80" cy="112" rx="40" ry="30" fill="#C98B55" stroke="#4A2E1B" strokeWidth="4" />
+            <ellipse cx="80" cy="116" rx="24" ry="19" fill="#FCECD4" />
+            <path
+              d="M52 96 Q80 108 108 96 Q102 114 92 106 Q80 118 68 106 Q58 114 52 96 Z"
+              fill="#FDE047"
+              stroke="#4A2E1B"
+              strokeWidth="3"
+              strokeLinejoin="round"
+            />
+            <ellipse cx="80" cy="72" rx="38" ry="32" fill="#C98B55" stroke="#4A2E1B" strokeWidth="4" />
+            <ellipse cx="80" cy="83" rx="16" ry="12" fill="#FFF8E7" />
+            <ellipse cx="80" cy="78" rx="5.5" ry="3.8" fill="#4A2E1B" />
+            <ellipse cx="56" cy="136" rx="11" ry="7" fill="#8B532D" stroke="#4A2E1B" strokeWidth="3" />
+            <ellipse cx="104" cy="136" rx="11" ry="7" fill="#8B532D" stroke="#4A2E1B" strokeWidth="3" />
+            <ellipse cx="53" cy="80" rx="6.5" ry="3.8" fill="#F48B82" opacity="0.72" />
+            <ellipse cx="107" cy="80" rx="6.5" ry="3.8" fill="#F48B82" opacity="0.72" />
+            {renderEyes(63, 97, 70)}
+            {renderMouth(80, 84)}
+          </g>
+        );
+      case 'kiko':
+        return (
+          <g>
+            <ellipse cx="80" cy="108" rx="40" ry="30" fill="#4FD1C5" stroke="#4A2E1B" strokeWidth="4" />
+            <ellipse cx="80" cy="116" rx="28" ry="18" fill="#E6FFFA" />
+            <circle cx="56" cy="64" r="15" fill="#4FD1C5" stroke="#4A2E1B" strokeWidth="4" />
+            <circle cx="104" cy="64" r="15" fill="#4FD1C5" stroke="#4A2E1B" strokeWidth="4" />
+            <ellipse cx="80" cy="82" rx="38" ry="26" fill="#4FD1C5" stroke="#4A2E1B" strokeWidth="4" />
+            <path d="M64 56 C64 38 96 38 96 56 Z" fill="#F06449" stroke="#4A2E1B" strokeWidth="3.2" strokeLinejoin="round" />
+            <circle cx="74" cy="48" r="3" fill="#FFF8E7" />
+            <circle cx="86" cy="47" r="2.6" fill="#FFF8E7" />
+            <ellipse cx="54" cy="136" rx="13" ry="6" fill="#319795" stroke="#4A2E1B" strokeWidth="3" />
+            <ellipse cx="106" cy="136" rx="13" ry="6" fill="#319795" stroke="#4A2E1B" strokeWidth="3" />
+            <ellipse cx="48" cy="87" rx="7.5" ry="4.5" fill="#F48B82" opacity="0.75" />
+            <ellipse cx="112" cy="87" rx="7.5" ry="4.5" fill="#F48B82" opacity="0.75" />
+            {renderEyes(56, 104, 65)}
+            {renderMouth(80, 84)}
+          </g>
+        );
+      case 'lumi':
+        return (
+          <g>
+            <ellipse cx="40" cy="100" rx="15" ry="24" fill="#8B5CF6" stroke="#4A2E1B" strokeWidth="4" transform="rotate(14 40 100)" />
+            <ellipse cx="120" cy="100" rx="15" ry="24" fill="#8B5CF6" stroke="#4A2E1B" strokeWidth="4" transform="rotate(-14 120 100)" />
+            <ellipse cx="80" cy="92" rx="38" ry="44" fill="#A78BFA" stroke="#4A2E1B" strokeWidth="4" />
+            <path d="M48 56 L42 32 L66 48 Z" fill="#A78BFA" stroke="#4A2E1B" strokeWidth="4" strokeLinejoin="round" />
+            <path d="M112 56 L118 32 L94 48 Z" fill="#A78BFA" stroke="#4A2E1B" strokeWidth="4" strokeLinejoin="round" />
+            <ellipse cx="80" cy="109" rx="25" ry="24" fill="#FFF8E7" />
+            <circle cx="64" cy="76" r="15" fill="#F5F3FF" stroke="#4A2E1B" strokeWidth="2.5" />
+            <circle cx="96" cy="76" r="15" fill="#F5F3FF" stroke="#4A2E1B" strokeWidth="2.5" />
+            <polygon points="80,46 83,53 90,54 85,59 86,66 80,62 74,66 75,59 70,54 77,53" fill="#FDE047" stroke="#4A2E1B" strokeWidth="2" />
+            <polygon points="75,82 85,82 80,91" fill="#E87A3E" stroke="#4A2E1B" strokeWidth="2.5" strokeLinejoin="round" />
+            <path d="M64 134 L60 142 M68 134 L68 142 M92 134 L92 142 M96 134 L100 142" stroke="#4A2E1B" strokeWidth="4" strokeLinecap="round" />
+            {renderEyes(64, 96, 76)}
+          </g>
+        );
+      case 'sora':
+        return (
+          <g>
+            <path d="M60 50 L48 22 M54 36 L40 32" stroke="#4A2E1B" strokeWidth="4.5" strokeLinecap="round" />
+            <path d="M100 50 L112 22 M106 36 L120 32" stroke="#4A2E1B" strokeWidth="4.5" strokeLinecap="round" />
+            <circle cx="48" cy="20" r="6" fill="#7DD3FC" stroke="#4A2E1B" strokeWidth="2.5" />
+            <circle cx="112" cy="20" r="6" fill="#FDE047" stroke="#4A2E1B" strokeWidth="2.5" />
+            <ellipse cx="80" cy="116" rx="33" ry="24" fill="#E8C59E" stroke="#4A2E1B" strokeWidth="4" />
+            <ellipse cx="80" cy="120" rx="19" ry="15" fill="#FFF8E7" />
+            <circle cx="58" cy="108" r="3.5" fill="#FFF8E7" />
+            <circle cx="102" cy="108" r="3.5" fill="#FFF8E7" />
+            <ellipse cx="44" cy="66" rx="14" ry="7" fill="#E8C59E" stroke="#4A2E1B" strokeWidth="3.2" transform="rotate(-24 44 66)" />
+            <ellipse cx="116" cy="66" rx="14" ry="7" fill="#E8C59E" stroke="#4A2E1B" strokeWidth="3.2" transform="rotate(24 116 66)" />
+            <ellipse cx="80" cy="76" rx="35" ry="29" fill="#E8C59E" stroke="#4A2E1B" strokeWidth="4" />
+            <ellipse cx="80" cy="88" rx="18" ry="13" fill="#FFF8E7" />
+            <ellipse cx="80" cy="83" rx="4.5" ry="3" fill="#4A2E1B" />
+            <ellipse cx="64" cy="138" rx="8" ry="5" fill="#4A2E1B" />
+            <ellipse cx="96" cy="138" rx="8" ry="5" fill="#4A2E1B" />
+            <ellipse cx="55" cy="84" rx="6.5" ry="3.8" fill="#F48B82" opacity="0.7" />
+            <ellipse cx="105" cy="84" rx="6.5" ry="3.8" fill="#F48B82" opacity="0.7" />
+            {renderEyes(64, 96, 75)}
+            {renderMouth(80, 88)}
+          </g>
+        );
+      case 'puff':
+        return (
+          <g>
+            <ellipse cx="56" cy="36" rx="11" ry="26" fill="#FFFDF5" stroke="#4A2E1B" strokeWidth="3.8" transform="rotate(-12 56 36)" />
+            <ellipse cx="56" cy="38" rx="5.5" ry="16" fill="#F9A8D4" transform="rotate(-12 56 38)" />
+            <ellipse cx="104" cy="36" rx="11" ry="26" fill="#FFFDF5" stroke="#4A2E1B" strokeWidth="3.8" transform="rotate(12 104 36)" />
+            <ellipse cx="104" cy="38" rx="5.5" ry="16" fill="#F9A8D4" transform="rotate(12 104 38)" />
+            <circle cx="118" cy="122" r="12" fill="#FFFDF5" stroke="#4A2E1B" strokeWidth="3.5" />
+            <ellipse cx="80" cy="115" rx="34" ry="25" fill="#FFFDF5" stroke="#4A2E1B" strokeWidth="4" />
+            <ellipse cx="80" cy="120" rx="20" ry="15" fill="#FCE7F3" />
+            <ellipse cx="80" cy="78" rx="38" ry="30" fill="#FFFDF5" stroke="#4A2E1B" strokeWidth="4" />
+            <polygon points="96,52 99,58 106,59 101,63 102,70 96,66 90,70 91,63 86,59 93,58" fill="#7DD3FC" stroke="#4A2E1B" strokeWidth="2.2" />
+            <ellipse cx="62" cy="136" rx="9" ry="5.5" fill="#F9A8D4" stroke="#4A2E1B" strokeWidth="3" />
+            <ellipse cx="98" cy="136" rx="9" ry="5.5" fill="#F9A8D4" stroke="#4A2E1B" strokeWidth="3" />
+            <ellipse cx="52" cy="86" rx="7.5" ry="4.2" fill="#F472B6" opacity="0.65" />
+            <ellipse cx="108" cy="86" rx="7.5" ry="4.2" fill="#F472B6" opacity="0.65" />
+            <ellipse cx="80" cy="82" rx="4" ry="2.8" fill="#EC4899" />
+            {renderEyes(63, 97, 76)}
+            {renderMouth(80, 88)}
+          </g>
+        );
+      case 'toto':
+      default:
+        return (
+          <g>
+            <path
+              d="M32 92 L24 72 L42 64 L40 44 L60 46 L72 28 L88 42 L106 34 L112 54 L132 58 L126 78 L136 96 C128 122 108 138 80 138 C52 138 36 122 32 92 Z"
+              fill="#B9733C"
+              stroke="#4A2E1B"
+              strokeWidth="4"
+              strokeLinejoin="round"
+            />
+            <ellipse cx="80" cy="100" rx="37" ry="34" fill="#FCECD4" stroke="#4A2E1B" strokeWidth="3.8" />
+            <circle cx="48" cy="70" r="8" fill="#E8C59E" stroke="#4A2E1B" strokeWidth="3" />
+            <circle cx="112" cy="70" r="8" fill="#E8C59E" stroke="#4A2E1B" strokeWidth="3" />
+            <path
+              d="M80 44 L86 55 L96 52 L90 62 L80 66 L70 62 L64 52 L74 55 Z"
+              fill="#E87A3E"
+              stroke="#4A2E1B"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+            />
+            <ellipse cx="62" cy="134" rx="9" ry="5.5" fill="#8B532D" stroke="#4A2E1B" strokeWidth="3" />
+            <ellipse cx="98" cy="134" rx="9" ry="5.5" fill="#8B532D" stroke="#4A2E1B" strokeWidth="3" />
+            <ellipse cx="53" cy="96" rx="7" ry="4" fill="#F48B82" opacity="0.72" />
+            <ellipse cx="107" cy="96" rx="7" ry="4" fill="#F48B82" opacity="0.72" />
+            <ellipse cx="80" cy="94" rx="5" ry="3.5" fill="#4A2E1B" />
+            {renderEyes(63, 97, 86)}
+            {renderMouth(80, 100)}
+          </g>
+        );
+    }
+  };
+
+  const renderReactionParticles = () => {
+    if (locked || reaction === 'idle') return null;
+    if (reaction === 'blush' || reaction === 'eat') {
+      return (
+        <svg viewBox="0 0 160 160" className="absolute inset-0 w-full h-full pointer-events-none overflow-visible">
+          <motion.path
+            d="M32 42 C24 35 28 27 32 33 C36 27 40 35 32 42 Z"
+            fill="#F06449"
+            stroke="#4A2E1B"
+            strokeWidth="2"
+            initial={{opacity: 0, y: 12, scale: 0.5}}
+            animate={{opacity: [0, 1, 0], y: -22, scale: 1.2}}
+            transition={{duration: 0.85}}
+          />
+          <motion.path
+            d="M128 36 C120 29 124 21 128 27 C132 21 136 29 128 36 Z"
+            fill="#F06449"
+            stroke="#4A2E1B"
+            strokeWidth="2"
+            initial={{opacity: 0, y: 14, scale: 0.5}}
+            animate={{opacity: [0, 1, 0], y: -26, scale: 1.1}}
+            transition={{duration: 0.95, delay: 0.1}}
+          />
+        </svg>
+      );
+    }
+    if (reaction === 'sneeze' || reaction === 'superDance' || reaction === 'cheer' || reaction === 'happy') {
+      return (
+        <svg viewBox="0 0 160 160" className="absolute inset-0 w-full h-full pointer-events-none overflow-visible">
+          {[
+            {cx: 24, cy: 48, color: '#FDE047'},
+            {cx: 136, cy: 42, color: '#4CAF50'},
+            {cx: 80, cy: 12, color: '#F472B6'},
+            {cx: 138, cy: 96, color: '#E87A3E'},
+          ].map((p, idx) => (
+            <motion.circle
+              key={idx}
+              cx={p.cx}
+              cy={p.cy}
+              r="5.5"
+              fill={p.color}
+              stroke="#4A2E1B"
+              strokeWidth="2"
+              initial={{opacity: 0, scale: 0.3}}
+              animate={{opacity: [0, 1, 0], scale: [0.4, 1.3, 0.2], y: -16}}
+              transition={{duration: 0.72, delay: idx * 0.06}}
+            />
+          ))}
+        </svg>
+      );
+    }
+    return null;
+  };
+
+  const sproutSrc = id === 'momo' ? resolveSproutSvg(reaction) : null;
+
+  return (
+    <motion.button
+      type="button"
+      onClick={onTap}
+      disabled={!onTap}
+      whileTap={onTap && !locked ? {scale: 0.93} : undefined}
+      className={`relative inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#E87A3E] rounded-full select-none ${
+        onTap ? 'cursor-pointer' : 'cursor-default'
+      } ${className}`}
+      style={{width: size, height: size}}
+    >
+      {/* Flat 2D ground shadow (no blur) */}
+      <div
+        className="absolute bottom-1.5 left-1/2 -translate-x-1/2 rounded-full bg-[#4A2E1B]/20 pointer-events-none"
+        style={{width: size * 0.56, height: size * 0.1}}
+      />
+
+      {sproutSrc ? (
+        <motion.div
+          className="relative w-full h-full"
+          animate={getBodyAnimate()}
+        >
+          <img
+            src={sproutSrc}
+            alt="Sprout"
+            draggable={false}
+            className={`w-full h-full object-contain pointer-events-none ${
+              locked ? 'brightness-[0.22] saturate-0 opacity-75' : ''
+            }`}
+          />
+          {renderReactionParticles()}
+        </motion.div>
+      ) : (
+        <motion.svg
+          viewBox="0 0 160 160"
+          className={`w-full h-full overflow-visible ${
+            locked ? 'brightness-[0.22] saturate-0 opacity-75' : ''
+          }`}
+          animate={getBodyAnimate()}
+        >
+          {renderOtherCritterSvg()}
+          {renderReactionParticles()}
+        </motion.svg>
+      )}
+    </motion.button>
+  );
+});
+
+CritterPuppet.displayName = 'CritterPuppet';

@@ -1,0 +1,323 @@
+import React, {useRef, useState} from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Download,
+  Globe,
+  Smartphone,
+  Upload,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import {motion} from 'motion/react';
+import {t} from '../data/i18n';
+import {Language, PlayerSaveData} from '../types/game';
+import {
+  getHighestCompletedLevel,
+  getTotalStars,
+  parseAndValidateBackupFile,
+} from '../utils/storage';
+import {PWAInstallButton} from './PWAInstallButton';
+
+interface AccountModalProps {
+  save: PlayerSaveData;
+  onClose: () => void;
+  onUpdateSettings: (patch: Partial<PlayerSaveData>) => void;
+  onExportBackup: () => void;
+  onRestoreBackup: (restored: PlayerSaveData) => void;
+}
+
+export const AccountModal: React.FC<AccountModalProps> = ({
+  save,
+  onClose,
+  onUpdateSettings,
+  onExportBackup,
+  onRestoreBackup,
+}) => {
+  const lang = save.language;
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [statusMsg, setStatusMsg] = useState<{type: 'ok' | 'err'; text: string} | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<PlayerSaveData | null>(null);
+
+  const totalStars = getTotalStars(save);
+  const clearedCount = Object.values(save.levels).filter((l) => l.completed).length;
+  const unlockedCrittersCount = Object.values(save.critters).filter((c) => c.unlocked).length;
+
+  const formatDate = (iso: string | null) => {
+    if (!iso) return t(lang, 'neverExported');
+    try {
+      return new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-US', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }).format(new Date(iso));
+    } catch {
+      return iso.slice(0, 16);
+    }
+  };
+
+  const handleExport = () => {
+    onExportBackup();
+    setStatusMsg({type: 'ok', text: t(lang, 'backupAlertSavedToast')});
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      const result = parseAndValidateBackupFile(content);
+      if (!result.valid || !result.data) {
+        setStatusMsg({type: 'err', text: t(lang, 'importInvalidError')});
+        setPendingRestore(null);
+      } else {
+        setStatusMsg(null);
+        setPendingRestore(result.data);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const confirmRestore = () => {
+    if (!pendingRestore) return;
+    onRestoreBackup(pendingRestore);
+    setPendingRestore(null);
+    setStatusMsg({type: 'ok', text: t(lang, 'importSuccess')});
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#4A2E1B]/55 sm:p-4"
+    >
+      <motion.div
+        initial={{opacity: 0, y: 20}}
+        animate={{opacity: 1, y: 0}}
+        transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
+        className="w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-[24px] sm:rounded-[24px] bg-[#FFF8E7] border-[3px] border-[#4A2E1B] text-[#4A2E1B] shadow-[0_6px_0_#4A2E1B] pb-safe"
+      >
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-[#E8C59E] border-b-[3px] border-[#4A2E1B] px-6 py-4">
+          <h2 className="font-display text-xl font-bold text-[#4A2E1B]">{t(lang, 'accountModalTitle')}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t(lang, 'closeBtn')}
+            className="cozy-btn-sm min-h-[42px] min-w-[42px] flex items-center justify-center bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC] cursor-pointer"
+          >
+            <X className="w-5 h-5" strokeWidth={2.6} />
+          </button>
+        </div>
+
+        <div className="px-6 py-5 space-y-6">
+          {/* Player Name & Stats Summary */}
+          <div className="space-y-3">
+            <label className="block text-xs font-bold text-[#755038]">
+              {t(lang, 'playerNameLabel')}
+            </label>
+            <input
+              type="text"
+              maxLength={24}
+              value={save.playerName}
+              onChange={(e) => onUpdateSettings({playerName: e.target.value})}
+              className="w-full min-h-[44px] rounded-xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] px-4 py-2.5 text-sm font-bold text-[#4A2E1B] focus:outline-none focus:ring-2 focus:ring-[#E87A3E]"
+            />
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold pt-1">
+              <span className="font-mono-num px-2.5 py-1 rounded-lg bg-[#FFF4CC] border-2 border-[#4A2E1B]">
+                {t(lang, 'completedLevels')}: {clearedCount}/12
+              </span>
+              <span className="font-mono-num px-2.5 py-1 rounded-lg bg-[#FDE8E1] border-2 border-[#4A2E1B]">
+                {t(lang, 'starsCount')}: {totalStars}
+              </span>
+              <span className="font-mono-num px-2.5 py-1 rounded-lg bg-[#E4F5E1] border-2 border-[#4A2E1B]">
+                {t(lang, 'unlockedCritters')}: {unlockedCrittersCount}/8
+              </span>
+            </div>
+          </div>
+
+          {/* Local Save File Export / Import */}
+          <div className="space-y-3 pt-4 border-t-[2.5px] border-[#4A2E1B]/20">
+            <p className="text-sm font-medium text-[#755038] leading-relaxed">
+              {t(lang, 'accountModalDesc')}
+            </p>
+            <p className="text-xs font-semibold text-[#755038]">
+              {t(lang, 'lastExportLabel')}:{' '}
+              <span className="text-[#4A2E1B] font-bold">{formatDate(save.lastExportedAt)}</span>
+            </p>
+
+            {statusMsg && (
+              <div
+                className={`flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-bold border-2 border-[#4A2E1B] ${
+                  statusMsg.type === 'ok'
+                    ? 'bg-[#E4F5E1] text-[#245A27]'
+                    : 'bg-[#FDE8E1] text-[#9A2E20]'
+                }`}
+              >
+                {statusMsg.type === 'ok' ? (
+                  <CheckCircle2 className="w-5 h-5 shrink-0 text-[#4CAF50]" strokeWidth={2.5} />
+                ) : (
+                  <AlertCircle className="w-5 h-5 shrink-0 text-[#E85D4A]" strokeWidth={2.5} />
+                )}
+                <span>{statusMsg.text}</span>
+              </div>
+            )}
+
+            {pendingRestore ? (
+              <div className="rounded-2xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] p-4 space-y-3 shadow-[0_3px_0_#4A2E1B]">
+                <p className="font-bold text-sm text-[#4A2E1B]">{t(lang, 'importConfirmTitle')}</p>
+                <p className="text-xs font-medium text-[#755038]">{t(lang, 'importConfirmDesc')}</p>
+                <div className="text-xs font-mono-num font-bold text-[#4A2E1B] space-y-1">
+                  <div>
+                    {pendingRestore.playerName} · {t(lang, 'playLevel')} {getHighestCompletedLevel(pendingRestore)}
+                  </div>
+                  <div>
+                    {t(lang, 'starsCount')}: {getTotalStars(pendingRestore)} · {t(lang, 'treatsCount')}:{' '}
+                    {pendingRestore.treats}
+                  </div>
+                </div>
+                <div className="flex gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={confirmRestore}
+                    className="cozy-btn-sm flex-1 min-h-[44px] bg-[#E87A3E] text-[#FFFDF5] font-bold text-xs px-4 py-2 hover:bg-[#D6692F] cursor-pointer"
+                  >
+                    {t(lang, 'confirmRestoreBtn')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingRestore(null)}
+                    className="cozy-btn-sm min-h-[44px] bg-[#FFFDF5] text-[#4A2E1B] px-4 py-2 text-xs font-bold hover:bg-[#F5ECD3] cursor-pointer"
+                  >
+                    {t(lang, 'cancelBtn')}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleExport}
+                  className="cozy-btn min-h-[48px] inline-flex items-center justify-center gap-2 bg-[#E87A3E] text-[#FFFDF5] font-bold text-sm px-4 py-3 hover:bg-[#D6692F] cursor-pointer"
+                >
+                  <Download className="w-4 h-4 shrink-0" strokeWidth={2.6} />
+                  <span className="truncate">{t(lang, 'downloadSaveBtn')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="cozy-btn min-h-[48px] inline-flex items-center justify-center gap-2 bg-[#E8C59E] text-[#4A2E1B] font-bold text-sm px-4 py-3 hover:bg-[#D5A876] cursor-pointer"
+                >
+                  <Upload className="w-4 h-4 shrink-0" strokeWidth={2.6} />
+                  <span className="truncate">{t(lang, 'importSaveBtn')}</span>
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Language, Audio, Haptics & High Graphics */}
+          <div className="space-y-3 pt-4 border-t-[2.5px] border-[#4A2E1B]/20">
+            {/* Language segmented control */}
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5 text-sm font-bold">
+                <Globe className="w-4 h-4 text-[#E87A3E]" strokeWidth={2.5} />
+                <span>{t(lang, 'languageLabel')}</span>
+              </div>
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-[#E8C59E] border-2 border-[#4A2E1B]">
+                {(['vi', 'en'] as Language[]).map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => onUpdateSettings({language: code})}
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      lang === code
+                        ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B]'
+                        : 'text-[#4A2E1B] hover:bg-[#FFF8E7]/60'
+                    }`}
+                  >
+                    {code === 'vi' ? 'Tiếng Việt' : 'English'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* High Graphics Toggle */}
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5 text-sm font-bold min-w-0">
+                <span className="w-4 h-4 text-center text-[#E87A3E] font-bold">✦</span>
+                <span className="truncate">{t(lang, 'highGraphicsLabel')}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onUpdateSettings({highGraphics: !save.highGraphics})}
+                className={`cozy-btn-sm min-h-[40px] px-3.5 text-xs font-bold shrink-0 cursor-pointer ${
+                  save.highGraphics
+                    ? 'bg-[#E87A3E] text-[#FFFDF5]'
+                    : 'bg-[#E4F5E1] text-[#245A27]'
+                }`}
+              >
+                {save.highGraphics
+                  ? t(lang, 'highGraphicsOnDesc')
+                  : t(lang, 'highGraphicsOffDesc')}
+              </button>
+            </div>
+
+            {/* Sound */}
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5 text-sm font-bold">
+                {save.soundEnabled ? (
+                  <Volume2 className="w-4 h-4 text-[#4CAF50]" strokeWidth={2.5} />
+                ) : (
+                  <VolumeX className="w-4 h-4 text-[#755038]" strokeWidth={2.5} />
+                )}
+                <span>{t(lang, 'soundLabel')}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onUpdateSettings({soundEnabled: !save.soundEnabled})}
+                className={`cozy-btn-sm min-h-[40px] px-4 text-xs font-bold cursor-pointer ${
+                  save.soundEnabled
+                    ? 'bg-[#4CAF50] text-[#FFFDF5]'
+                    : 'bg-[#FFFDF5] text-[#755038]'
+                }`}
+              >
+                {save.soundEnabled ? t(lang, 'onLabel') : t(lang, 'offLabel')}
+              </button>
+            </div>
+
+            {/* Haptics */}
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5 text-sm font-bold">
+                <Smartphone className="w-4 h-4 text-[#4CAF50]" strokeWidth={2.5} />
+                <span>{t(lang, 'hapticsLabel')}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onUpdateSettings({hapticsEnabled: !save.hapticsEnabled})}
+                className={`cozy-btn-sm min-h-[40px] px-4 text-xs font-bold cursor-pointer ${
+                  save.hapticsEnabled
+                    ? 'bg-[#4CAF50] text-[#FFFDF5]'
+                    : 'bg-[#FFFDF5] text-[#755038]'
+                }`}
+              >
+                {save.hapticsEnabled ? t(lang, 'onLabel') : t(lang, 'offLabel')}
+              </button>
+            </div>
+          </div>
+
+          {/* PWA Install on Android/iOS */}
+          <PWAInstallButton language={lang} variant="full" />
+        </div>
+      </motion.div>
+    </div>
+  );
+};
