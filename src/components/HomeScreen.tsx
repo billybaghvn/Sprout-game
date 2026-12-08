@@ -1,33 +1,33 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {
   Award,
-  Calendar,
+  Check,
   Coins,
-  Globe,
   Heart,
   Infinity as InfinityIcon,
   Map,
   Package,
+  Palette,
   Play,
   Settings,
   ShoppingBag,
-  Sparkles,
   Star,
-  Trophy,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
-import {CRITTERS, getBondProgress, getCritterById} from '../data/creatures';
+import {
+  calculateCozyScore,
+  COZY_GOAL,
+  DECOR_ITEMS,
+  getDecorItemById,
+} from '../data/decorItems';
 import {t} from '../data/i18n';
-import {getLevelById} from '../data/levels';
-import {ACHIEVEMENTS, getBackgroundById} from '../data/shopAndAchievements';
-import {CritterId, PlayerSaveData, ReactionType} from '../types/game';
+import {CritterId, DecorItemId, DecorZone, PlayerSaveData} from '../types/game';
 import {soundEngine} from '../utils/audio';
-import {getHighestCompletedLevel, getTodayKey, getTotalStars} from '../utils/storage';
-import {CozyBackdrop} from './CozyBackdrop';
-import {CritterPuppet} from './CritterPuppet';
-import {PWAInstallButton} from './PWAInstallButton';
+import {getHighestCompletedLevel, getTotalStars} from '../utils/storage';
+import {DecorItemSvg} from './DecorItemSvg';
+import {LoftRoomScene} from './LoftRoomScene';
 
 interface HomeScreenProps {
   save: PlayerSaveData;
@@ -36,14 +36,15 @@ interface HomeScreenProps {
   onOpenSanctuary: () => void;
   onOpenLevels: () => void;
   onOpenQuests: () => void;
-  onOpenAchievements: () => void;
   onOpenShop: () => void;
   onOpenChest: () => void;
-  onOpenLoginStreak: () => void;
   onOpenAccount: () => void;
-  onToggleLanguage: () => void;
   onToggleSound: () => void;
-  onCompanionTapped: () => void;
+  onCritterTapped: (id: CritterId) => void;
+  onPlaceDecor: (id: DecorItemId) => void;
+  onMoveDecor: (id: DecorItemId, x: number, y: number) => void;
+  onRemoveDecor: (id: DecorItemId) => void;
+  onBuyDecor: (id: DecorItemId, price: number) => boolean;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -53,63 +54,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenSanctuary,
   onOpenLevels,
   onOpenQuests,
-  onOpenAchievements,
   onOpenShop,
   onOpenChest,
-  onOpenLoginStreak,
   onOpenAccount,
-  onToggleLanguage,
   onToggleSound,
-  onCompanionTapped,
+  onCritterTapped,
+  onPlaceDecor,
+  onMoveDecor,
+  onRemoveDecor,
+  onBuyDecor,
 }) => {
   const lang = save.language;
-  const companion = getCritterById(save.activeCompanionId);
-  const companionProgress = save.critters[companion.id];
-  const bond = getBondProgress(companionProgress.bondXp);
-  const homeBg = getBackgroundById(save.homeBackgroundId);
-
-  const [reaction, setReaction] = useState<ReactionType>('idle');
   const [speech, setSpeech] = useState<string | null>(null);
-  const [heartPopFor, setHeartPopFor] = useState<CritterId | null>(null);
-  const [roommateReactions, setRoommateReactions] = useState<
-    Partial<Record<CritterId, ReactionType>>
-  >({});
-  const [nappingCritter, setNappingCritter] = useState<CritterId | null>(null);
+  const [isDecorating, setIsDecorating] = useState(false);
+  const [selectedDecorId, setSelectedDecorId] = useState<DecorItemId | null>(null);
+  const [decorFilter, setDecorFilter] = useState<'all' | DecorZone>('all');
+  const [decorToast, setDecorToast] = useState<string | null>(null);
 
   const highestCleared = getHighestCompletedLevel(save);
   const nextLevelId = Math.min(12, highestCleared + 1);
-  const nextLevel = getLevelById(nextLevelId);
   const totalStars = getTotalStars(save);
+  const cozyScore = useMemo(() => calculateCozyScore(save.placedDecor), [save.placedDecor]);
+  const cozyPct = Math.min(100, Math.round((cozyScore / COZY_GOAL) * 100));
 
   const claimableQuests = save.dailyQuests.filter(
     (q) => !q.claimed && q.progress >= q.target
   ).length;
-  const claimableAchievements = ACHIEVEMENTS.filter(
-    (a) => !save.claimedAchievements.includes(a.id) && a.getProgress(save) >= a.target
-  ).length;
-  const canClaimLoginToday =
-    save.loginRewardLastClaimDate !== getTodayKey() && save.loginRewardClaimedDay < 7;
-
-  // Up to 2-3 unlocked roommates alongside the main companion
-  const roommates = useMemo(() => {
-    return CRITTERS.filter(
-      (c) => c.id !== companion.id && save.critters[c.id]?.unlocked
-    ).slice(0, 2);
-  }, [companion.id, save.critters]);
-
-  // Periodic gentle Zzz nap toggle on one of the roommates
-  useEffect(() => {
-    if (roommates.length === 0) return;
-    const cycle = () => {
-      const pick = roommates[Math.floor(Math.random() * roommates.length)];
-      setNappingCritter((prev) => (prev ? null : pick.id));
-    };
-    const timer = window.setInterval(cycle, 5500);
-    return () => window.clearInterval(timer);
-  }, [roommates]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isDecorating) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -118,46 +92,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [nextLevelId, onPlayNextLevel]);
-
-  const handleTapCompanion = () => {
-    const unlockedReactions = companion.reactions.filter(
-      (r) => r.unlockBondLevel <= companionProgress.bondLevel
-    );
-    const chosen = unlockedReactions[Math.floor(Math.random() * unlockedReactions.length)];
-    const quotes = chosen.quotes[lang];
-    const line = quotes[Math.floor(Math.random() * quotes.length)];
-
-    setReaction(chosen.type);
-    setSpeech(line);
-    setHeartPopFor(companion.id);
-    window.setTimeout(() => setHeartPopFor((p) => (p === companion.id ? null : p)), 950);
-
-    if (chosen.type === 'sneeze') soundEngine.playCritterChirp('sneeze');
-    else soundEngine.playSproutTap();
-
-    onCompanionTapped();
-  };
-
-  const handleTapRoommate = (cid: CritterId) => {
-    const critter = getCritterById(cid);
-    const line = critter.reactions[0]?.quotes[lang]?.[0] ?? `${critter.name[lang]} ♥`;
-    setNappingCritter((prev) => (prev === cid ? null : prev));
-    setRoommateReactions((prev) => ({...prev, [cid]: 'bounce'}));
-    setHeartPopFor(cid);
-    setSpeech(line);
-    soundEngine.playSproutTap();
-    window.setTimeout(() => {
-      setRoommateReactions((prev) => ({...prev, [cid]: 'idle'}));
-      setHeartPopFor((p) => (p === cid ? null : p));
-    }, 900);
-  };
-
-  useEffect(() => {
-    if (reaction === 'idle') return;
-    const timer = window.setTimeout(() => setReaction('idle'), 950);
-    return () => window.clearTimeout(timer);
-  }, [reaction]);
+  }, [isDecorating, nextLevelId, onPlayNextLevel]);
 
   useEffect(() => {
     if (!speech) return;
@@ -165,66 +100,113 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return () => window.clearTimeout(timer);
   }, [speech]);
 
-  return (
-    <div className="relative h-[100dvh] w-full overflow-hidden flex flex-col justify-between bg-[#FFF8E7] text-[#4A2E1B]">
-      {/* Cozy 2D Vector Backdrop */}
-      <CozyBackdrop
-        variant={homeBg.themeVariant}
-        showParticles={save.highGraphics && save.showAmbientParticles}
-        particleColor={homeBg.particleColor}
-        dimAmount={save.backgroundDim}
-      />
+  useEffect(() => {
+    if (!decorToast) return;
+    const timer = window.setTimeout(() => setDecorToast(null), 2200);
+    return () => window.clearTimeout(timer);
+  }, [decorToast]);
 
-      {/* Top HUD Bar */}
+  const sortedDecorList = useMemo(() => {
+    return DECOR_ITEMS.filter((d) => decorFilter === 'all' || d.zone === decorFilter).sort(
+      (a, b) => {
+        const aOwned = save.ownedDecor.includes(a.id) ? 0 : 1;
+        const bOwned = save.ownedDecor.includes(b.id) ? 0 : 1;
+        return aOwned - bOwned;
+      }
+    );
+  }, [decorFilter, save.ownedDecor]);
+
+  const handleTrayItemClick = (id: DecorItemId) => {
+    const def = getDecorItemById(id);
+    const owned = save.ownedDecor.includes(id);
+    const isPlaced = save.placedDecor.some((p) => p.id === id);
+
+    if (!owned) {
+      const ok = onBuyDecor(id, def.price);
+      if (!ok) {
+        soundEngine.playInvalidSwap();
+        setDecorToast(t(lang, 'notEnoughCoins'));
+        return;
+      }
+      soundEngine.playSpecialCreate();
+      onPlaceDecor(id);
+      setSelectedDecorId(id);
+      return;
+    }
+
+    soundEngine.playTap();
+    if (!isPlaced) {
+      onPlaceDecor(id);
+      setSelectedDecorId(id);
+    } else if (selectedDecorId === id) {
+      onRemoveDecor(id);
+      setSelectedDecorId(null);
+    } else {
+      setSelectedDecorId(id);
+    }
+  };
+
+  return (
+    <div className="relative h-[100dvh] w-full overflow-hidden flex flex-col bg-[#FFF8E7] text-[#4A2E1B]">
+      {/* TOP HEADER BAR: [Coins + Stars] | [Sprout's Loft + Cozy X/300] | [Audio + Settings] */}
       <header
-        className="relative z-20 w-full max-w-5xl mx-auto px-3 sm:px-6 flex items-center justify-between gap-2"
-        style={{paddingTop: 'max(12px, env(safe-area-inset-top))'}}
+        className="relative z-30 shrink-0 w-full bg-[#FFF8E7] border-b-[3px] border-[#4A2E1B] px-2.5 sm:px-5 pb-2 flex items-center justify-between gap-2"
+        style={{paddingTop: 'max(10px, env(safe-area-inset-top))'}}
       >
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] flex items-center justify-center shrink-0">
-            <svg viewBox="0 0 32 32" className="w-5 h-5" aria-hidden="true">
-              <path d="M16 27V14" stroke="#4A2E1B" strokeWidth="2.8" strokeLinecap="round" />
-              <path d="M16 16C16 10 21 6 27 7C27 13 22 17 16 16Z" fill="#4CAF50" stroke="#4A2E1B" strokeWidth="2.4" strokeLinejoin="round" />
-              <path d="M16 18C16 12 11 8 5 9C5 15 10 19 16 18Z" fill="#86EFAC" stroke="#4A2E1B" strokeWidth="2.4" strokeLinejoin="round" />
+        {/* Left: Dew Coins & Stars */}
+        <div className="flex items-center gap-1 shrink-0">
+          <span className="inline-flex items-center gap-1 bg-[#FDE8E1] border-2 border-[#4A2E1B] rounded-lg px-1.5 py-1 text-[11px] font-mono-num font-extrabold leading-none">
+            <Coins className="w-3.5 h-3.5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
+            <span>{save.dewCoins}</span>
+          </span>
+          <span className="inline-flex items-center gap-1 bg-[#FFF4CC] border-2 border-[#4A2E1B] rounded-lg px-1.5 py-1 text-[11px] font-mono-num font-extrabold leading-none">
+            <Star className="w-3.5 h-3.5 fill-[#FDE047] text-[#4A2E1B] shrink-0" strokeWidth={2.2} />
+            <span>{totalStars}</span>
+          </span>
+        </div>
+
+        {/* Center: Sprout's Loft + Cozy Progress */}
+        <div className="flex-1 min-w-0 flex flex-col items-center justify-center">
+          <div className="flex items-center justify-center gap-1.5">
+            <svg viewBox="0 0 40 40" className="w-5 h-5 shrink-0" fill="none" aria-hidden="true">
+              <path d="M20 9 Q20.5 5.5 21.2 4" stroke="#4A2E1B" strokeWidth="1.9" strokeLinecap="round" />
+              <path d="M20.3 6.5 Q24.5 2.5 28 4.8 Q25 8.5 20.3 6.5 Z" fill="#63C76A" stroke="#4A2E1B" strokeWidth="1.7" strokeLinejoin="round" />
+              <path d="M20 7 Q16 3.5 13 5.8 Q15.8 8.8 20 7 Z" fill="#4CAF50" stroke="#4A2E1B" strokeWidth="1.7" strokeLinejoin="round" />
+              <path d="M10.5 19.5 L7.5 9.5 L16.5 14.5 Z" fill="#E87A3E" stroke="#4A2E1B" strokeWidth="2.1" strokeLinejoin="round" />
+              <path d="M29.5 19.5 L32.5 9.5 L23.5 14.5 Z" fill="#E87A3E" stroke="#4A2E1B" strokeWidth="2.1" strokeLinejoin="round" />
+              <ellipse cx="20" cy="24" rx="11.5" ry="9.5" fill="#E87A3E" stroke="#4A2E1B" strokeWidth="2.1" />
+              <path d="M9.4 25.2 Q20 33.8 30.6 25.2 Q28 32.4 20 33.2 Q12 32.4 9.4 25.2 Z" fill="#FCECD4" />
+              <path d="M10.2 17.5 C11 12.5 15.2 10.5 20 10.5 C24.8 10.5 29 12.5 29.8 17.5 C25.6 15.4 14.4 15.4 10.2 17.5 Z" fill="#8B532D" stroke="#4A2E1B" strokeWidth="1.9" strokeLinejoin="round" />
+              <ellipse cx="20" cy="25.8" rx="1.6" ry="1.15" fill="#4A2E1B" />
+              <path d="M13.5 23.2 Q15.3 21.1 17.1 23.2" stroke="#4A2E1B" strokeWidth="1.9" strokeLinecap="round" />
+              <path d="M22.9 23.2 Q24.7 21.1 26.5 23.2" stroke="#4A2E1B" strokeWidth="1.9" strokeLinecap="round" />
             </svg>
-          </div>
-          <div className="leading-tight min-w-0">
-            <h1 className="cozy-title-stroke text-lg sm:text-xl font-bold tracking-tight truncate">
-              {t(lang, 'appName')}
+            <h1
+              className="cozy-title-stroke text-[15px] sm:text-lg font-bold tracking-tight whitespace-nowrap"
+              style={{overflow: 'visible', paddingRight: '6px', flexShrink: 0}}
+            >
+              {t(lang, 'sproutLoft')}
             </h1>
-            <div className="flex items-center gap-1.5 text-[11px] font-mono-num font-bold">
-              <span className="inline-flex items-center gap-0.5 bg-[#FFF4CC] border-2 border-[#4A2E1B] rounded-lg px-1.5 py-0.5">
-                <Star className="w-3 h-3 fill-[#FDE047] text-[#4A2E1B]" strokeWidth={2.2} />
-                {totalStars}
-              </span>
-              <span className="inline-flex items-center gap-0.5 bg-[#FDE8E1] border-2 border-[#4A2E1B] rounded-lg px-1.5 py-0.5">
-                <Coins className="w-3 h-3 text-[#E87A3E]" strokeWidth={2.5} />
-                {save.dewCoins}
-              </span>
-              <span className="hidden xs:inline-flex items-center gap-0.5 bg-[#E4F5E1] border-2 border-[#4A2E1B] rounded-lg px-1.5 py-0.5">
-                <Sparkles className="w-3 h-3 text-[#4CAF50]" strokeWidth={2.5} />
-                {save.treats}
-              </span>
-            </div>
+          </div>
+
+          <div className="relative w-full max-w-[154px] sm:max-w-[200px] h-4 rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B] overflow-hidden mt-0.5">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#FDE047] to-[#E87A3E] transition-all duration-300"
+              style={{width: `${cozyPct}%`}}
+            />
+            <span className="absolute inset-0 flex items-center justify-center font-mono-num text-[9.5px] font-extrabold text-[#4A2E1B] leading-none">
+              {t(lang, 'cozyLabel')} {cozyScore} / {COZY_GOAL}
+            </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <PWAInstallButton language={lang} variant="compact" />
-          <button
-            type="button"
-            onClick={onToggleLanguage}
-            className="cozy-btn-sm min-h-[40px] px-2.5 bg-[#FFFDF5] text-xs font-bold text-[#4A2E1B] inline-flex items-center gap-1 hover:bg-[#FFF4CC] cursor-pointer"
-          >
-            <Globe className="w-4 h-4 text-[#E87A3E]" strokeWidth={2.5} />
-            <span>{lang === 'vi' ? 'VI' : 'EN'}</span>
-          </button>
-
+        {/* Right: Audio & Settings */}
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={onToggleSound}
             aria-label={t(lang, 'soundLabel')}
-            className="cozy-btn-sm min-h-[40px] min-w-[40px] bg-[#FFFDF5] text-[#4A2E1B] flex items-center justify-center hover:bg-[#FFF4CC] cursor-pointer"
+            className="cozy-btn-sm min-h-[38px] min-w-[38px] bg-[#FFFDF5] text-[#4A2E1B] flex items-center justify-center hover:bg-[#FFF4CC] cursor-pointer"
           >
             {save.soundEnabled ? (
               <Volume2 className="w-4 h-4 text-[#4CAF50]" strokeWidth={2.6} />
@@ -237,306 +219,289 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             type="button"
             onClick={onOpenAccount}
             aria-label={t(lang, 'accountBackup')}
-            className="cozy-btn-sm min-h-[40px] min-w-[40px] bg-[#E8C59E] text-[#4A2E1B] flex items-center justify-center hover:bg-[#D5A876] cursor-pointer"
+            className="cozy-btn-sm min-h-[38px] min-w-[38px] bg-[#E8C59E] text-[#4A2E1B] flex items-center justify-center hover:bg-[#D5A876] cursor-pointer"
           >
             <Settings className="w-4 h-4 text-[#4A2E1B]" strokeWidth={2.6} />
           </button>
         </div>
       </header>
 
-      {/* Center 65-70% Interactive Cozy Room */}
-      <main className="relative z-10 flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 flex items-center justify-between">
-        {/* Left Compact Side Rail (Quests, 7-Day Login, Achievements) */}
-        <div className="flex flex-col gap-2.5 z-20">
-          <button
-            type="button"
-            onClick={onOpenQuests}
-            title={t(lang, 'dailyQuests')}
-            aria-label={t(lang, 'dailyQuests')}
-            className="relative cozy-btn-sm w-12 h-12 bg-[#FFFDF5] hover:bg-[#E4F5E1] flex items-center justify-center cursor-pointer"
-          >
-            <Award className="w-5 h-5 text-[#4CAF50]" strokeWidth={2.5} />
-            {claimableQuests > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#E85D4A] border-2 border-[#4A2E1B] text-[#FFFDF5] font-mono-num text-[10px] font-bold flex items-center justify-center">
-                {claimableQuests}
-              </span>
-            )}
-          </button>
+      {/* EXPANSIVE 2-PLANE LOFT ROOM (42% Wall + 58% Wood Floor) */}
+      <main className="relative flex-1 min-h-0 w-full overflow-hidden">
+        <LoftRoomScene
+          save={save}
+          isDecorating={isDecorating}
+          selectedDecorId={selectedDecorId}
+          onSelectDecor={setSelectedDecorId}
+          onMoveDecor={onMoveDecor}
+          onRemoveDecor={onRemoveDecor}
+          onTapCritter={onCritterTapped}
+          onSpeechChange={setSpeech}
+        />
 
-          <button
-            type="button"
-            onClick={onOpenLoginStreak}
-            title={t(lang, 'loginStreakTitle')}
-            aria-label={t(lang, 'loginStreakTitle')}
-            className="relative cozy-btn-sm w-12 h-12 bg-[#FFF4CC] hover:bg-[#FCE9A6] flex items-center justify-center cursor-pointer"
-          >
-            <Calendar className="w-5 h-5 text-[#E87A3E]" strokeWidth={2.5} />
-            {canClaimLoginToday && (
-              <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-[#E85D4A] border-2 border-[#4A2E1B]" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenAchievements}
-            title={t(lang, 'achievements')}
-            aria-label={t(lang, 'achievements')}
-            className="relative cozy-btn-sm w-12 h-12 bg-[#FFFDF5] hover:bg-[#FFF4CC] flex items-center justify-center cursor-pointer"
-          >
-            <Trophy className="w-5 h-5 text-[#E87A3E]" strokeWidth={2.5} />
-            {claimableAchievements > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#E85D4A] border-2 border-[#4A2E1B] text-[#FFFDF5] font-mono-num text-[10px] font-bold flex items-center justify-center">
-                {claimableAchievements}
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* Interactive Living Room Stage */}
-        <section className="flex-1 h-full flex flex-col items-center justify-center relative px-2">
-          {/* Speech Bubble */}
-          <div className="h-12 flex items-end justify-center mb-1 w-full max-w-xs z-20">
-            <AnimatePresence mode="wait">
-              {speech ? (
-                <motion.div
-                  key={speech}
-                  initial={{opacity: 0, y: 8, scale: 0.92}}
-                  animate={{opacity: 1, y: 0, scale: 1}}
-                  exit={{opacity: 0, y: -6, scale: 0.94}}
-                  transition={{duration: 0.16}}
-                  className="rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] text-[#4A2E1B] px-3.5 py-1.5 text-xs sm:text-sm font-bold text-center"
-                >
-                  {speech}
-                </motion.div>
-              ) : (
-                <motion.p
-                  key="hint"
-                  initial={{opacity: 0}}
-                  animate={{opacity: 1}}
-                  exit={{opacity: 0}}
-                  className="text-[11px] font-bold text-[#4A2E1B] bg-[#FFF4CC]/95 border-2 border-[#4A2E1B] rounded-full px-3 py-0.5 text-center"
-                >
-                  {t(lang, 'roomHint')}
-                </motion.p>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Room Floor Mat & Living Critters */}
-          <div className="relative w-full max-w-md h-64 sm:h-72 flex items-end justify-center pb-5">
-            {/* Cozy Woven Rug */}
-            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 w-[88%] max-w-[340px] h-16 rounded-full bg-[#FFF4CC]/85 border-[3px] border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B]/40 pointer-events-none" />
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 w-[72%] max-w-[280px] h-10 rounded-full border-2 border-dashed border-[#E87A3E]/55 pointer-events-none" />
-
-            {/* Left Roommate */}
-            {roommates[0] && (
-              <motion.div
-                className="relative z-10 -mr-4 mb-2"
-                animate={
-                  save.highGraphics
-                    ? {x: [-6, 8, -6], y: [0, -3, 0]}
-                    : undefined
-                }
-                transition={{duration: 6.2, repeat: Infinity, ease: 'easeInOut'}}
-              >
-                {nappingCritter === roommates[0].id && (
-                  <motion.span
-                    animate={{opacity: [0.3, 1, 0.3], y: [0, -8, -14]}}
-                    transition={{duration: 2.2, repeat: Infinity}}
-                    className="absolute -top-4 right-1 font-display text-xs font-bold text-[#4A2E1B] bg-[#FFFDF5] border-2 border-[#4A2E1B] rounded-lg px-1.5 py-0.5 pointer-events-none"
-                  >
-                    Zzz
-                  </motion.span>
-                )}
-                {heartPopFor === roommates[0].id && (
-                  <motion.span
-                    initial={{scale: 0.4, y: 0, opacity: 1}}
-                    animate={{scale: 1.2, y: -26, opacity: 0}}
-                    className="absolute -top-5 left-1/2 -translate-x-1/2 text-base pointer-events-none"
-                  >
-                    ❤️
-                  </motion.span>
-                )}
-                <CritterPuppet
-                  id={roommates[0].id}
-                  reaction={roommateReactions[roommates[0].id] ?? 'idle'}
-                  size={104}
-                  onTap={() => handleTapRoommate(roommates[0].id)}
-                />
-              </motion.div>
-            )}
-
-            {/* Main Companion (Sprout) */}
-            <motion.div
-              className="relative z-20"
-              animate={save.highGraphics ? {y: [0, -4, 0]} : undefined}
-              transition={{duration: 3.4, repeat: Infinity, ease: 'easeInOut'}}
+        {/* Single Compact Left Column: Quests, Crates, Endless (Hidden in Decorate Mode) */}
+        {!isDecorating && (
+          <div className="absolute left-2.5 sm:left-4 top-3 z-30 flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={onOpenQuests}
+              title={t(lang, 'dailyQuests')}
+              aria-label={t(lang, 'dailyQuests')}
+              className="relative cozy-btn-sm w-11 h-11 bg-[#FFFDF5]/95 hover:bg-[#E4F5E1] flex items-center justify-center cursor-pointer"
             >
-              {heartPopFor === companion.id && (
-                <motion.span
-                  initial={{scale: 0.4, y: 0, opacity: 1}}
-                  animate={{scale: 1.3, y: -32, opacity: 0}}
-                  className="absolute -top-4 left-1/2 -translate-x-1/2 text-xl pointer-events-none"
-                >
-                  ❤️
-                </motion.span>
+              <Award className="w-5 h-5 text-[#4CAF50]" strokeWidth={2.5} />
+              {claimableQuests > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 w-4.5 h-4.5 rounded-full bg-[#E85D4A] border-2 border-[#4A2E1B] text-[#FFFDF5] font-mono-num text-[9.5px] font-bold flex items-center justify-center">
+                  {claimableQuests}
+                </span>
               )}
-              <CritterPuppet
-                id={companion.id}
-                reaction={reaction}
-                accessoryId={companion.id === 'momo' ? save.equippedAccessoryId : 'none'}
-                size={172}
-                onTap={handleTapCompanion}
-              />
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenChest}
+              title={t(lang, 'cratesShort')}
+              aria-label={t(lang, 'acornChestTitle')}
+              className="relative cozy-btn-sm w-11 h-11 bg-[#FFF4CC]/95 hover:bg-[#FCE9A6] flex items-center justify-center cursor-pointer"
+            >
+              <Package className="w-5 h-5 text-[#E87A3E]" strokeWidth={2.5} />
+              {save.chestsReady > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 w-4.5 h-4.5 rounded-full bg-[#4CAF50] border-2 border-[#4A2E1B] text-[#FFFDF5] font-mono-num text-[9.5px] font-bold flex items-center justify-center">
+                  {save.chestsReady}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onPlayEndless}
+              title={t(lang, 'endlessMode')}
+              aria-label={t(lang, 'endlessMode')}
+              className="cozy-btn-sm w-11 h-11 bg-[#E4F5E1]/95 hover:bg-[#D1EDD0] flex items-center justify-center cursor-pointer"
+            >
+              <InfinityIcon className="w-5 h-5 text-[#4CAF50]" strokeWidth={2.6} />
+            </button>
+          </div>
+        )}
+
+        {/* Floating Speech Bubble on Pet Tap */}
+        <AnimatePresence>
+          {speech && !isDecorating && (
+            <motion.div
+              key={speech}
+              initial={{opacity: 0, y: 8, scale: 0.92}}
+              animate={{opacity: 1, y: 0, scale: 1}}
+              exit={{opacity: 0, y: -6, scale: 0.94}}
+              transition={{duration: 0.16}}
+              className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-40 max-w-[70%] rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] text-[#4A2E1B] px-3.5 py-1.5 text-xs sm:text-sm font-bold text-center"
+            >
+              {speech}
             </motion.div>
+          )}
+        </AnimatePresence>
 
-            {/* Right Roommate */}
-            {roommates[1] && (
-              <motion.div
-                className="relative z-10 -ml-4 mb-2"
-                animate={
-                  save.highGraphics
-                    ? {x: [6, -8, 6], y: [0, -3, 0]}
-                    : undefined
-                }
-                transition={{duration: 7.0, repeat: Infinity, ease: 'easeInOut'}}
-              >
-                {nappingCritter === roommates[1].id && (
-                  <motion.span
-                    animate={{opacity: [0.3, 1, 0.3], y: [0, -8, -14]}}
-                    transition={{duration: 2.2, repeat: Infinity}}
-                    className="absolute -top-4 left-1 font-display text-xs font-bold text-[#4A2E1B] bg-[#FFFDF5] border-2 border-[#4A2E1B] rounded-lg px-1.5 py-0.5 pointer-events-none"
-                  >
-                    Zzz
-                  </motion.span>
-                )}
-                {heartPopFor === roommates[1].id && (
-                  <motion.span
-                    initial={{scale: 0.4, y: 0, opacity: 1}}
-                    animate={{scale: 1.2, y: -26, opacity: 0}}
-                    className="absolute -top-5 left-1/2 -translate-x-1/2 text-base pointer-events-none"
-                  >
-                    ❤️
-                  </motion.span>
-                )}
-                <CritterPuppet
-                  id={roommates[1].id}
-                  reaction={roommateReactions[roommates[1].id] ?? 'idle'}
-                  size={104}
-                  onTap={() => handleTapRoommate(roommates[1].id)}
-                />
-              </motion.div>
-            )}
-          </div>
-
-          {/* Companion Nameplate */}
-          <div className="inline-flex items-center gap-2 bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] rounded-2xl px-4 py-1.5">
-            <span className="font-display text-base sm:text-lg font-bold text-[#4A2E1B]">
-              {companion.name[lang]}
-            </span>
-            <span className="text-xs font-bold text-[#755038]">
-              · {t(lang, 'bondLevel')}{' '}
-              <span className="font-mono-num text-[#E87A3E]">{bond.level}</span>
-            </span>
-          </div>
-        </section>
-
-        {/* Right Compact Side Rail (Acorn Chest, Level Map, Endless) */}
-        <div className="flex flex-col gap-2.5 z-20">
-          <button
-            type="button"
-            onClick={onOpenChest}
-            title={t(lang, 'acornChestTitle')}
-            aria-label={t(lang, 'acornChestTitle')}
-            className="relative cozy-btn-sm w-12 h-12 bg-[#FFF4CC] hover:bg-[#FCE9A6] flex items-center justify-center cursor-pointer"
-          >
-            <Package className="w-5 h-5 text-[#E87A3E]" strokeWidth={2.5} />
-            {save.chestsReady > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#4CAF50] border-2 border-[#4A2E1B] text-[#FFFDF5] font-mono-num text-[10px] font-bold flex items-center justify-center">
-                {save.chestsReady}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenLevels}
-            title={t(lang, 'levelsMap')}
-            aria-label={t(lang, 'levelsMap')}
-            className="cozy-btn-sm w-12 h-12 bg-[#E1F2FE] hover:bg-[#CBE7FB] flex items-center justify-center cursor-pointer"
-          >
-            <Map className="w-5 h-5 text-[#4A2E1B]" strokeWidth={2.5} />
-          </button>
-
-          <button
-            type="button"
-            onClick={onPlayEndless}
-            title={t(lang, 'endlessMode')}
-            aria-label={t(lang, 'endlessMode')}
-            className="cozy-btn-sm w-12 h-12 bg-[#E4F5E1] hover:bg-[#D1EDD0] flex items-center justify-center cursor-pointer"
-          >
-            <InfinityIcon className="w-5 h-5 text-[#4CAF50]" strokeWidth={2.6} />
-          </button>
-        </div>
+        {/* Decorate Mode Insufficient Coins Toast */}
+        <AnimatePresence>
+          {decorToast && (
+            <motion.div
+              initial={{opacity: 0, y: 8}}
+              animate={{opacity: 1, y: 0}}
+              exit={{opacity: 0}}
+              className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-40 rounded-xl bg-[#FDE8E1] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] px-3.5 py-1.5 text-xs font-bold text-[#9A2E20] whitespace-nowrap"
+            >
+              {decorToast}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
 
-      {/* Bottom Dock: Sanctuary + Hero PLAY CTA + Shop/Wardrobe */}
-      <footer
-        className="relative z-20 mx-auto w-full max-w-[min(100vw,36rem)] box-border flex items-stretch gap-2"
-        style={{
-          padding: '0 12px calc(18px + env(safe-area-inset-bottom, 16px)) 12px',
-        }}
-      >
-        <button
-          type="button"
-          onClick={onOpenSanctuary}
-          title={t(lang, 'sanctuary')}
-          aria-label={t(lang, 'sanctuary')}
-          style={{flex: '0 0 74px'}}
-          className="cozy-btn min-h-[60px] bg-[#FDE8E1] hover:bg-[#FBD7CB] flex flex-col items-center justify-center px-1.5 py-1.5 cursor-pointer"
-        >
-          <Heart className="w-5 h-5 fill-[#F48B82] text-[#4A2E1B] shrink-0" strokeWidth={2.4} />
-          <span className="text-[11px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
-            {t(lang, 'sanctuary')}
-          </span>
-        </button>
+      {/* BOTTOM AREA: Either 5-Button Dock OR Decorate Mode Tray */}
+      {!isDecorating ? (
+        <footer className="relative z-30 shrink-0 w-full bg-[#FFF8E7] border-t-[3px] border-[#4A2E1B]">
+          <div
+            className="mx-auto w-full max-w-[min(100vw,36rem)] box-border flex items-stretch gap-1 sm:gap-2"
+            style={{
+              padding: '8px 8px calc(12px + env(safe-area-inset-bottom, 12px)) 8px',
+            }}
+          >
+            {/* 1. Shop */}
+            <button
+              type="button"
+              onClick={onOpenShop}
+              style={{flex: '0 0 54px'}}
+              className="cozy-btn min-h-[58px] bg-[#FFF4CC] hover:bg-[#FCE9A6] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
+            >
+              <ShoppingBag className="w-4.5 h-4.5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
+              <span className="text-[9.5px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
+                {t(lang, 'shop')}
+              </span>
+            </button>
 
-        <button
-          type="button"
-          onClick={() => onPlayNextLevel(nextLevelId)}
-          className="cozy-btn flex-1 min-w-0 min-h-[64px] bg-[#E87A3E] text-[#FFFDF5] px-3.5 py-2.5 hover:bg-[#D6692F] flex items-center justify-between gap-2 cursor-pointer"
+            {/* 2. Decorate */}
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playTap();
+                setSpeech(null);
+                setIsDecorating(true);
+              }}
+              style={{flex: '0 0 54px'}}
+              className="cozy-btn min-h-[58px] bg-[#E1F2FE] hover:bg-[#CBE7FB] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
+            >
+              <Palette className="w-4.5 h-4.5 text-[#4A2E1B] shrink-0" strokeWidth={2.5} />
+              <span className="text-[9.5px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
+                {t(lang, 'decorate')}
+              </span>
+            </button>
+
+            {/* 3. Hero Center Play CTA */}
+            <button
+              type="button"
+              onClick={() => onPlayNextLevel(nextLevelId)}
+              className="cozy-btn flex-1 min-w-0 min-h-[58px] bg-[#E87A3E] text-[#FFFDF5] px-2 py-1.5 hover:bg-[#D6692F] flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
+            >
+              <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-[#FFFDF5] border-2 border-[#4A2E1B] text-[#E87A3E] flex items-center justify-center shrink-0">
+                <Play className="w-4 h-4 fill-current" strokeWidth={2.5} />
+              </div>
+              <div className="min-w-0 text-left leading-tight">
+                <div className="font-display text-base sm:text-lg font-bold leading-none whitespace-nowrap">
+                  {t(lang, 'playCta')}
+                </div>
+                <div className="text-[10px] sm:text-[11px] font-bold text-[#FFF8E7] leading-tight mt-0.5 whitespace-nowrap">
+                  Level {nextLevelId}
+                </div>
+              </div>
+            </button>
+
+            {/* 4. Sanctuary */}
+            <button
+              type="button"
+              onClick={onOpenSanctuary}
+              style={{flex: '0 0 54px'}}
+              className="cozy-btn min-h-[58px] bg-[#FDE8E1] hover:bg-[#FBD7CB] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
+            >
+              <Heart className="w-4.5 h-4.5 fill-[#F48B82] text-[#4A2E1B] shrink-0" strokeWidth={2.4} />
+              <span className="text-[9.5px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
+                {t(lang, 'sanctuary')}
+              </span>
+            </button>
+
+            {/* 5. Map / Levels */}
+            <button
+              type="button"
+              onClick={onOpenLevels}
+              style={{flex: '0 0 54px'}}
+              className="cozy-btn min-h-[58px] bg-[#E4F5E1] hover:bg-[#D1EDD0] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
+            >
+              <Map className="w-4.5 h-4.5 text-[#4CAF50] shrink-0" strokeWidth={2.5} />
+              <span className="text-[9.5px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
+                {t(lang, 'mapShort')}
+              </span>
+            </button>
+          </div>
+        </footer>
+      ) : (
+        <section
+          className="relative z-30 shrink-0 w-full bg-[#FFF8E7] border-t-[3px] border-[#4A2E1B] px-3 pt-2"
+          style={{paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 10px))'}}
         >
-          <div className="flex items-center gap-2.5 min-w-0 text-left">
-            <div className="w-10 h-10 rounded-xl bg-[#FFFDF5] border-2 border-[#4A2E1B] text-[#E87A3E] flex items-center justify-center shrink-0">
-              <Play className="w-5 h-5 fill-current" strokeWidth={2.5} />
+          <div className="mx-auto w-full max-w-[min(100vw,42rem)] space-y-1.5">
+            {/* Tray Header: Filter Tabs + Done Button */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1">
+                {(
+                  [
+                    {key: 'all', label: t(lang, 'decorFilterAll')},
+                    {key: 'wall', label: t(lang, 'decorFilterWall')},
+                    {key: 'floor', label: t(lang, 'decorFilterFloor')},
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playTap();
+                      setDecorFilter(f.key);
+                    }}
+                    className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-bold border-2 border-[#4A2E1B] cursor-pointer ${
+                      decorFilter === f.key
+                        ? 'bg-[#E87A3E] text-[#FFFDF5]'
+                        : 'bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC]'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playSpecialCreate();
+                  setSelectedDecorId(null);
+                  setIsDecorating(false);
+                }}
+                className="cozy-btn-sm min-h-[32px] px-3.5 bg-[#4CAF50] hover:bg-[#3F9A43] text-[#FFFDF5] text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                <span>{t(lang, 'doneBtn')}</span>
+              </button>
             </div>
-            <div className="min-w-0">
-              <div className="font-display text-base sm:text-lg font-bold leading-tight truncate">
-                {nextLevel.isTutorial
-                  ? `${t(lang, 'startTutorial')} ${nextLevelId}/3`
-                  : `${t(lang, 'playLevel')} ${nextLevelId}`}
-              </div>
-              <div className="text-[11px] font-bold text-[#FFF8E7] truncate">
-                {nextLevel.title[lang]}
-              </div>
+
+            <p className="text-[10.5px] font-bold text-[#755038] leading-tight">
+              {t(lang, 'decorHint')}
+            </p>
+
+            {/* Horizontal Scrollable Decor Inventory Strip */}
+            <div className="flex items-stretch gap-2 overflow-x-auto pb-1">
+              {sortedDecorList.map((item) => {
+                const owned = save.ownedDecor.includes(item.id);
+                const placed = save.placedDecor.some((p) => p.id === item.id);
+                const isSelected = selectedDecorId === item.id;
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleTrayItemClick(item.id)}
+                    className={`w-[88px] shrink-0 rounded-xl border-[2.5px] border-[#4A2E1B] p-1.5 flex flex-col items-center justify-between gap-1 cursor-pointer transition-transform active:scale-95 ${
+                      isSelected
+                        ? 'bg-[#FFF4CC] ring-2 ring-[#E87A3E]'
+                        : placed
+                          ? 'bg-[#E4F5E1]'
+                          : owned
+                            ? 'bg-[#FFFDF5]'
+                            : 'bg-[#F5ECD3]'
+                    }`}
+                  >
+                    <div className="w-10 h-10 flex items-center justify-center">
+                      <DecorItemSvg id={item.id} />
+                    </div>
+                    <span className="text-[10px] font-bold text-[#4A2E1B] leading-tight text-center truncate w-full">
+                      {item.name[lang]}
+                    </span>
+                    <div className="w-full flex items-center justify-between gap-1 text-[9.5px] font-mono-num font-extrabold">
+                      <span className="text-[#E87A3E]">+{item.cozyPoints}</span>
+                      {placed ? (
+                        <span className="text-[#245A27] flex items-center gap-0.5">
+                          <Check className="w-3 h-3" strokeWidth={3} />
+                        </span>
+                      ) : owned ? (
+                        <span className="text-[#755038] font-sans">{t(lang, 'decorStoreTag')}</span>
+                      ) : (
+                        <span className="inline-flex items-center gap-0.5 text-[#4A2E1B]">
+                          <Coins className="w-2.5 h-2.5 text-[#E87A3E]" strokeWidth={2.5} />
+                          {item.price}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenShop}
-          title={t(lang, 'shop')}
-          aria-label={t(lang, 'shop')}
-          style={{flex: '0 0 74px'}}
-          className="cozy-btn min-h-[60px] bg-[#FFF4CC] hover:bg-[#FCE9A6] flex flex-col items-center justify-center px-1.5 py-1.5 cursor-pointer"
-        >
-          <ShoppingBag className="w-5 h-5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
-          <span className="text-[11px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
-            {t(lang, 'shop')}
-          </span>
-        </button>
-      </footer>
+        </section>
+      )}
     </div>
   );
 };

@@ -1063,31 +1063,27 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
   const renderObjectiveItem = (obj: (typeof level.objectives)[number], idx: number) => {
     let current = 0;
-    let label = '';
     if (obj.type === 'score') {
       current = score;
-      label = t(lang, 'objScore');
     } else if (obj.type === 'moss') {
       current = mossCleared;
-      label = t(lang, 'objMoss');
     } else if (obj.type === 'specials') {
       current = specialsTriggered;
-      label = t(lang, 'objSpecials');
     } else if (obj.type === 'collect' && obj.gem) {
       current = collected[obj.gem] ?? 0;
-      label = GEM_NAMES[obj.gem][lang];
     }
-    const done = current >= obj.target;
+    const remaining = Math.max(0, obj.target - current);
+    const done = remaining === 0;
 
     return (
       <div
         key={idx}
-        className={`flex items-center gap-1.5 rounded-xl border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] px-2.5 py-1.5 text-xs font-bold ${
-          done ? 'bg-[#E4F5E1] text-[#245A27]' : 'bg-[#FFFDF5] text-[#4A2E1B]'
+        className={`inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-xs font-bold shrink-0 ${
+          done ? 'bg-[#E4F5E1] text-[#245A27]' : 'text-[#4A2E1B]'
         }`}
       >
         {obj.type === 'collect' && obj.gem ? (
-          <div className="w-5 h-5 shrink-0">
+          <div className="w-[18px] h-[18px] shrink-0">
             <GemIcon gem={obj.gem} highGraphics={false} />
           </div>
         ) : obj.type === 'moss' ? (
@@ -1097,10 +1093,13 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         ) : (
           <Star className="w-4 h-4 fill-[#FDE047] text-[#4A2E1B] shrink-0" strokeWidth={2.2} />
         )}
-        <span className="hidden sm:inline truncate max-w-[90px]">{label}</span>
-        <span className="font-mono-num font-bold">
-          {Math.min(current, obj.target)}/{obj.target}
-        </span>
+        {done ? (
+          <Check className="w-3.5 h-3.5 text-[#245A27] shrink-0" strokeWidth={3} />
+        ) : (
+          <span className="font-mono-num font-extrabold text-xs leading-none whitespace-nowrap">
+            {remaining}
+          </span>
+        )}
       </div>
     );
   };
@@ -1117,66 +1116,131 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         dimAmount={save.backgroundDim}
       />
 
-      {/* Compact Top HUD */}
-      <header className="relative z-20 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-safe pt-2.5 pb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setIsPaused(true)}
-            aria-label={t(lang, 'pause')}
-            className="cozy-btn-sm min-h-[44px] min-w-[44px] bg-[#FFFDF5] text-[#4A2E1B] flex items-center justify-center hover:bg-[#FFF4CC] cursor-pointer"
-          >
-            <Pause className="w-5 h-5" strokeWidth={2.6} />
-          </button>
+      {/* Compact 3-Cluster Top HUD */}
+      <header className="relative z-20 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-safe pt-2 pb-1.5 flex items-stretch gap-2">
+        {/* Left: Pause Button (44px) */}
+        <button
+          type="button"
+          onClick={() => setIsPaused(true)}
+          aria-label={t(lang, 'pause')}
+          style={{flex: '0 0 44px'}}
+          className="cozy-btn-sm min-h-[50px] w-[44px] bg-[#FFFDF5] text-[#4A2E1B] flex items-center justify-center hover:bg-[#FFF4CC] cursor-pointer"
+        >
+          <Pause className="w-5 h-5" strokeWidth={2.6} />
+        </button>
 
-          {/* Mobile In-Game Quests Drawer Toggle */}
-          <button
-            type="button"
-            onClick={() => setMobileQuestsOpen((v) => !v)}
-            className="cozy-btn-sm lg:hidden min-h-[44px] px-2.5 bg-[#FFFDF5] text-xs font-bold text-[#4A2E1B] inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Award className="w-4 h-4 text-[#4CAF50]" strokeWidth={2.5} />
-            <span className="hidden xs:inline">{t(lang, 'inGameQuests')}</span>
-            {claimableQuestsCount > 0 && (
-              <span className="font-mono-num text-[11px] font-bold bg-[#E87A3E] text-[#FFFDF5] border border-[#4A2E1B] px-1.5 rounded">
-                +{claimableQuestsCount}
-              </span>
-            )}
-            {mobileQuestsOpen ? (
-              <ChevronUp className="w-3.5 h-3.5" strokeWidth={2.5} />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5" strokeWidth={2.5} />
-            )}
-          </button>
-        </div>
-
-        {/* Objectives */}
-        <div className="flex-1 flex items-center justify-center gap-1.5 sm:gap-2 overflow-x-auto px-1 py-0.5">
-          {mode === 'campaign' ? (
-            level.objectives.map((obj, idx) => renderObjectiveItem(obj, idx))
-          ) : (
-            <div className="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-[#4A2E1B] bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] rounded-xl px-3.5 py-1.5">
-              <span>{t(lang, 'endlessMode')}</span>
-              <span className="text-[#755038]">·</span>
-              <span className="font-mono-num text-[#E87A3E]">
-                {Math.max(save.endlessBestScore, score).toLocaleString()}
-              </span>
-            </div>
-          )}
-        </div>
-
-        {/* Moves Counter */}
+        {/* Center: 2-Tier Level/Score + Objectives Card */}
         <div
-          className={`min-h-[44px] px-3 rounded-xl border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] flex items-center gap-1.5 font-mono-num font-bold text-sm shrink-0 ${
+          style={{flex: 1, minWidth: 0}}
+          className="min-h-[50px] rounded-xl border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] bg-[#FFFDF5] px-2.5 py-1 flex flex-col justify-center gap-1"
+        >
+          <div className="flex items-center justify-between gap-2 text-[11px] leading-none">
+            <span className="font-display font-bold text-[#755038] whitespace-nowrap">
+              {mode === 'campaign' ? `Level ${level.id}` : t(lang, 'endlessMode')}
+            </span>
+            <span className="font-mono-num font-extrabold text-[#E87A3E] whitespace-nowrap">
+              {score.toLocaleString()}
+            </span>
+          </div>
+
+          <div
+            className="flex items-center justify-center"
+            style={{flexWrap: 'nowrap', gap: '10px'}}
+          >
+            {mode === 'campaign' ? (
+              level.objectives.map((obj, idx) => renderObjectiveItem(obj, idx))
+            ) : (
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#4A2E1B] whitespace-nowrap">
+                <Star className="w-3.5 h-3.5 fill-[#FDE047] text-[#4A2E1B]" strokeWidth={2.2} />
+                <span className="font-mono-num text-[#755038]">
+                  {Math.max(save.endlessBestScore, score).toLocaleString()}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right: 2-Line Moves Box (64px) */}
+        <div
+          style={{flex: '0 0 64px'}}
+          className={`min-h-[50px] w-[64px] rounded-xl border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] flex flex-col items-center justify-center px-1 ${
             movesLeft <= 4
               ? 'bg-[#FDE8E1] text-[#C83224]'
               : 'bg-[#FFF4CC] text-[#4A2E1B]'
           }`}
         >
-          <span className="text-[11px] font-sans font-bold opacity-80">{t(lang, 'moves')}</span>
-          <span className="text-base">{movesLeft}</span>
+          <span className="font-mono-num font-extrabold text-lg leading-none">
+            {movesLeft}
+          </span>
+          <span className="text-[10px] font-bold leading-none mt-0.5 opacity-85 whitespace-nowrap">
+            {t(lang, 'moves')}
+          </span>
         </div>
       </header>
+
+      {/* Thin Sub-HUD Strip: 3-Star Progress Bar + Quick Quest Toggle */}
+      <div className="relative z-20 w-full max-w-6xl mx-auto px-3 sm:px-6 pb-1.5 flex items-center justify-between gap-2.5">
+        {mode === 'campaign' ? (
+          (() => {
+            const maxStar = level.starThresholds[2] || 1;
+            const fillPct = Math.min(100, Math.max(0, (score / maxStar) * 100));
+            return (
+              <div className="flex-1 min-w-0 flex items-center pr-1.5">
+                <div className="relative w-full h-3 rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B]">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#FDE047] to-[#E87A3E] transition-all duration-300"
+                    style={{width: `${fillPct}%`}}
+                  />
+                  {level.starThresholds.map((th, i) => {
+                    const posPct = Math.min(98, Math.max(8, (th / maxStar) * 100));
+                    const reached = score >= th;
+                    return (
+                      <div
+                        key={i}
+                        style={{left: `${posPct}%`}}
+                        className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                      >
+                        <Star
+                          className={`w-4 h-4 drop-shadow-[0_1px_0_#4A2E1B] transition-transform duration-200 ${
+                            reached
+                              ? 'fill-[#FDE047] text-[#4A2E1B] scale-110'
+                              : 'fill-[#FFFDF5] text-[#4A2E1B]/55'
+                          }`}
+                          strokeWidth={2.2}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()
+        ) : (
+          <div className="flex-1 min-w-0 flex items-center gap-1.5 text-[11px] font-bold text-[#755038]">
+            <Star className="w-3.5 h-3.5 fill-[#FDE047] text-[#4A2E1B] shrink-0" strokeWidth={2.2} />
+            <span className="truncate">{t(lang, 'endlessSubtitle')}</span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setMobileQuestsOpen((v) => !v)}
+          className="lg:hidden shrink-0 min-h-[26px] px-2.5 py-0.5 rounded-full bg-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] text-[11px] font-bold text-[#4A2E1B] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:bg-[#FFF4CC]"
+        >
+          <Award className="w-3.5 h-3.5 text-[#4CAF50] shrink-0" strokeWidth={2.5} />
+          <span>{t(lang, 'inGameQuests')}</span>
+          {claimableQuestsCount > 0 && (
+            <span className="font-mono-num text-[10px] font-bold bg-[#E87A3E] text-[#FFFDF5] border border-[#4A2E1B] px-1 rounded leading-tight">
+              +{claimableQuestsCount}
+            </span>
+          )}
+          {mobileQuestsOpen ? (
+            <ChevronUp className="w-3 h-3 shrink-0" strokeWidth={2.5} />
+          ) : (
+            <ChevronDown className="w-3 h-3 shrink-0" strokeWidth={2.5} />
+          )}
+        </button>
+      </div>
 
       {/* Mobile Collapsible In-Game Quests Tray */}
       <AnimatePresence>
@@ -1215,7 +1279,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             type="button"
             onClick={() => void handleCastCompanionSkill()}
             disabled={!skillReady || isBusy}
-            className={`flex items-center gap-3 rounded-2xl border-[2.5px] border-[#4A2E1B] p-1.5 pr-3 text-left transition-all ${
+            className={`w-full flex items-center gap-3 rounded-2xl border-[2.5px] border-[#4A2E1B] p-1.5 pr-3 text-left transition-all ${
               skillReady
                 ? 'cozy-btn-sm bg-[#E87A3E] text-[#FFFDF5] animate-hint-pulse cursor-pointer'
                 : 'bg-[#FFF8E7] text-[#4A2E1B] cursor-default'
@@ -1226,7 +1290,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                 id={companion.id}
                 reaction={effectiveCritterReaction}
                 accessoryId={companion.id === 'momo' ? save.equippedAccessoryId : 'none'}
-                size={58}
+                size={54}
               />
             </div>
             <div className="min-w-0 flex-1 space-y-1">
@@ -1238,7 +1302,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                   {skillReady ? '100%' : `${skillPct}%`}
                 </span>
               </div>
-              <div className="h-2.5 w-28 sm:w-full rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B] overflow-hidden">
+              <div className="h-2.5 w-full rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B] overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
                     skillReady ? 'bg-[#FFF4CC]' : 'bg-[#4CAF50]'
@@ -1252,8 +1316,8 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             </div>
           </button>
 
-          {/* Score & Stars */}
-          <div className="text-right lg:text-left lg:pt-3 lg:border-t-[2.5px] lg:border-[#4A2E1B]/15 shrink-0 space-y-1">
+          {/* Score & Stars (Desktop Sidebar; Mobile uses Top HUD & Sub-HUD strip) */}
+          <div className="hidden lg:block text-left pt-3 border-t-[2.5px] border-[#4A2E1B]/15 shrink-0 space-y-1">
             <div className="text-[11px] text-[#755038] font-bold">{t(lang, 'score')}</div>
             <div className="font-mono-num text-lg sm:text-2xl font-bold text-[#4A2E1B]">
               {score.toLocaleString()}

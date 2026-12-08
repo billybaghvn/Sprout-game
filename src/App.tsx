@@ -12,6 +12,7 @@ import {OfflineIndicator} from './components/PWAInstallButton';
 import {SanctuaryScreen} from './components/SanctuaryScreen';
 import {ShopModal} from './components/ShopModal';
 import {getBondLevelFromXp} from './data/creatures';
+import {clampDecorCoords, getDecorItemById} from './data/decorItems';
 import {ACHIEVEMENTS} from './data/shopAndAchievements';
 import {
   AccessoryId,
@@ -19,6 +20,7 @@ import {
   BackgroundId,
   BoosterType,
   CritterId,
+  DecorItemId,
   EggItem,
   GameScreen,
   GemType,
@@ -97,28 +99,87 @@ export default function App() {
     ),
   });
 
-  const handleHomeCompanionTap = useCallback(() => {
-    updateSave((prev) => {
-      const id = prev.activeCompanionId;
-      const cur = prev.critters[id];
-      const nextXp = cur.bondXp + 3;
-      const nextWithXp: PlayerSaveData = {
-        ...prev,
-        critters: {
-          ...prev.critters,
-          [id]: {
-            ...cur,
-            bondXp: nextXp,
-            bondLevel: getBondLevelFromXp(nextXp),
-            petCount: cur.petCount + 1,
-            mood: Math.min(100, cur.mood + 3),
-            lastInteractedAt: Date.now(),
+  const handleHomeCritterTap = useCallback(
+    (id: CritterId) => {
+      updateSave((prev) => {
+        const cur = prev.critters[id];
+        if (!cur) return prev;
+        const nextXp = cur.bondXp + 3;
+        const nextWithXp: PlayerSaveData = {
+          ...prev,
+          critters: {
+            ...prev.critters,
+            [id]: {
+              ...cur,
+              bondXp: nextXp,
+              bondLevel: getBondLevelFromXp(nextXp),
+              petCount: cur.petCount + 1,
+              mood: Math.min(100, cur.mood + 3),
+              lastInteractedAt: Date.now(),
+            },
           },
-        },
-      };
-      return incrementCareQuest(nextWithXp);
-    });
-  }, [updateSave]);
+        };
+        return incrementCareQuest(nextWithXp);
+      });
+    },
+    [updateSave]
+  );
+
+  const handleBuyDecor = useCallback(
+    (decorId: DecorItemId, price: number): boolean => {
+      if (save.ownedDecor.includes(decorId)) return true;
+      if (save.dewCoins < price) return false;
+      updateSave((prev) => {
+        if (prev.ownedDecor.includes(decorId) || prev.dewCoins < price) return prev;
+        return {
+          ...prev,
+          dewCoins: prev.dewCoins - price,
+          ownedDecor: [...prev.ownedDecor, decorId],
+        };
+      });
+      return true;
+    },
+    [save.dewCoins, save.ownedDecor, updateSave]
+  );
+
+  const handlePlaceDecor = useCallback(
+    (decorId: DecorItemId) => {
+      const def = getDecorItemById(decorId);
+      const clamped = clampDecorCoords(decorId, def.defaultX, def.defaultY);
+      updateSave((prev) => {
+        if (!prev.ownedDecor.includes(decorId)) return prev;
+        if (prev.placedDecor.some((p) => p.id === decorId)) return prev;
+        return {
+          ...prev,
+          placedDecor: [...prev.placedDecor, {id: decorId, x: clamped.x, y: clamped.y}],
+        };
+      });
+    },
+    [updateSave]
+  );
+
+  const handleMoveDecor = useCallback(
+    (decorId: DecorItemId, x: number, y: number) => {
+      const clamped = clampDecorCoords(decorId, x, y);
+      updateSave((prev) => ({
+        ...prev,
+        placedDecor: prev.placedDecor.map((p) =>
+          p.id === decorId ? {id: decorId, x: clamped.x, y: clamped.y} : p
+        ),
+      }));
+    },
+    [updateSave]
+  );
+
+  const handleRemoveDecor = useCallback(
+    (decorId: DecorItemId) => {
+      updateSave((prev) => ({
+        ...prev,
+        placedDecor: prev.placedDecor.filter((p) => p.id !== decorId),
+      }));
+    },
+    [updateSave]
+  );
 
   const handlePetCritter = useCallback(
     (id: CritterId) => {
@@ -601,10 +662,6 @@ export default function App() {
             soundEngine.playTap();
             setShowQuestsModal(true);
           }}
-          onOpenAchievements={() => {
-            soundEngine.playTap();
-            setShowAchievementsModal(true);
-          }}
           onOpenShop={() => {
             soundEngine.playTap();
             setShowShopModal(true);
@@ -613,25 +670,18 @@ export default function App() {
             soundEngine.playTap();
             setShowChestModal(true);
           }}
-          onOpenLoginStreak={() => {
-            soundEngine.playTap();
-            setShowLoginStreakModal(true);
-          }}
           onOpenAccount={() => {
             soundEngine.playTap();
             setShowAccountModal(true);
           }}
-          onToggleLanguage={() => {
-            soundEngine.playTap();
-            updateSave((prev) => ({
-              ...prev,
-              language: prev.language === 'vi' ? 'en' : 'vi',
-            }));
-          }}
           onToggleSound={() => {
             updateSave((prev) => ({...prev, soundEnabled: !prev.soundEnabled}));
           }}
-          onCompanionTapped={handleHomeCompanionTap}
+          onCritterTapped={handleHomeCritterTap}
+          onPlaceDecor={handlePlaceDecor}
+          onMoveDecor={handleMoveDecor}
+          onRemoveDecor={handleRemoveDecor}
+          onBuyDecor={handleBuyDecor}
         />
       )}
 
@@ -695,6 +745,8 @@ export default function App() {
           language={save.language}
           quests={save.dailyQuests}
           onClaim={handleClaimQuest}
+          onOpenLoginStreak={() => setShowLoginStreakModal(true)}
+          onOpenAchievements={() => setShowAchievementsModal(true)}
           onClose={() => setShowQuestsModal(false)}
         />
       )}
@@ -715,6 +767,7 @@ export default function App() {
           onEquipBackground={handleEquipBackground}
           onBuyAccessory={handleBuyAccessory}
           onEquipAccessory={handleEquipAccessory}
+          onBuyDecor={handleBuyDecor}
           onUpdateBgTuning={(patch) => updateSave((prev) => ({...prev, ...patch}))}
           onHatchEgg={handleHatchEgg}
         />

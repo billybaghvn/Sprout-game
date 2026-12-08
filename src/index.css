@@ -126,8 +126,26 @@
 .cozy-title-stroke {
   font-family: var(--font-display);
   color: #FFFDF5;
-  -webkit-text-stroke: 4px var(--cozy-ink);
   paint-order: stroke fill;
+  -webkit-text-stroke: 0;
+  text-shadow:
+    -1.75px -1.75px 0 var(--cozy-ink),
+     0px    -1.75px 0 var(--cozy-ink),
+     1.75px -1.75px 0 var(--cozy-ink),
+     1.75px  0px    0 var(--cozy-ink),
+     1.75px  1.75px 0 var(--cozy-ink),
+     0px     1.75px 0 var(--cozy-ink),
+    -1.75px  1.75px 0 var(--cozy-ink),
+    -1.75px  0px    0 var(--cozy-ink),
+    -0.9px  -1.75px 0 var(--cozy-ink),
+     0.9px  -1.75px 0 var(--cozy-ink),
+     1.75px -0.9px  0 var(--cozy-ink),
+     1.75px  0.9px  0 var(--cozy-ink),
+     0.9px   1.75px 0 var(--cozy-ink),
+    -0.9px   1.75px 0 var(--cozy-ink),
+    -1.75px  0.9px  0 var(--cozy-ink),
+    -1.75px -0.9px  0 var(--cozy-ink),
+     0px     2.75px 0 var(--cozy-ink);
 }
 
 @keyframes floatSlow {

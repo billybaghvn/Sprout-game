@@ -1,5 +1,5 @@
 import React from 'react';
-import {Check, Gift, X} from 'lucide-react';
+import {Calendar, Check, Gift, Trophy, X} from 'lucide-react';
 import {motion} from 'motion/react';
 import {GEM_NAMES, t} from '../data/i18n';
 import {DailyQuest, Language} from '../types/game';
@@ -8,6 +8,8 @@ interface DailyQuestsModalProps {
   language: Language;
   quests: DailyQuest[];
   onClaim: (questId: string, origin?: {x: number; y: number}) => void;
+  onOpenLoginStreak?: () => void;
+  onOpenAchievements?: () => void;
   onClose: () => void;
 }
 
@@ -15,6 +17,8 @@ export const DailyQuestsModal: React.FC<DailyQuestsModalProps> = ({
   language,
   quests,
   onClaim,
+  onOpenLoginStreak,
+  onOpenAchievements,
   onClose,
 }) => {
   const describeQuest = (q: DailyQuest) => {
@@ -110,6 +114,37 @@ export const DailyQuestsModal: React.FC<DailyQuestsModalProps> = ({
               </div>
             );
           })}
+
+          {(onOpenLoginStreak || onOpenAchievements) && (
+            <div className="pt-2 grid grid-cols-2 gap-2.5">
+              {onOpenLoginStreak && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenLoginStreak();
+                  }}
+                  className="cozy-btn-sm min-h-[42px] px-3 bg-[#FFF4CC] hover:bg-[#FCE9A6] text-xs font-bold text-[#4A2E1B] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Calendar className="w-4 h-4 text-[#E87A3E]" strokeWidth={2.5} />
+                  <span className="truncate">{t(language, 'loginStreakTitle')}</span>
+                </button>
+              )}
+              {onOpenAchievements && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAchievements();
+                  }}
+                  className="cozy-btn-sm min-h-[42px] px-3 bg-[#E4F5E1] hover:bg-[#D1EDD0] text-xs font-bold text-[#4A2E1B] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Trophy className="w-4 h-4 text-[#E87A3E]" strokeWidth={2.5} />
+                  <span className="truncate">{t(language, 'achievements')}</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </motion.div>
     </div>

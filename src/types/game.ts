@@ -34,6 +34,42 @@ export interface PassiveBuff {
 
 export type EggId = 'moss_egg' | 'honey_egg' | 'starlight_egg';
 
+export type DecorZone = 'wall' | 'floor';
+
+export type DecorItemId =
+  | 'fox_portrait'
+  | 'wood_clock'
+  | 'bunting_flags'
+  | 'wall_shelf'
+  | 'fairy_lights'
+  | 'round_rug'
+  | 'cozy_cushion'
+  | 'sprout_plant'
+  | 'acorn_bowl'
+  | 'mini_table'
+  | 'cardboard_box'
+  | 'floor_lamp';
+
+export interface DecorItemDef {
+  id: DecorItemId;
+  zone: DecorZone;
+  name: Record<Language, string>;
+  cozyPoints: number;
+  price: number;
+  widthPx: number;
+  heightPx: number;
+  defaultX: number; // percentage 0..100
+  defaultY: number; // percentage 0..100
+  isFlatFloor?: boolean; // rugs/flat mats stay beneath walking pets
+  isPetFavorite?: boolean; // pets wander near rugs/cushions
+}
+
+export interface PlacedDecorItem {
+  id: DecorItemId;
+  x: number; // percentage 0..100
+  y: number; // percentage 0..100
+}
+
 export type AchievementId =
   | 'first_100_matches'
   | 'all_critters'
@@ -249,6 +285,8 @@ export interface PlayerSaveData {
   showAmbientParticles: boolean;
   eggsHatched: number;
   claimedAchievements: AchievementId[];
+  ownedDecor: DecorItemId[];
+  placedDecor: PlacedDecorItem[];
 }
 
 export interface SignedSaveEnvelope {

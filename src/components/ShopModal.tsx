@@ -4,6 +4,7 @@ import {
   Coins,
   Egg,
   Image as ImageIcon,
+  Palette,
   Shirt,
   Sliders,
   Sparkles,
@@ -12,12 +13,21 @@ import {
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {getCritterById} from '../data/creatures';
+import {DECOR_ITEMS} from '../data/decorItems';
 import {t} from '../data/i18n';
 import {ACCESSORIES, BACKGROUNDS, PET_EGGS} from '../data/shopAndAchievements';
-import {AccessoryId, BackgroundId, CritterId, EggItem, PlayerSaveData} from '../types/game';
+import {
+  AccessoryId,
+  BackgroundId,
+  CritterId,
+  DecorItemId,
+  EggItem,
+  PlayerSaveData,
+} from '../types/game';
 import {soundEngine} from '../utils/audio';
 import {CozyBackdrop} from './CozyBackdrop';
 import {CritterPuppet} from './CritterPuppet';
+import {DecorItemSvg} from './DecorItemSvg';
 
 interface ShopModalProps {
   save: PlayerSaveData;
@@ -26,6 +36,7 @@ interface ShopModalProps {
   onEquipBackground: (target: 'home' | 'board', bgId: BackgroundId) => void;
   onBuyAccessory: (accId: AccessoryId, price: number) => boolean;
   onEquipAccessory: (accId: AccessoryId) => void;
+  onBuyDecor: (decorId: DecorItemId, price: number) => boolean;
   onUpdateBgTuning: (patch: {backgroundDim?: number; showAmbientParticles?: boolean}) => void;
   onHatchEgg: (egg: EggItem) => {
     success: boolean;
@@ -107,11 +118,12 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   onEquipBackground,
   onBuyAccessory,
   onEquipAccessory,
+  onBuyDecor,
   onUpdateBgTuning,
   onHatchEgg,
 }) => {
   const lang = save.language;
-  const [tab, setTab] = useState<'backgrounds' | 'wardrobe' | 'eggs'>('backgrounds');
+  const [tab, setTab] = useState<'decor' | 'backgrounds' | 'wardrobe' | 'eggs'>('decor');
   const [toast, setToast] = useState<string | null>(null);
   const [ceremony, setCeremony] = useState<HatchCeremonyState | null>(null);
 
@@ -194,41 +206,53 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           </div>
 
           {/* Segmented Tab Switch */}
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#FFF8E7] border-[2.5px] border-[#4A2E1B]">
+          <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-[#FFF8E7] border-[2.5px] border-[#4A2E1B]">
+            <button
+              type="button"
+              onClick={() => setTab('decor')}
+              className={`min-h-[38px] px-1 rounded-xl text-[10px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                tab === 'decor'
+                  ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
+                  : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
+              }`}
+            >
+              <Palette className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
+              <span className="truncate">{t(lang, 'tabDecor')}</span>
+            </button>
             <button
               type="button"
               onClick={() => setTab('backgrounds')}
-              className={`min-h-[40px] rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`min-h-[38px] px-1 rounded-xl text-[10px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                 tab === 'backgrounds'
                   ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
                   : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
               }`}
             >
-              <ImageIcon className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              <ImageIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
               <span className="truncate">{t(lang, 'tabBackgrounds')}</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('wardrobe')}
-              className={`min-h-[40px] rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`min-h-[38px] px-1 rounded-xl text-[10px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                 tab === 'wardrobe'
                   ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
                   : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
               }`}
             >
-              <Shirt className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              <Shirt className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
               <span className="truncate">{t(lang, 'tabWardrobe')}</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('eggs')}
-              className={`min-h-[40px] rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`min-h-[38px] px-1 rounded-xl text-[10px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                 tab === 'eggs'
                   ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
                   : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
               }`}
             >
-              <Egg className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              <Egg className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
               <span className="truncate">{t(lang, 'tabEggs')}</span>
             </button>
           </div>
@@ -247,6 +271,66 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* TAB 0: Loft Furniture & Decor */}
+        {tab === 'decor' && (
+          <div className="px-6 py-5 grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+            {DECOR_ITEMS.map((item) => {
+              const owned = save.ownedDecor.includes(item.id);
+              const placed = save.placedDecor.some((p) => p.id === item.id);
+
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] p-3 flex flex-col justify-between gap-2.5"
+                >
+                  <div className="flex flex-col items-center text-center gap-1.5">
+                    <div className="w-16 h-16 rounded-2xl bg-[#FFF8E7] border-2 border-[#4A2E1B] flex items-center justify-center p-2">
+                      <DecorItemSvg id={item.id} />
+                    </div>
+                    <h3 className="font-display text-xs sm:text-sm font-bold text-[#4A2E1B] leading-tight">
+                      {item.name[lang]}
+                    </h3>
+                    <div className="flex items-center gap-1 flex-wrap justify-center">
+                      <span className="rounded-md bg-[#FFF4CC] border border-[#4A2E1B] px-1.5 py-0.5 text-[10px] font-bold text-[#E87A3E]">
+                        +{item.cozyPoints} Cozy
+                      </span>
+                      <span className="rounded-md bg-[#E1F2FE] border border-[#4A2E1B] px-1.5 py-0.5 text-[10px] font-bold text-[#4A2E1B]">
+                        {item.zone === 'wall' ? t(lang, 'decorFilterWall') : t(lang, 'decorFilterFloor')}
+                      </span>
+                    </div>
+                  </div>
+
+                  {owned ? (
+                    <div className="min-h-[36px] w-full rounded-xl bg-[#E4F5E1] border-2 border-[#4A2E1B] text-[#245A27] text-xs font-bold flex items-center justify-center gap-1">
+                      <Check className="w-3.5 h-3.5" strokeWidth={2.8} />
+                      <span>{placed ? t(lang, 'decorPlacedTag') : t(lang, 'ownedLabel')}</span>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const ok = onBuyDecor(item.id, item.price);
+                        if (!ok) {
+                          soundEngine.playInvalidSwap();
+                          showToast(t(lang, 'notEnoughCoins'));
+                        } else {
+                          soundEngine.playSpecialCreate();
+                        }
+                      }}
+                      className="cozy-btn-sm w-full min-h-[38px] bg-[#E87A3E] text-[#FFFDF5] text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#D6692F] cursor-pointer"
+                    >
+                      <Coins className="w-3.5 h-3.5" strokeWidth={2.5} />
+                      <span>
+                        {t(lang, 'buyBtn')} · {item.price}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* TAB 1: Backgrounds & Customization */}
         {tab === 'backgrounds' && (

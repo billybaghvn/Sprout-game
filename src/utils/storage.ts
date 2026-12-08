@@ -1,5 +1,11 @@
 import {CRITTERS, getBondLevelFromXp} from '../data/creatures';
 import {
+  clampDecorCoords,
+  DECOR_ITEMS,
+  STARTER_OWNED_DECOR,
+  STARTER_PLACED_DECOR,
+} from '../data/decorItems';
+import {
   AccessoryId,
   AchievementId,
   BackgroundId,
@@ -8,6 +14,8 @@ import {
   CritterId,
   CritterProgress,
   DailyQuest,
+  DecorItemId,
+  PlacedDecorItem,
   PlayerSaveData,
   SignedSaveEnvelope,
 } from '../types/game';
@@ -136,6 +144,8 @@ export function createInitialSaveData(): PlayerSaveData {
     showAmbientParticles: true,
     eggsHatched: 0,
     claimedAchievements: [],
+    ownedDecor: [...STARTER_OWNED_DECOR],
+    placedDecor: STARTER_PLACED_DECOR.map((item) => ({...item})),
   };
 }
 
@@ -287,6 +297,28 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
       ? raw.equippedAccessoryId
       : 'none';
 
+  const validDecorIds = new Set<DecorItemId>(DECOR_ITEMS.map((d) => d.id));
+  const rawOwnedDecor = Array.isArray(raw.ownedDecor) ? raw.ownedDecor : [];
+  const ownedDecorSet = new Set<DecorItemId>(STARTER_OWNED_DECOR);
+  rawOwnedDecor.forEach((id) => {
+    if (validDecorIds.has(id)) ownedDecorSet.add(id);
+  });
+  const ownedDecor = Array.from(ownedDecorSet);
+
+  let placedDecor: PlacedDecorItem[];
+  if (Array.isArray(raw.placedDecor)) {
+    const seen = new Set<DecorItemId>();
+    placedDecor = [];
+    for (const p of raw.placedDecor) {
+      if (!p || !validDecorIds.has(p.id) || !ownedDecorSet.has(p.id) || seen.has(p.id)) continue;
+      seen.add(p.id);
+      const clamped = clampDecorCoords(p.id, Number(p.x) || 50, Number(p.y) || 60);
+      placedDecor.push({id: p.id, x: clamped.x, y: clamped.y});
+    }
+  } else {
+    placedDecor = STARTER_PLACED_DECOR.map((item) => ({...item}));
+  }
+
   const normalized: PlayerSaveData = {
     ...base,
     ...raw,
@@ -338,6 +370,8 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
     claimedAchievements: Array.isArray(raw.claimedAchievements)
       ? (raw.claimedAchievements as AchievementId[])
       : [],
+    ownedDecor,
+    placedDecor,
   };
 
   return evaluateCritterUnlocks(normalized).nextSave;
