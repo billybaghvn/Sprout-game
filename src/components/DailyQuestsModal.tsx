@@ -7,7 +7,7 @@ import {DailyQuest, Language} from '../types/game';
 interface DailyQuestsModalProps {
   language: Language;
   quests: DailyQuest[];
-  onClaim: (questId: string) => void;
+  onClaim: (questId: string, origin?: {x: number; y: number}) => void;
   onClose: () => void;
 }
 
@@ -86,7 +86,7 @@ export const DailyQuestsModal: React.FC<DailyQuestsModalProps> = ({
                 <button
                   type="button"
                   disabled={!canClaim}
-                  onClick={() => onClaim(q.id)}
+                  onClick={(e) => onClaim(q.id, {x: e.clientX, y: e.clientY})}
                   className={`min-h-[44px] px-4 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                     q.claimed
                       ? 'rounded-xl bg-[#E4F5E1] text-[#2B6B2E] border-2 border-[#4A2E1B] cursor-default'

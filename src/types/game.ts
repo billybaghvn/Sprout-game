@@ -1,5 +1,11 @@
 export type Language = 'vi' | 'en';
 
+export type BgmTrackId = 'morning_acorn' | 'cozy_desk' | 'rainy_grove';
+
+export type BoosterType = 'paw' | 'cross' | 'shuffle';
+
+export type BoosterInventory = Record<BoosterType, number>;
+
 export type GemType = 'leaf' | 'acorn' | 'berry' | 'blossom' | 'mushroom' | 'amber';
 
 export type SpecialType = 'none' | 'row' | 'col' | 'bomb' | 'rainbow';
@@ -12,6 +18,19 @@ export type BackgroundId =
   | 'cherry_blossom'
   | 'autumn_maple'
   | 'starlight_lake';
+
+export type AccessoryId =
+  | 'none'
+  | 'leaf_beret'
+  | 'acorn_crown'
+  | 'cozy_scarf'
+  | 'star_glasses';
+
+export interface PassiveBuff {
+  extraMoves?: number;
+  coinBonusPct?: number;
+  skillChargeBoostPct?: number;
+}
 
 export type EggId = 'moss_egg' | 'honey_egg' | 'starlight_egg';
 
@@ -153,6 +172,18 @@ export interface BackgroundItem {
   accentColor: string;
   price: number;
   particleColor: string;
+  buff?: PassiveBuff;
+  buffLabel?: Record<Language, string>;
+}
+
+export interface AccessoryItem {
+  id: AccessoryId;
+  name: Record<Language, string>;
+  description: Record<Language, string>;
+  price: number;
+  exclusive?: boolean;
+  buff: PassiveBuff;
+  buffLabel: Record<Language, string>;
 }
 
 export interface EggItem {
@@ -186,10 +217,15 @@ export interface PlayerSaveData {
   hasSeenTutorialBackupWarning: boolean;
   language: Language;
   soundEnabled: boolean;
+  musicEnabled: boolean;
+  musicVolume: number;
+  sfxVolume: number;
+  bgmTrack: BgmTrackId;
   hapticsEnabled: boolean;
   highGraphics: boolean;
   treats: number;
   dewCoins: number;
+  boosters: BoosterInventory;
   endlessBestScore: number;
   activeCompanionId: CritterId;
   levels: Record<number, LevelProgress>;
@@ -203,6 +239,12 @@ export interface PlayerSaveData {
   ownedBackgrounds: BackgroundId[];
   homeBackgroundId: BackgroundId;
   boardBackgroundId: BackgroundId;
+  ownedAccessories: AccessoryId[];
+  equippedAccessoryId: AccessoryId;
+  winsSinceLastChest: number;
+  chestsReady: number;
+  loginRewardClaimedDay: number;
+  loginRewardLastClaimDate: string | null;
   backgroundDim: number;
   showAmbientParticles: boolean;
   eggsHatched: number;
@@ -210,7 +252,7 @@ export interface PlayerSaveData {
 }
 
 export interface SignedSaveEnvelope {
-  app: 'LumiGrove';
+  app: 'LumiGrove' | 'SproutMatch';
   schemaVersion: number;
   exportedAt: string;
   checksum: string;

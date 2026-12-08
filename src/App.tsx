@@ -1,9 +1,12 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {AccountModal} from './components/AccountModal';
 import {AchievementsModal} from './components/AchievementsModal';
+import {ChestModal, ChestRewardResult} from './components/ChestModal';
 import {DailyQuestsModal} from './components/DailyQuestsModal';
+import {FlyingRewardsOverlay, RewardBurst} from './components/FlyingRewardsOverlay';
 import {HomeScreen} from './components/HomeScreen';
 import {LevelSelectScreen} from './components/LevelSelectScreen';
+import {LOGIN_STREAK_REWARDS, LoginStreakModal} from './components/LoginStreakModal';
 import {Match3Screen} from './components/Match3Screen';
 import {OfflineIndicator} from './components/PWAInstallButton';
 import {SanctuaryScreen} from './components/SanctuaryScreen';
@@ -11,8 +14,10 @@ import {ShopModal} from './components/ShopModal';
 import {getBondLevelFromXp} from './data/creatures';
 import {ACHIEVEMENTS} from './data/shopAndAchievements';
 import {
+  AccessoryId,
   AchievementId,
   BackgroundId,
+  BoosterType,
   CritterId,
   EggItem,
   GameScreen,
@@ -24,6 +29,7 @@ import {soundEngine} from './utils/audio';
 import {
   evaluateCritterUnlocks,
   exportAccountBackupFile,
+  getTodayKey,
   loadSaveFromLocalStorage,
   persistSaveToLocalStorage,
 } from './utils/storage';
@@ -37,13 +43,48 @@ export default function App() {
   const [showQuestsModal, setShowQuestsModal] = useState(false);
   const [showAchievementsModal, setShowAchievementsModal] = useState(false);
   const [showShopModal, setShowShopModal] = useState(false);
+  const [showChestModal, setShowChestModal] = useState(false);
+  const [showLoginStreakModal, setShowLoginStreakModal] = useState(false);
+  const [rewardBursts, setRewardBursts] = useState<RewardBurst[]>([]);
+  const burstIdRef = useRef(0);
+
+  const triggerRewardBurst = useCallback(
+    (originX: number, originY: number, kind: 'coins' | 'treats' | 'mixed') => {
+      burstIdRef.current += 1;
+      const bid = burstIdRef.current;
+      setRewardBursts((prev) => [...prev.slice(-4), {id: bid, originX, originY, kind}]);
+      window.setTimeout(() => {
+        setRewardBursts((prev) => prev.filter((b) => b.id !== bid));
+      }, 1100);
+    },
+    []
+  );
 
   useEffect(() => {
-    soundEngine.soundEnabled = save.soundEnabled;
-    soundEngine.hapticsEnabled = save.hapticsEnabled;
+    soundEngine.syncAudioSettings({
+      soundEnabled: save.soundEnabled,
+      musicEnabled: save.musicEnabled,
+      sfxVolume: save.sfxVolume,
+      musicVolume: save.musicVolume,
+      bgmTrack: save.bgmTrack,
+      hapticsEnabled: save.hapticsEnabled,
+    });
     document.documentElement.lang = save.language;
     persistSaveToLocalStorage(save);
   }, [save]);
+
+  // Auto-start BGM on first user gesture anywhere in the app
+  useEffect(() => {
+    const unlock = () => {
+      soundEngine.unlockAndStartMusic();
+    };
+    window.addEventListener('pointerdown', unlock, {once: true, passive: true});
+    window.addEventListener('keydown', unlock, {once: true, passive: true});
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
 
   const updateSave = useCallback((updater: (prev: PlayerSaveData) => PlayerSaveData) => {
     setSave((prev) => updater(prev));
@@ -197,10 +238,24 @@ export default function App() {
         },
       };
 
+      const isFirstClear = !existing?.completed;
+      const boosterKeys: BoosterType[] = ['paw', 'cross', 'shuffle'];
+      const giftBooster = boosterKeys[result.levelId % boosterKeys.length];
+      const nextWinsSinceChest = save.winsSinceLastChest + 1;
+      const earnedChest = nextWinsSinceChest >= 5 ? 1 : 0;
+
       const candidate: PlayerSaveData = {
         ...save,
         treats: save.treats + result.treatsEarned,
         dewCoins: save.dewCoins + result.coinsEarned,
+        winsSinceLastChest: nextWinsSinceChest % 5,
+        chestsReady: save.chestsReady + earnedChest,
+        boosters: isFirstClear
+          ? {
+              ...save.boosters,
+              [giftBooster]: (save.boosters[giftBooster] ?? 0) + 1,
+            }
+          : save.boosters,
         levels: nextLevels,
         dailyQuests: save.dailyQuests.map((q) =>
           q.type === 'winLevels' ? {...q, progress: Math.min(q.target, q.progress + 1)} : q
@@ -231,8 +286,15 @@ export default function App() {
   );
 
   const handleClaimQuest = useCallback(
-    (questId: string) => {
-      soundEngine.playSpecialCreate();
+    (questId: string, origin?: {x: number; y: number}) => {
+      soundEngine.playCoinGain();
+      if (origin) {
+        triggerRewardBurst(origin.x, origin.y, 'mixed');
+      } else if (typeof window !== 'undefined') {
+        triggerRewardBurst(window.innerWidth * 0.5, window.innerHeight * 0.5, 'mixed');
+      }
+      const boosterKeys: BoosterType[] = ['paw', 'cross', 'shuffle'];
+      const giftBooster = boosterKeys[Math.floor(Math.random() * boosterKeys.length)];
       updateSave((prev) => {
         const target = prev.dailyQuests.find((q) => q.id === questId);
         if (!target || target.claimed || target.progress < target.target) return prev;
@@ -240,20 +302,30 @@ export default function App() {
           ...prev,
           treats: prev.treats + target.rewardTreats,
           dewCoins: prev.dewCoins + target.rewardCoins,
+          boosters: {
+            ...prev.boosters,
+            [giftBooster]: (prev.boosters[giftBooster] ?? 0) + 1,
+          },
           dailyQuests: prev.dailyQuests.map((q) =>
             q.id === questId ? {...q, claimed: true} : q
           ),
         };
       });
     },
-    [updateSave]
+    [triggerRewardBurst, updateSave]
   );
 
   const handleClaimAchievement = useCallback(
-    (achId: AchievementId) => {
+    (achId: AchievementId, origin?: {x: number; y: number}) => {
       const def = ACHIEVEMENTS.find((a) => a.id === achId);
       if (!def) return;
+      soundEngine.playCoinGain();
       soundEngine.playVictory();
+      if (origin) {
+        triggerRewardBurst(origin.x, origin.y, 'coins');
+      } else if (typeof window !== 'undefined') {
+        triggerRewardBurst(window.innerWidth * 0.5, window.innerHeight * 0.5, 'coins');
+      }
       updateSave((prev) => {
         if (prev.claimedAchievements.includes(achId)) return prev;
         if (def.getProgress(prev) < def.target) return prev;
@@ -265,7 +337,32 @@ export default function App() {
         };
       });
     },
-    [updateSave]
+    [triggerRewardBurst, updateSave]
+  );
+
+  const handleUseBooster = useCallback(
+    (type: BoosterType, coinCost: number): boolean => {
+      const freeCount = save.boosters[type] ?? 0;
+      if (freeCount > 0) {
+        updateSave((prev) => ({
+          ...prev,
+          boosters: {
+            ...prev.boosters,
+            [type]: Math.max(0, (prev.boosters[type] ?? 0) - 1),
+          },
+        }));
+        return true;
+      }
+      if (save.dewCoins >= coinCost) {
+        updateSave((prev) => ({
+          ...prev,
+          dewCoins: Math.max(0, prev.dewCoins - coinCost),
+        }));
+        return true;
+      }
+      return false;
+    },
+    [save.boosters, save.dewCoins, updateSave]
   );
 
   const handleBuyBackground = useCallback(
@@ -296,6 +393,126 @@ export default function App() {
       });
     },
     [updateSave]
+  );
+
+  const handleBuyAccessory = useCallback(
+    (accId: AccessoryId, price: number): boolean => {
+      if (save.ownedAccessories.includes(accId)) return true;
+      if (save.dewCoins < price) return false;
+      updateSave((prev) => {
+        if (prev.ownedAccessories.includes(accId) || prev.dewCoins < price) return prev;
+        return {
+          ...prev,
+          dewCoins: prev.dewCoins - price,
+          ownedAccessories: [...prev.ownedAccessories, accId],
+          equippedAccessoryId: accId,
+        };
+      });
+      return true;
+    },
+    [save.dewCoins, save.ownedAccessories, updateSave]
+  );
+
+  const handleEquipAccessory = useCallback(
+    (accId: AccessoryId) => {
+      updateSave((prev) => {
+        if (!prev.ownedAccessories.includes(accId)) return prev;
+        return {...prev, equippedAccessoryId: accId};
+      });
+    },
+    [updateSave]
+  );
+
+  const handleOpenChest = useCallback(
+    (useFree: boolean): ChestRewardResult => {
+      const CHEST_COST = 80;
+      if (useFree && save.chestsReady <= 0) return {success: false};
+      if (!useFree && save.dewCoins < CHEST_COST) return {success: false};
+
+      const boosterPool: BoosterType[] = ['paw', 'cross', 'shuffle'];
+      const chosenBooster = boosterPool[Math.floor(Math.random() * boosterPool.length)];
+      const coins = 45 + Math.floor(Math.random() * 55);
+      const treats = 2 + Math.floor(Math.random() * 3);
+
+      const lockedCritters = (Object.keys(save.critters) as CritterId[]).filter(
+        (cid) => !save.critters[cid]?.unlocked
+      );
+      const unlockedCritterId =
+        lockedCritters.length > 0 && Math.random() < 0.25
+          ? lockedCritters[Math.floor(Math.random() * lockedCritters.length)]
+          : undefined;
+
+      updateSave((prev) => {
+        if (useFree && prev.chestsReady <= 0) return prev;
+        if (!useFree && prev.dewCoins < CHEST_COST) return prev;
+
+        const nextCritters = {...prev.critters};
+        if (unlockedCritterId && nextCritters[unlockedCritterId]) {
+          nextCritters[unlockedCritterId] = {
+            ...nextCritters[unlockedCritterId],
+            unlocked: true,
+            mood: 100,
+          };
+        }
+
+        return {
+          ...prev,
+          chestsReady: useFree ? Math.max(0, prev.chestsReady - 1) : prev.chestsReady,
+          dewCoins: (useFree ? prev.dewCoins : prev.dewCoins - CHEST_COST) + coins,
+          treats: prev.treats + treats,
+          boosters: {
+            ...prev.boosters,
+            [chosenBooster]: (prev.boosters[chosenBooster] ?? 0) + 1,
+          },
+          critters: nextCritters,
+        };
+      });
+
+      return {
+        success: true,
+        coins,
+        treats,
+        booster: chosenBooster,
+        unlockedCritterId,
+      };
+    },
+    [save.chestsReady, save.critters, save.dewCoins, updateSave]
+  );
+
+  const handleClaimLoginToday = useCallback(
+    (origin?: {x: number; y: number}) => {
+      const today = getTodayKey();
+      if (save.loginRewardLastClaimDate === today) return;
+      const nextDay = Math.min(7, save.loginRewardClaimedDay + 1);
+      const def = LOGIN_STREAK_REWARDS.find((r) => r.day === nextDay);
+      if (!def) return;
+
+      if (origin) triggerRewardBurst(origin.x, origin.y, 'mixed');
+      updateSave((prev) => {
+        if (prev.loginRewardLastClaimDate === today) return prev;
+        const ownedAcc = new Set(prev.ownedAccessories);
+        if (def.exclusiveAccessory) ownedAcc.add('star_glasses');
+
+        return {
+          ...prev,
+          dewCoins: prev.dewCoins + def.coins,
+          treats: prev.treats + def.treats,
+          boosters: def.booster
+            ? {
+                ...prev.boosters,
+                [def.booster]: (prev.boosters[def.booster] ?? 0) + 1,
+              }
+            : prev.boosters,
+          ownedAccessories: Array.from(ownedAcc),
+          equippedAccessoryId: def.exclusiveAccessory
+            ? 'star_glasses'
+            : prev.equippedAccessoryId,
+          loginRewardClaimedDay: nextDay,
+          loginRewardLastClaimDate: today,
+        };
+      });
+    },
+    [save.loginRewardClaimedDay, save.loginRewardLastClaimDate, triggerRewardBurst, updateSave]
   );
 
   const handleHatchEgg = useCallback(
@@ -392,6 +609,14 @@ export default function App() {
             soundEngine.playTap();
             setShowShopModal(true);
           }}
+          onOpenChest={() => {
+            soundEngine.playTap();
+            setShowChestModal(true);
+          }}
+          onOpenLoginStreak={() => {
+            soundEngine.playTap();
+            setShowLoginStreakModal(true);
+          }}
           onOpenAccount={() => {
             soundEngine.playTap();
             setShowAccountModal(true);
@@ -457,6 +682,8 @@ export default function App() {
             updateSave((prev) => ({...prev, highGraphics: !prev.highGraphics}));
           }}
           onClaimQuest={handleClaimQuest}
+          onUseBooster={handleUseBooster}
+          onTriggerRewardBurst={triggerRewardBurst}
           onMatchEvent={handleMatchEvent}
           onLevelVictory={handleLevelVictory}
           onEndlessFinished={handleEndlessFinished}
@@ -486,8 +713,27 @@ export default function App() {
           onClose={() => setShowShopModal(false)}
           onBuyBackground={handleBuyBackground}
           onEquipBackground={handleEquipBackground}
+          onBuyAccessory={handleBuyAccessory}
+          onEquipAccessory={handleEquipAccessory}
           onUpdateBgTuning={(patch) => updateSave((prev) => ({...prev, ...patch}))}
           onHatchEgg={handleHatchEgg}
+        />
+      )}
+
+      {showChestModal && (
+        <ChestModal
+          save={save}
+          onOpenChest={handleOpenChest}
+          onTriggerRewardBurst={triggerRewardBurst}
+          onClose={() => setShowChestModal(false)}
+        />
+      )}
+
+      {showLoginStreakModal && (
+        <LoginStreakModal
+          save={save}
+          onClaimToday={handleClaimLoginToday}
+          onClose={() => setShowLoginStreakModal(false)}
         />
       )}
 
@@ -501,6 +747,7 @@ export default function App() {
         />
       )}
 
+      <FlyingRewardsOverlay bursts={rewardBursts} />
       <OfflineIndicator language={save.language} />
     </div>
   );

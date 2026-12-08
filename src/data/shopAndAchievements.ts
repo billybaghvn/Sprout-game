@@ -1,4 +1,13 @@
-import {AchievementDef, BackgroundId, BackgroundItem, EggItem} from '../types/game';
+import {
+  AccessoryId,
+  AccessoryItem,
+  AchievementDef,
+  BackgroundId,
+  BackgroundItem,
+  EggItem,
+  PassiveBuff,
+  PlayerSaveData,
+} from '../types/game';
 
 export const BACKGROUNDS: BackgroundItem[] = [
   {
@@ -36,6 +45,8 @@ export const BACKGROUNDS: BackgroundItem[] = [
     accentColor: '#F472B6',
     price: 120,
     particleColor: '#F472B6',
+    buff: {coinBonusPct: 10},
+    buffLabel: {vi: '+10% Xu Sương thắng màn', en: '+10% Dew Coins on clear'},
   },
   {
     id: 'autumn_maple',
@@ -48,6 +59,8 @@ export const BACKGROUNDS: BackgroundItem[] = [
     accentColor: '#E87A3E',
     price: 160,
     particleColor: '#E87A3E',
+    buff: {skillChargeBoostPct: 15},
+    buffLabel: {vi: '+15% Tốc độ nạp chiêu', en: '+15% Skill charge speed'},
   },
   {
     id: 'starlight_lake',
@@ -60,11 +73,96 @@ export const BACKGROUNDS: BackgroundItem[] = [
     accentColor: '#38BDF8',
     price: 220,
     particleColor: '#FDE047',
+    buff: {extraMoves: 1, coinBonusPct: 10},
+    buffLabel: {vi: '+1 Lượt đầu ván · +10% Xu', en: '+1 Starting Move · +10% Coins'},
   },
 ];
 
 export function getBackgroundById(id: BackgroundId): BackgroundItem {
   return BACKGROUNDS.find((bg) => bg.id === id) ?? BACKGROUNDS[0];
+}
+
+export const ACCESSORIES: AccessoryItem[] = [
+  {
+    id: 'none',
+    name: {vi: 'Không phụ kiện', en: 'Classic Sprout'},
+    description: {
+      vi: 'Vẻ ngoài tự nhiên, gọn gàng và đáng yêu của Sprout.',
+      en: 'Sprout’s natural, cozy, unadorned look.',
+    },
+    price: 0,
+    buff: {},
+    buffLabel: {vi: 'Mặc định', en: 'Default'},
+  },
+  {
+    id: 'leaf_beret',
+    name: {vi: 'Mũ Nồi Lá Mầm', en: 'Sprout Leaf Beret'},
+    description: {
+      vi: 'Chiếc mũ nồi xanh mướt có chồi non giúp Sprout khởi đầu sung sức.',
+      en: 'A fresh green beret that gives Sprout an energetic head start.',
+    },
+    price: 90,
+    buff: {extraMoves: 1},
+    buffLabel: {vi: '+1 Lượt đầu mỗi ván', en: '+1 Move at level start'},
+  },
+  {
+    id: 'cozy_scarf',
+    name: {vi: 'Khăn Len Cáo Ấm', en: 'Cozy Knit Scarf'},
+    description: {
+      vi: 'Khăn len sọc kem-cam giữ ấm và nạp đầy thanh chiêu nhanh hơn.',
+      en: 'Warm striped knit scarf that charges your companion skill faster.',
+    },
+    price: 130,
+    buff: {skillChargeBoostPct: 20},
+    buffLabel: {vi: '+20% Tốc độ nạp chiêu', en: '+20% Skill charge speed'},
+  },
+  {
+    id: 'acorn_crown',
+    name: {vi: 'Vương Miện Hạt Dẻ', en: 'Acorn Crown'},
+    description: {
+      vi: 'Vương miện vàng óng của thủ lĩnh khu vườn, thu hút thêm nhiều Xu Sương.',
+      en: 'Golden woodland crown that boosts Dew Coins earned in every match.',
+    },
+    price: 200,
+    buff: {coinBonusPct: 15},
+    buffLabel: {vi: '+15% Xu Sương nhận được', en: '+15% Dew Coins earned'},
+  },
+  {
+    id: 'star_glasses',
+    name: {vi: 'Kính Sao Đêm', en: 'Starlight Glasses'},
+    description: {
+      vi: 'Phụ kiện đặc biệt từ Chuỗi Điểm Danh 7 Ngày! Vừa sành điệu vừa cực mạnh.',
+      en: 'Special reward from the 7-Day Login Streak! Stylish and powerful.',
+    },
+    price: 0,
+    exclusive: true,
+    buff: {extraMoves: 1, coinBonusPct: 10},
+    buffLabel: {vi: '+1 Lượt đầu ván · +10% Xu', en: '+1 Starting Move · +10% Coins'},
+  },
+];
+
+export function getAccessoryById(id: AccessoryId): AccessoryItem {
+  return ACCESSORIES.find((a) => a.id === id) ?? ACCESSORIES[0];
+}
+
+export function computeActiveBuffs(save: PlayerSaveData): Required<PassiveBuff> {
+  const boardBg = getBackgroundById(save.boardBackgroundId);
+  const homeBg = getBackgroundById(save.homeBackgroundId);
+  const acc = getAccessoryById(save.equippedAccessoryId);
+
+  const bgBuff = boardBg.id === homeBg.id ? boardBg.buff : undefined;
+  const activeBgBuff = boardBg.buff ?? homeBg.buff;
+
+  return {
+    extraMoves:
+      (activeBgBuff?.extraMoves ?? 0) +
+      (bgBuff ? 0 : 0) +
+      (acc.buff.extraMoves ?? 0),
+    coinBonusPct:
+      (activeBgBuff?.coinBonusPct ?? 0) + (acc.buff.coinBonusPct ?? 0),
+    skillChargeBoostPct:
+      (activeBgBuff?.skillChargeBoostPct ?? 0) + (acc.buff.skillChargeBoostPct ?? 0),
+  };
 }
 
 export const PET_EGGS: EggItem[] = [

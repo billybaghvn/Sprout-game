@@ -7,7 +7,7 @@ import {AchievementId, PlayerSaveData} from '../types/game';
 
 interface AchievementsModalProps {
   save: PlayerSaveData;
-  onClaim: (id: AchievementId) => void;
+  onClaim: (id: AchievementId, origin?: {x: number; y: number}) => void;
   onClose: () => void;
 }
 
@@ -109,7 +109,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                 <button
                   type="button"
                   disabled={!reached || claimed}
-                  onClick={() => onClaim(ach.id)}
+                  onClick={(e) => onClaim(ach.id, {x: e.clientX, y: e.clientY})}
                   className={`min-h-[44px] px-4 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                     claimed
                       ? 'rounded-xl bg-[#E4F5E1] text-[#2B6B2E] border-2 border-[#4A2E1B] cursor-default'

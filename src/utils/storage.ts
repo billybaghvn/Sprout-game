@@ -1,7 +1,10 @@
 import {CRITTERS, getBondLevelFromXp} from '../data/creatures';
 import {
+  AccessoryId,
   AchievementId,
   BackgroundId,
+  BgmTrackId,
+  BoosterInventory,
   CritterId,
   CritterProgress,
   DailyQuest,
@@ -101,10 +104,15 @@ export function createInitialSaveData(): PlayerSaveData {
     hasSeenTutorialBackupWarning: false,
     language: 'vi',
     soundEnabled: true,
+    musicEnabled: true,
+    musicVolume: 0.55,
+    sfxVolume: 0.8,
+    bgmTrack: 'morning_acorn',
     hapticsEnabled: true,
     highGraphics: true,
     treats: 5,
     dewCoins: 160,
+    boosters: {paw: 1, cross: 1, shuffle: 1},
     endlessBestScore: 0,
     activeCompanionId: 'momo',
     levels: {},
@@ -118,6 +126,12 @@ export function createInitialSaveData(): PlayerSaveData {
     ownedBackgrounds: ['grove_default', 'twilight_default'],
     homeBackgroundId: 'grove_default',
     boardBackgroundId: 'twilight_default',
+    ownedAccessories: ['none'],
+    equippedAccessoryId: 'none',
+    winsSinceLastChest: 0,
+    chestsReady: 1,
+    loginRewardClaimedDay: 0,
+    loginRewardLastClaimDate: null,
     backgroundDim: 0.52,
     showAmbientParticles: true,
     eggsHatched: 0,
@@ -244,16 +258,56 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
       ? raw.boardBackgroundId
       : 'twilight_default';
 
+  const validTracks: BgmTrackId[] = ['morning_acorn', 'cozy_desk', 'rainy_grove'];
+  const bgmTrack: BgmTrackId =
+    raw.bgmTrack && validTracks.includes(raw.bgmTrack) ? raw.bgmTrack : 'morning_acorn';
+
+  const rawBoosters = raw.boosters as Partial<BoosterInventory> | undefined;
+  const boosters: BoosterInventory = {
+    paw: Math.max(0, Number(rawBoosters?.paw ?? base.boosters.paw)),
+    cross: Math.max(0, Number(rawBoosters?.cross ?? base.boosters.cross)),
+    shuffle: Math.max(0, Number(rawBoosters?.shuffle ?? base.boosters.shuffle)),
+  };
+
+  const validAccessories: AccessoryId[] = [
+    'none',
+    'leaf_beret',
+    'acorn_crown',
+    'cozy_scarf',
+    'star_glasses',
+  ];
+  const rawAcc = Array.isArray(raw.ownedAccessories) ? raw.ownedAccessories : [];
+  const accSet = new Set<AccessoryId>(['none']);
+  rawAcc.forEach((a) => {
+    if (validAccessories.includes(a)) accSet.add(a);
+  });
+  const ownedAccessories = Array.from(accSet);
+  const equippedAccessoryId: AccessoryId =
+    raw.equippedAccessoryId && accSet.has(raw.equippedAccessoryId)
+      ? raw.equippedAccessoryId
+      : 'none';
+
   const normalized: PlayerSaveData = {
     ...base,
     ...raw,
     version: SAVE_VERSION,
     language: raw.language === 'en' ? 'en' : 'vi',
     soundEnabled: raw.soundEnabled !== false,
+    musicEnabled: raw.musicEnabled !== false,
+    musicVolume:
+      typeof raw.musicVolume === 'number'
+        ? Math.min(1, Math.max(0, raw.musicVolume))
+        : base.musicVolume,
+    sfxVolume:
+      typeof raw.sfxVolume === 'number'
+        ? Math.min(1, Math.max(0, raw.sfxVolume))
+        : base.sfxVolume,
+    bgmTrack,
     hapticsEnabled: raw.hapticsEnabled !== false,
     highGraphics: raw.highGraphics !== false,
     treats: Math.max(0, Number(raw.treats ?? base.treats)),
     dewCoins: Math.max(0, Number(raw.dewCoins ?? base.dewCoins)),
+    boosters,
     endlessBestScore: Math.max(0, Number(raw.endlessBestScore ?? 0)),
     activeCompanionId:
       raw.activeCompanionId && mergedCritters[raw.activeCompanionId]?.unlocked
@@ -268,6 +322,13 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
     ownedBackgrounds,
     homeBackgroundId,
     boardBackgroundId,
+    ownedAccessories,
+    equippedAccessoryId,
+    winsSinceLastChest: Math.max(0, Number(raw.winsSinceLastChest ?? 0)),
+    chestsReady: Math.max(0, Number(raw.chestsReady ?? base.chestsReady)),
+    loginRewardClaimedDay: Math.min(7, Math.max(0, Number(raw.loginRewardClaimedDay ?? 0))),
+    loginRewardLastClaimDate:
+      typeof raw.loginRewardLastClaimDate === 'string' ? raw.loginRewardLastClaimDate : null,
     backgroundDim:
       typeof raw.backgroundDim === 'number'
         ? Math.min(0.85, Math.max(0.25, raw.backgroundDim))
@@ -325,7 +386,7 @@ export function exportAccountBackupFile(save: PlayerSaveData): PlayerSaveData {
   };
   const serializedData = JSON.stringify(updatedSave);
   const envelope: SignedSaveEnvelope = {
-    app: 'LumiGrove',
+    app: 'SproutMatch',
     schemaVersion: SAVE_VERSION,
     exportedAt,
     checksum: computeChecksum(serializedData),
@@ -337,7 +398,7 @@ export function exportAccountBackupFile(save: PlayerSaveData): PlayerSaveData {
   const dateTag = getTodayKey().replace(/-/g, '');
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `lumigrove-account-${dateTag}.json`;
+  anchor.download = `sproutmatch-account-${dateTag}.json`;
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);
@@ -353,7 +414,11 @@ export function parseAndValidateBackupFile(content: string): {
 } {
   try {
     const parsed = JSON.parse(content) as Partial<SignedSaveEnvelope>;
-    if (parsed.app !== 'LumiGrove' || !parsed.data || typeof parsed.checksum !== 'string') {
+    if (
+      (parsed.app !== 'LumiGrove' && parsed.app !== 'SproutMatch') ||
+      !parsed.data ||
+      typeof parsed.checksum !== 'string'
+    ) {
       return {valid: false};
     }
     const expected = computeChecksum(JSON.stringify(parsed.data));

@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Download,
   Globe,
+  Music,
   Smartphone,
   Upload,
   Volume2,
@@ -12,7 +13,7 @@ import {
 } from 'lucide-react';
 import {motion} from 'motion/react';
 import {t} from '../data/i18n';
-import {Language, PlayerSaveData} from '../types/game';
+import {BgmTrackId, Language, PlayerSaveData} from '../types/game';
 import {
   getHighestCompletedLevel,
   getTotalStars,
@@ -125,14 +126,17 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               className="w-full min-h-[44px] rounded-xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] px-4 py-2.5 text-sm font-bold text-[#4A2E1B] focus:outline-none focus:ring-2 focus:ring-[#E87A3E]"
             />
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold pt-1">
-              <span className="font-mono-num px-2.5 py-1 rounded-lg bg-[#FFF4CC] border-2 border-[#4A2E1B]">
-                {t(lang, 'completedLevels')}: {clearedCount}/12
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFF4CC] border-2 border-[#4A2E1B] leading-none">
+                <span>{t(lang, 'completedLevels')}:</span>
+                <span className="font-mono-num">{clearedCount}/12</span>
               </span>
-              <span className="font-mono-num px-2.5 py-1 rounded-lg bg-[#FDE8E1] border-2 border-[#4A2E1B]">
-                {t(lang, 'starsCount')}: {totalStars}
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FDE8E1] border-2 border-[#4A2E1B] leading-none">
+                <span>{t(lang, 'starsCount')}:</span>
+                <span className="font-mono-num">{totalStars}</span>
               </span>
-              <span className="font-mono-num px-2.5 py-1 rounded-lg bg-[#E4F5E1] border-2 border-[#4A2E1B]">
-                {t(lang, 'unlockedCritters')}: {unlockedCrittersCount}/8
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E4F5E1] border-2 border-[#4A2E1B] leading-none">
+                <span>{t(lang, 'unlockedCritters')}:</span>
+                <span className="font-mono-num">{unlockedCrittersCount}/8</span>
               </span>
             </div>
           </div>
@@ -271,27 +275,121 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               </button>
             </div>
 
-            {/* Sound */}
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2.5 text-sm font-bold">
-                {save.soundEnabled ? (
-                  <Volume2 className="w-4 h-4 text-[#4CAF50]" strokeWidth={2.5} />
-                ) : (
-                  <VolumeX className="w-4 h-4 text-[#755038]" strokeWidth={2.5} />
-                )}
-                <span>{t(lang, 'soundLabel')}</span>
+            {/* Music (BGM) + Volume + Track Picker */}
+            <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#4A2E1B] p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2.5 text-sm font-bold">
+                  <Music
+                    className={`w-4 h-4 ${save.musicEnabled ? 'text-[#E87A3E]' : 'text-[#755038]'}`}
+                    strokeWidth={2.5}
+                  />
+                  <span>{t(lang, 'musicLabel')}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onUpdateSettings({musicEnabled: !save.musicEnabled})}
+                  className={`cozy-btn-sm min-h-[38px] px-4 text-xs font-bold cursor-pointer ${
+                    save.musicEnabled
+                      ? 'bg-[#4CAF50] text-[#FFFDF5]'
+                      : 'bg-[#FFF8E7] text-[#755038]'
+                  }`}
+                >
+                  {save.musicEnabled ? t(lang, 'onLabel') : t(lang, 'offLabel')}
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => onUpdateSettings({soundEnabled: !save.soundEnabled})}
-                className={`cozy-btn-sm min-h-[40px] px-4 text-xs font-bold cursor-pointer ${
-                  save.soundEnabled
-                    ? 'bg-[#4CAF50] text-[#FFFDF5]'
-                    : 'bg-[#FFFDF5] text-[#755038]'
-                }`}
-              >
-                {save.soundEnabled ? t(lang, 'onLabel') : t(lang, 'offLabel')}
-              </button>
+
+              {save.musicEnabled && (
+                <>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={Math.round(save.musicVolume * 100)}
+                      onChange={(e) =>
+                        onUpdateSettings({musicVolume: Number(e.target.value) / 100})
+                      }
+                      aria-label={t(lang, 'musicLabel')}
+                      className="w-full accent-[#E87A3E] cursor-pointer"
+                    />
+                    <span className="font-mono-num text-xs font-bold w-10 text-right">
+                      {Math.round(save.musicVolume * 100)}%
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="block text-xs font-bold text-[#755038]">
+                      {t(lang, 'bgmTrackLabel')}
+                    </span>
+                    <div className="grid grid-cols-1 gap-1.5">
+                      {(
+                        [
+                          {id: 'morning_acorn', label: t(lang, 'trackMorningAcorn')},
+                          {id: 'cozy_desk', label: t(lang, 'trackCozyDesk')},
+                          {id: 'rainy_grove', label: t(lang, 'trackRainyGrove')},
+                        ] as Array<{id: BgmTrackId; label: string}>
+                      ).map((tr) => (
+                        <button
+                          key={tr.id}
+                          type="button"
+                          onClick={() => onUpdateSettings({bgmTrack: tr.id})}
+                          className={`min-h-[36px] px-3 py-1.5 rounded-xl border-2 text-left text-xs font-bold transition-colors cursor-pointer ${
+                            save.bgmTrack === tr.id
+                              ? 'bg-[#FFF4CC] border-[#4A2E1B] text-[#4A2E1B]'
+                              : 'bg-[#FFF8E7] border-[#4A2E1B]/25 text-[#755038] hover:border-[#4A2E1B]/60'
+                          }`}
+                        >
+                          {save.bgmTrack === tr.id ? '♪ ' : ''}
+                          {tr.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* SFX + Volume */}
+            <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#4A2E1B] p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2.5 text-sm font-bold">
+                  {save.soundEnabled ? (
+                    <Volume2 className="w-4 h-4 text-[#4CAF50]" strokeWidth={2.5} />
+                  ) : (
+                    <VolumeX className="w-4 h-4 text-[#755038]" strokeWidth={2.5} />
+                  )}
+                  <span>{t(lang, 'sfxLabel')}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onUpdateSettings({soundEnabled: !save.soundEnabled})}
+                  className={`cozy-btn-sm min-h-[38px] px-4 text-xs font-bold cursor-pointer ${
+                    save.soundEnabled
+                      ? 'bg-[#4CAF50] text-[#FFFDF5]'
+                      : 'bg-[#FFF8E7] text-[#755038]'
+                  }`}
+                >
+                  {save.soundEnabled ? t(lang, 'onLabel') : t(lang, 'offLabel')}
+                </button>
+              </div>
+              {save.soundEnabled && (
+                <div className="flex items-center gap-3">
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(save.sfxVolume * 100)}
+                    onChange={(e) =>
+                      onUpdateSettings({sfxVolume: Number(e.target.value) / 100})
+                    }
+                    aria-label={t(lang, 'sfxLabel')}
+                    className="w-full accent-[#4CAF50] cursor-pointer"
+                  />
+                  <span className="font-mono-num text-xs font-bold w-10 text-right">
+                    {Math.round(save.sfxVolume * 100)}%
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Haptics */}

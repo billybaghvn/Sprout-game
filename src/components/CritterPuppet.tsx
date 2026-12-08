@@ -6,11 +6,12 @@ import foxHappySvg from '../assets/fox-states/fox_happy.svg';
 import foxIdleSvg from '../assets/fox-states/fox_idle.svg';
 import foxShockedSvg from '../assets/fox-states/fox_shocked.svg';
 import foxSmugSvg from '../assets/fox-states/fox_smug.svg';
-import {CritterId, ReactionType} from '../types/game';
+import {AccessoryId, CritterId, ReactionType} from '../types/game';
 
 interface CritterPuppetProps {
   id: CritterId;
   reaction?: ReactionType;
+  accessoryId?: AccessoryId;
   size?: number;
   locked?: boolean;
   onTap?: () => void;
@@ -46,6 +47,7 @@ function resolveSproutSvg(reaction: ReactionType): string {
 export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
   id,
   reaction = 'idle',
+  accessoryId = 'none',
   size = 180,
   locked = false,
   onTap,
@@ -421,6 +423,58 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
 
   const sproutSrc = id === 'momo' ? resolveSproutSvg(reaction) : null;
 
+  const renderAccessoryOverlay = () => {
+    if (locked || !accessoryId || accessoryId === 'none') return null;
+    if (accessoryId === 'leaf_beret') {
+      return (
+        <svg viewBox="0 0 160 160" className="absolute inset-0 w-full h-full pointer-events-none">
+          <ellipse cx="80" cy="30" rx="28" ry="12" fill="#4CAF50" stroke="#4A2E1B" strokeWidth="4" />
+          <path d="M80 18 Q86 6 95 10 Q89 20 80 18 Z" fill="#86EFAC" stroke="#4A2E1B" strokeWidth="3" strokeLinejoin="round" />
+        </svg>
+      );
+    }
+    if (accessoryId === 'acorn_crown') {
+      return (
+        <svg viewBox="0 0 160 160" className="absolute inset-0 w-full h-full pointer-events-none">
+          <path
+            d="M56 32 L62 12 L74 24 L80 8 L86 24 L98 12 L104 32 Z"
+            fill="#FDE047"
+            stroke="#4A2E1B"
+            strokeWidth="3.8"
+            strokeLinejoin="round"
+          />
+          <circle cx="80" cy="24" r="4" fill="#E87A3E" stroke="#4A2E1B" strokeWidth="2.2" />
+        </svg>
+      );
+    }
+    if (accessoryId === 'cozy_scarf') {
+      return (
+        <svg viewBox="0 0 160 160" className="absolute inset-0 w-full h-full pointer-events-none">
+          <path
+            d="M50 100 Q80 112 110 100 Q112 114 80 118 Q48 114 50 100 Z"
+            fill="#E87A3E"
+            stroke="#4A2E1B"
+            strokeWidth="3.6"
+            strokeLinejoin="round"
+          />
+          <rect x="86" y="106" width="14" height="24" rx="5" fill="#FDE8E1" stroke="#4A2E1B" strokeWidth="3.4" />
+        </svg>
+      );
+    }
+    if (accessoryId === 'star_glasses') {
+      return (
+        <svg viewBox="0 0 160 160" className="absolute inset-0 w-full h-full pointer-events-none">
+          <circle cx="64" cy="64" r="12" fill="#38BDF8" fillOpacity="0.45" stroke="#4A2E1B" strokeWidth="3.5" />
+          <circle cx="96" cy="64" r="12" fill="#38BDF8" fillOpacity="0.45" stroke="#4A2E1B" strokeWidth="3.5" />
+          <line x1="76" y1="64" x2="84" y2="64" stroke="#4A2E1B" strokeWidth="3.5" strokeLinecap="round" />
+          <path d="M58 58 L61 61" stroke="#FFFDF5" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M90 58 L93 61" stroke="#FFFDF5" strokeWidth="2.5" strokeLinecap="round" />
+        </svg>
+      );
+    }
+    return null;
+  };
+
   return (
     <motion.button
       type="button"
@@ -451,6 +505,7 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
               locked ? 'brightness-[0.22] saturate-0 opacity-75' : ''
             }`}
           />
+          {renderAccessoryOverlay()}
           {renderReactionParticles()}
         </motion.div>
       ) : (

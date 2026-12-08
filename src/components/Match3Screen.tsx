@@ -6,12 +6,14 @@ import {
   ChevronDown,
   ChevronUp,
   Coins,
+  Crosshair,
   Gift,
   Heart,
   Home,
   Pause,
   Play,
   RotateCcw,
+  Shuffle,
   Sparkles,
   Star,
   Zap,
@@ -20,9 +22,10 @@ import {AnimatePresence, motion} from 'motion/react';
 import {getCritterById} from '../data/creatures';
 import {GEM_NAMES, t} from '../data/i18n';
 import {getLevelById} from '../data/levels';
-import {getBackgroundById} from '../data/shopAndAchievements';
+import {computeActiveBuffs, getBackgroundById} from '../data/shopAndAchievements';
 import {
   BoardCell,
+  BoosterType,
   CritterId,
   DailyQuest,
   GemType,
@@ -59,7 +62,9 @@ interface Match3ScreenProps {
   onOpenSanctuary: () => void;
   onStartNextLevel: (nextLevelId: number) => void;
   onToggleHighGraphics: () => void;
-  onClaimQuest: (questId: string) => void;
+  onClaimQuest: (questId: string, origin?: {x: number; y: number}) => void;
+  onUseBooster: (type: BoosterType, coinCost: number) => boolean;
+  onTriggerRewardBurst: (originX: number, originY: number, kind: 'coins' | 'treats' | 'mixed') => void;
   onMatchEvent: (stats: {
     gemsCleared: Partial<Record<GemType, number>>;
     specialsTriggered: number;
@@ -91,6 +96,20 @@ interface SkillCastBanner {
   color: string;
 }
 
+interface FloatingScore {
+  id: number;
+  row: number;
+  col: number;
+  text: string;
+  isBig?: boolean;
+}
+
+const BOOSTER_COSTS: Record<BoosterType, number> = {
+  paw: 30,
+  cross: 50,
+  shuffle: 20,
+};
+
 const ENDLESS_GEMS: GemType[] = ['leaf', 'acorn', 'berry', 'blossom', 'mushroom', 'amber'];
 
 function delay(ms: number): Promise<void> {
@@ -106,6 +125,8 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   onStartNextLevel,
   onToggleHighGraphics,
   onClaimQuest,
+  onUseBooster,
+  onTriggerRewardBurst,
   onMatchEvent,
   onLevelVictory,
   onEndlessFinished,
@@ -117,15 +138,21 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     () => getBackgroundById(save.boardBackgroundId),
     [save.boardBackgroundId]
   );
+  const activeBuffs = useMemo(() => computeActiveBuffs(save), [save]);
   const companion = useMemo(
     () => getCritterById(save.activeCompanionId),
     [save.activeCompanionId]
   );
   const companionProg = save.critters[companion.id];
-  const chargeNeeded = Math.max(
+  const baseChargeNeeded = Math.max(
     6,
     companion.skill.baseChargeNeeded - (companionProg.bondLevel - 1)
   );
+  const chargeNeeded = Math.max(
+    4,
+    Math.round(baseChargeNeeded / (1 + activeBuffs.skillChargeBoostPct / 100))
+  );
+  const initialMoves = (mode === 'endless' ? 20 : level.moves) + activeBuffs.extraMoves;
   const activeGemTypes = mode === 'endless' ? ENDLESS_GEMS : level.gemTypes;
 
   const [board, setBoard] = useState<BoardCell[][]>(() =>
@@ -139,7 +166,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const [isBusy, setIsBusy] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [mobileQuestsOpen, setMobileQuestsOpen] = useState(false);
-  const [movesLeft, setMovesLeft] = useState(mode === 'endless' ? 20 : level.moves);
+  const [movesLeft, setMovesLeft] = useState(initialMoves);
   const [movesUsed, setMovesUsed] = useState(0);
   const [score, setScore] = useState(0);
   const [collected, setCollected] = useState<Record<GemType, number>>({
@@ -164,6 +191,9 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const [comboBanner, setComboBanner] = useState<string | null>(null);
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [boardShaking, setBoardShaking] = useState(false);
+  const [floatingScores, setFloatingScores] = useState<FloatingScore[]>([]);
+  const [activeBooster, setActiveBooster] = useState<'paw' | 'cross' | null>(null);
+  const [bonusTimeActive, setBonusTimeActive] = useState(false);
   const [critterReaction, setCritterReaction] = useState<ReactionType>('idle');
   const [endState, setEndState] = useState<
     | null
@@ -187,6 +217,32 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
   const runIdRef = useRef(0);
   const vfxIdRef = useRef(0);
+  const floatIdRef = useRef(0);
+
+  const spawnFloatingScore = useCallback(
+    (keys: Set<string>, points: number, isBig = false) => {
+      if (keys.size === 0 || points <= 0) return;
+      let sumR = 0;
+      let sumC = 0;
+      keys.forEach((k) => {
+        const [r, c] = parseKey(k);
+        sumR += r;
+        sumC += c;
+      });
+      const avgR = sumR / keys.size;
+      const avgC = sumC / keys.size;
+      floatIdRef.current += 1;
+      const fid = floatIdRef.current;
+      setFloatingScores((prev) => [
+        ...prev.slice(-8),
+        {id: fid, row: avgR, col: avgC, text: `+${points}`, isBig},
+      ]);
+      window.setTimeout(() => {
+        setFloatingScores((prev) => prev.filter((item) => item.id !== fid));
+      }, 720);
+    },
+    []
+  );
   const swipeStartRef = useRef<{
     row: number;
     col: number;
@@ -196,7 +252,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   } | null>(null);
   const stateRef = useRef({
     score: 0,
-    movesLeft: mode === 'endless' ? 20 : level.moves,
+    movesLeft: initialMoves,
     collected: {leaf: 0, acorn: 0, berry: 0, blossom: 0, mushroom: 0, amber: 0} as Record<
       GemType,
       number
@@ -227,7 +283,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
   const resetGame = useCallback(() => {
     runIdRef.current += 1;
-    const initMoves = mode === 'endless' ? 20 : level.moves;
+    const initMoves = initialMoves;
     const initCharge =
       mode === 'campaign' && level.tutorialKind === 'match3'
         ? Math.max(0, chargeNeeded - 3)
@@ -262,9 +318,12 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     setSkillBanner(null);
     setComboBanner(null);
     setStatusToast(null);
+    setFloatingScores([]);
+    setActiveBooster(null);
+    setBonusTimeActive(false);
     setCritterReaction('idle');
     setEndState(null);
-  }, [activeGemTypes, chargeNeeded, level, mode]);
+  }, [activeGemTypes, chargeNeeded, initialMoves, level, mode]);
 
   useEffect(() => {
     resetGame();
@@ -383,6 +442,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         onMatchEvent({gemsCleared: gemsBatch, specialsTriggered: specialsCount});
 
         setMatchedFlashKeys(new Set(keys));
+        spawnFloatingScore(keys, points, isMega || specialsCount > 0);
         triggerSpecialVfx(detonatedSpecials);
         if (isMega) {
           soundEngine.playRainbowBurst();
@@ -393,6 +453,10 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           setCritterReaction('cheer');
         } else {
           soundEngine.playBombBlast();
+          if (highGfx) {
+            setBoardShaking(true);
+            window.setTimeout(() => setBoardShaking(false), 220);
+          }
         }
 
         await delay(flashMs + 30);
@@ -401,6 +465,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         setMatchedFlashKeys(new Set());
         currentBoard = applyGravityAndRefill(currentBoard, keys, [], activeGemTypes);
         setBoard(currentBoard);
+        soundEngine.playGemFall();
         await delay(fallMs);
         if (runIdRef.current !== myRunId) return;
       }
@@ -464,6 +529,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         });
 
         setMatchedFlashKeys(new Set(clearedKeys));
+        spawnFloatingScore(
+          clearedKeys,
+          gainedPoints,
+          comboStep >= 2 || expanded.hadBombOrRainbow
+        );
 
         if (expanded.detonatedSpecials.length > 0) {
           triggerSpecialVfx(expanded.detonatedSpecials);
@@ -479,6 +549,10 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           soundEngine.playSpecialCreate();
         } else {
           soundEngine.playMatch(comboStep);
+          if (comboStep >= 3 && highGfx) {
+            setBoardShaking(true);
+            window.setTimeout(() => setBoardShaking(false), 220);
+          }
         }
 
         if (comboStep >= 2) {
@@ -497,6 +571,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           activeGemTypes
         );
         setBoard(currentBoard);
+        soundEngine.playGemFall();
 
         await delay(fallMs);
         if (runIdRef.current !== myRunId) return;
@@ -505,19 +580,80 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       setComboBanner(null);
 
       if (mode === 'campaign' && checkCampaignWin()) {
-        const moveBonus = stateRef.current.movesLeft * 45;
-        const finalScore = stateRef.current.score + moveBonus;
-        stateRef.current.score = finalScore;
-        setScore(finalScore);
+        let bonusCoinsEarned = 0;
 
+        // Sprout Bonus Time: convert leftover moves into random blasts!
+        if (stateRef.current.movesLeft > 0) {
+          setBonusTimeActive(true);
+          setCritterReaction('superDance');
+          await delay(320);
+          if (runIdRef.current !== myRunId) return;
+
+          while (stateRef.current.movesLeft > 0) {
+            if (runIdRef.current !== myRunId) return;
+            stateRef.current.movesLeft -= 1;
+            setMovesLeft(stateRef.current.movesLeft);
+
+            const r = Math.floor(Math.random() * BOARD_SIZE);
+            const c = Math.floor(Math.random() * BOARD_SIZE);
+            const blastKind = (['bomb', 'row', 'col'] as const)[Math.floor(Math.random() * 3)];
+            const burstKeys = new Set<string>();
+
+            if (blastKind === 'row') {
+              for (let x = 0; x < BOARD_SIZE; x++) burstKeys.add(cellKey(r, x));
+            } else if (blastKind === 'col') {
+              for (let y = 0; y < BOARD_SIZE; y++) burstKeys.add(cellKey(y, c));
+            } else {
+              for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                  const nr = r + dr;
+                  const nc = c + dc;
+                  if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
+                    burstKeys.add(cellKey(nr, nc));
+                  }
+                }
+              }
+            }
+
+            const bonusPts = 75 + burstKeys.size * 15;
+            stateRef.current.score += bonusPts;
+            bonusCoinsEarned += 2;
+            setScore(stateRef.current.score);
+
+            setMatchedFlashKeys(burstKeys);
+            spawnFloatingScore(burstKeys, bonusPts, true);
+            triggerSpecialVfx([{row: r, col: c, special: blastKind, gem: currentBoard[r][c].gem}]);
+            soundEngine.playBombBlast();
+            soundEngine.playCoinGain();
+            if (highGfx) {
+              setBoardShaking(true);
+              window.setTimeout(() => setBoardShaking(false), 180);
+            }
+
+            await delay(170);
+            if (runIdRef.current !== myRunId) return;
+            setMatchedFlashKeys(new Set());
+            currentBoard = applyGravityAndRefill(currentBoard, burstKeys, [], activeGemTypes);
+            setBoard(currentBoard);
+            await delay(130);
+          }
+
+          setBonusTimeActive(false);
+        }
+
+        const finalScore = stateRef.current.score;
         let stars = 1;
         if (finalScore >= level.starThresholds[2]) stars = 3;
         else if (finalScore >= level.starThresholds[1]) stars = 2;
 
         const treatsEarned = level.rewardTreats + (stars === 3 ? 2 : 0);
-        const coinsEarned = level.rewardCoins + stars * 15;
+        const rawCoins = level.rewardCoins + stars * 15 + bonusCoinsEarned;
+        const coinsEarned = Math.round(rawCoins * (1 + activeBuffs.coinBonusPct / 100));
         soundEngine.playVictory();
         setCritterReaction('superDance');
+        if (typeof window !== 'undefined') {
+          onTriggerRewardBurst(window.innerWidth * 0.5, window.innerHeight * 0.48, 'mixed');
+        }
 
         const outcome = onLevelVictory({
           levelId: level.id,
@@ -569,6 +705,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       setIsBusy(false);
     },
     [
+      activeBuffs.coinBonusPct,
       activeGemTypes,
       chargeNeeded,
       checkCampaignWin,
@@ -580,6 +717,8 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       onEndlessFinished,
       onLevelVictory,
       onMatchEvent,
+      onTriggerRewardBurst,
+      spawnFloatingScore,
       triggerSpecialVfx,
     ]
   );
@@ -710,8 +849,80 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     }
   };
 
+  const executeTargetBooster = useCallback(
+    async (kind: 'paw' | 'cross', row: number, col: number) => {
+      if (isBusy || isPaused || endState) return;
+      const cost = BOOSTER_COSTS[kind];
+      if (!onUseBooster(kind, cost)) {
+        setActiveBooster(null);
+        setStatusToast(t(lang, 'notEnoughCoins'));
+        window.setTimeout(() => setStatusToast(null), 1600);
+        return;
+      }
+
+      const myRunId = runIdRef.current;
+      setActiveBooster(null);
+      setSelected(null);
+      setHintKeys(new Set());
+      setIsBusy(true);
+
+      const targetKeys = new Set<string>();
+      const visuals: DetonatedSpecial[] = [];
+
+      if (kind === 'paw') {
+        targetKeys.add(cellKey(row, col));
+        visuals.push({row, col, special: 'bomb', gem: board[row][col].gem});
+      } else {
+        for (let x = 0; x < BOARD_SIZE; x++) targetKeys.add(cellKey(row, x));
+        for (let y = 0; y < BOARD_SIZE; y++) targetKeys.add(cellKey(y, col));
+        visuals.push({row, col, special: 'row', gem: board[row][col].gem});
+        visuals.push({row, col, special: 'col', gem: board[row][col].gem});
+      }
+
+      const expanded = expandSpecialClears(board, targetKeys);
+      await runCascadeLoop(board, myRunId, {
+        keys: expanded.clearedKeys,
+        specialsCount: Math.max(1, expanded.triggeredSpecialCount),
+        isMega: kind === 'cross',
+        detonatedSpecials: [...visuals, ...expanded.detonatedSpecials],
+      });
+    },
+    [board, endState, isBusy, isPaused, lang, onUseBooster, runCascadeLoop]
+  );
+
+  const handleBoosterClick = (type: BoosterType) => {
+    if (isBusy || isPaused || endState) return;
+    if (type === 'shuffle') {
+      if (!onUseBooster('shuffle', BOOSTER_COSTS.shuffle)) {
+        setStatusToast(t(lang, 'notEnoughCoins'));
+        window.setTimeout(() => setStatusToast(null), 1600);
+        return;
+      }
+      soundEngine.playSpecialCreate();
+      setActiveBooster(null);
+      setSelected(null);
+      setHintKeys(new Set());
+      setBoard((prev) => shuffleBoard(prev));
+      setStatusToast(t(lang, 'noMovesShuffle'));
+      window.setTimeout(() => setStatusToast(null), 1200);
+      return;
+    }
+
+    const freeCount = save.boosters[type];
+    const cost = BOOSTER_COSTS[type];
+    if (freeCount <= 0 && save.dewCoins < cost) {
+      setStatusToast(t(lang, 'notEnoughCoins'));
+      window.setTimeout(() => setStatusToast(null), 1600);
+      return;
+    }
+    soundEngine.playTap();
+    setSelected(null);
+    setActiveBooster((prev) => (prev === type ? null : type));
+  };
+
   const handleCellPointerDown = (row: number, col: number, e: React.PointerEvent) => {
     if (isBusy || isPaused || endState) return;
+    if (activeBooster) return;
     swipeStartRef.current = {row, col, x: e.clientX, y: e.clientY, swiped: false};
   };
 
@@ -742,6 +953,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     const start = swipeStartRef.current;
     swipeStartRef.current = null;
     if (start?.swiped || isBusy || isPaused || endState) return;
+
+    if (activeBooster) {
+      void executeTargetBooster(activeBooster, row, col);
+      return;
+    }
 
     if (!selected) {
       soundEngine.playTap();
@@ -830,7 +1046,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             {canClaim ? (
               <button
                 type="button"
-                onClick={() => onClaimQuest(q.id)}
+                onClick={(e) => onClaimQuest(q.id, {x: e.clientX, y: e.clientY})}
                 className="cozy-btn-sm min-h-[30px] px-2.5 bg-[#E87A3E] text-[#FFFDF5] text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
               >
                 <Gift className="w-3 h-3" strokeWidth={2.5} />
@@ -1006,7 +1222,12 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             }`}
           >
             <div className="shrink-0">
-              <CritterPuppet id={companion.id} reaction={effectiveCritterReaction} size={58} />
+              <CritterPuppet
+                id={companion.id}
+                reaction={effectiveCritterReaction}
+                accessoryId={companion.id === 'momo' ? save.equippedAccessoryId : 'none'}
+                size={58}
+              />
             </div>
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center justify-between gap-2">
@@ -1071,10 +1292,30 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
         {/* 7x7 Match-3 Grid + VFX Layer */}
         <section className="lg:col-span-8 w-full flex flex-col items-center justify-center relative">
-          {/* Combo / Toast / Tutorial Guidance Strip */}
+          {/* Combo / Bonus Time / Toast / Tutorial Guidance Strip */}
           <div className="min-h-[36px] mb-1.5 flex items-center justify-center w-full max-w-[468px] px-2">
             <AnimatePresence mode="wait">
-              {comboBanner ? (
+              {bonusTimeActive ? (
+                <motion.div
+                  key="bonus-time"
+                  initial={{opacity: 0, scale: 0.85, y: 6}}
+                  animate={{opacity: 1, scale: 1.05, y: 0}}
+                  exit={{opacity: 0, scale: 0.9}}
+                  className="font-display text-base sm:text-lg font-bold bg-[#FDE047] text-[#4A2E1B] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] px-4 py-0.5 rounded-full"
+                >
+                  ✨ {t(lang, 'sproutBonusTime')}
+                </motion.div>
+              ) : activeBooster ? (
+                <motion.div
+                  key="booster-hint"
+                  initial={{opacity: 0, y: 4}}
+                  animate={{opacity: 1, y: 0}}
+                  exit={{opacity: 0}}
+                  className="rounded-xl bg-[#FFF4CC] text-[#4A2E1B] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-3.5 py-1 text-xs font-bold"
+                >
+                  {t(lang, 'boosterTapHint')}
+                </motion.div>
+              ) : comboBanner ? (
                 <motion.div
                   key={comboBanner}
                   initial={{opacity: 0, scale: 0.85, y: 6}}
@@ -1102,11 +1343,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             </AnimatePresence>
           </div>
 
-          {/* Board Container (Light Wood Frame with Thick Brown Border + Hard Shadow) */}
+          {/* Board Container (High-Contrast Dark Moss Surface with Thick #4A2E1B Cozy Border) */}
           <div
-            className={`relative w-full max-w-[min(94vw,440px)] sm:max-w-[476px] aspect-square rounded-[24px] bg-[#E8C59E] border-[3px] border-[#4A2E1B] p-2 sm:p-2.5 shadow-[0_6px_0_#4A2E1B] touch-none overflow-hidden ${
+            className={`relative w-full max-w-[min(94vw,440px)] sm:max-w-[476px] aspect-square rounded-[24px] bg-[#244236] border-[3px] border-[#4A2E1B] p-2 sm:p-2.5 shadow-[0_6px_0_#4A2E1B] touch-none overflow-hidden ${
               boardShaking ? 'animate-board-shake' : ''
-            }`}
+            } ${activeBooster ? 'ring-4 ring-[#FDE047]' : ''}`}
           >
             {/* 7x7 Grid */}
             <div className="grid grid-cols-7 grid-rows-7 gap-1 sm:gap-1.5 w-full h-full">
@@ -1115,6 +1356,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                 const isSelected = selected?.[0] === cell.row && selected?.[1] === cell.col;
                 const isFlashing = matchedFlashKeys.has(k);
                 const isHinted = hintKeys.has(k);
+                const isCheckerEven = (cell.row + cell.col) % 2 === 0;
 
                 return (
                   <motion.button
@@ -1138,15 +1380,17 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                     onPointerMove={handleCellPointerMove}
                     onPointerUp={() => handleCellPointerUp(cell.row, cell.col)}
                     aria-label={`${GEM_NAMES[cell.gem][lang]} ${cell.row + 1},${cell.col + 1}`}
-                    className={`relative w-full h-full min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center p-1 sm:p-1.5 transition-colors cursor-pointer touch-none border-2 ${
+                    className={`relative w-full h-full min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center p-1 sm:p-1.5 transition-colors cursor-pointer touch-none ${
                       cell.moss
-                        ? 'bg-[#C8EFC9] border-[#4CAF50]'
-                        : 'bg-[#FFF8E7] border-[#4A2E1B]/25'
+                        ? 'bg-[#4CAF50]/35 ring-2 ring-inset ring-[#86EFAC]/80'
+                        : isCheckerEven
+                          ? 'bg-white/[0.06]'
+                          : 'bg-white/[0.025]'
                     } ${
                       isSelected
-                        ? 'ring-[3px] ring-[#E87A3E] bg-[#FFF4CC] border-[#4A2E1B]'
+                        ? 'ring-[3px] ring-[#FDE047] bg-[#FFF4CC]/25'
                         : isHinted
-                          ? 'ring-[3px] ring-[#4CAF50] animate-hint-pulse'
+                          ? 'ring-[3px] ring-[#86EFAC] animate-hint-pulse'
                           : ''
                     }`}
                   >
@@ -1226,6 +1470,31 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               )}
             </AnimatePresence>
 
+            {/* Floating Score Popups */}
+            <div className="absolute inset-0 pointer-events-none z-25 overflow-hidden">
+              <AnimatePresence>
+                {floatingScores.map((fs) => {
+                  const topPct = ((fs.row + 0.45) / BOARD_SIZE) * 100;
+                  const leftPct = ((fs.col + 0.5) / BOARD_SIZE) * 100;
+                  return (
+                    <motion.div
+                      key={fs.id}
+                      initial={{opacity: 0, y: 4, scale: 0.7}}
+                      animate={{opacity: [0, 1, 1, 0], y: -34, scale: fs.isBig ? 1.18 : 1}}
+                      exit={{opacity: 0}}
+                      transition={{duration: 0.68, ease: 'easeOut'}}
+                      style={{top: `${topPct}%`, left: `${leftPct}%`}}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 font-mono-num font-extrabold tracking-tight drop-shadow-[0_2px_0_#4A2E1B] ${
+                        fs.isBig ? 'text-lg sm:text-xl text-[#FDE047]' : 'text-sm sm:text-base text-[#FFFDF5]'
+                      }`}
+                    >
+                      {fs.text}
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+            </div>
+
             {/* Companion Skill Cast Cinematic Overlay */}
             <AnimatePresence>
               {skillBanner && (
@@ -1252,6 +1521,59 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                 </motion.div>
               )}
             </AnimatePresence>
+          </div>
+
+          {/* 3 Tactical Boosters Bar */}
+          <div className="mt-2.5 w-full max-w-[min(94vw,440px)] sm:max-w-[476px] grid grid-cols-3 gap-2">
+            {(
+              [
+                {
+                  type: 'paw' as BoosterType,
+                  label: t(lang, 'boosterPaw'),
+                  icon: Sparkles,
+                  cost: BOOSTER_COSTS.paw,
+                },
+                {
+                  type: 'cross' as BoosterType,
+                  label: t(lang, 'boosterCross'),
+                  icon: Crosshair,
+                  cost: BOOSTER_COSTS.cross,
+                },
+                {
+                  type: 'shuffle' as BoosterType,
+                  label: t(lang, 'boosterShuffle'),
+                  icon: Shuffle,
+                  cost: BOOSTER_COSTS.shuffle,
+                },
+              ]
+            ).map((b) => {
+              const Icon = b.icon;
+              const freeCount = save.boosters[b.type];
+              const isArmed = activeBooster === b.type;
+              const canAfford = freeCount > 0 || save.dewCoins >= b.cost;
+
+              return (
+                <button
+                  key={b.type}
+                  type="button"
+                  disabled={isBusy || isPaused || Boolean(endState) || !canAfford}
+                  onClick={() => handleBoosterClick(b.type)}
+                  className={`cozy-btn-sm min-h-[48px] px-2 py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    isArmed
+                      ? 'bg-[#FDE047] text-[#4A2E1B] ring-2 ring-[#E87A3E]'
+                      : 'bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
+                  <div className="min-w-0 text-left leading-tight">
+                    <div className="truncate text-[11px] sm:text-xs">{b.label}</div>
+                    <div className="font-mono-num text-[10px] text-[#755038]">
+                      {freeCount > 0 ? `${t(lang, 'boosterFree')} ×${freeCount}` : `${b.cost} xu`}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </section>
       </main>

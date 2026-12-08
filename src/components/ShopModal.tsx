@@ -4,15 +4,17 @@ import {
   Coins,
   Egg,
   Image as ImageIcon,
+  Shirt,
   Sliders,
   Sparkles,
   X,
+  Zap,
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {getCritterById} from '../data/creatures';
 import {t} from '../data/i18n';
-import {BACKGROUNDS, PET_EGGS} from '../data/shopAndAchievements';
-import {BackgroundId, CritterId, EggItem, PlayerSaveData} from '../types/game';
+import {ACCESSORIES, BACKGROUNDS, PET_EGGS} from '../data/shopAndAchievements';
+import {AccessoryId, BackgroundId, CritterId, EggItem, PlayerSaveData} from '../types/game';
 import {soundEngine} from '../utils/audio';
 import {CozyBackdrop} from './CozyBackdrop';
 import {CritterPuppet} from './CritterPuppet';
@@ -22,6 +24,8 @@ interface ShopModalProps {
   onClose: () => void;
   onBuyBackground: (bgId: BackgroundId, price: number) => boolean;
   onEquipBackground: (target: 'home' | 'board', bgId: BackgroundId) => void;
+  onBuyAccessory: (accId: AccessoryId, price: number) => boolean;
+  onEquipAccessory: (accId: AccessoryId) => void;
   onUpdateBgTuning: (patch: {backgroundDim?: number; showAmbientParticles?: boolean}) => void;
   onHatchEgg: (egg: EggItem) => {
     success: boolean;
@@ -101,11 +105,13 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   onClose,
   onBuyBackground,
   onEquipBackground,
+  onBuyAccessory,
+  onEquipAccessory,
   onUpdateBgTuning,
   onHatchEgg,
 }) => {
   const lang = save.language;
-  const [tab, setTab] = useState<'backgrounds' | 'eggs'>('backgrounds');
+  const [tab, setTab] = useState<'backgrounds' | 'wardrobe' | 'eggs'>('backgrounds');
   const [toast, setToast] = useState<string | null>(null);
   const [ceremony, setCeremony] = useState<HatchCeremonyState | null>(null);
 
@@ -188,30 +194,42 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           </div>
 
           {/* Segmented Tab Switch */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#FFF8E7] border-[2.5px] border-[#4A2E1B]">
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#FFF8E7] border-[2.5px] border-[#4A2E1B]">
             <button
               type="button"
               onClick={() => setTab('backgrounds')}
-              className={`min-h-[42px] rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+              className={`min-h-[40px] rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 tab === 'backgrounds'
                   ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
                   : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
               }`}
             >
-              <ImageIcon className="w-4 h-4" strokeWidth={2.5} />
-              <span>{t(lang, 'tabBackgrounds')}</span>
+              <ImageIcon className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              <span className="truncate">{t(lang, 'tabBackgrounds')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('wardrobe')}
+              className={`min-h-[40px] rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                tab === 'wardrobe'
+                  ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
+                  : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
+              }`}
+            >
+              <Shirt className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              <span className="truncate">{t(lang, 'tabWardrobe')}</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('eggs')}
-              className={`min-h-[42px] rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+              className={`min-h-[40px] rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 tab === 'eggs'
                   ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
                   : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
               }`}
             >
-              <Egg className="w-4 h-4" strokeWidth={2.5} />
-              <span>{t(lang, 'tabEggs')}</span>
+              <Egg className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              <span className="truncate">{t(lang, 'tabEggs')}</span>
             </button>
           </div>
         </div>
@@ -307,9 +325,17 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     </div>
 
                     <div className="p-3.5 flex-1 flex flex-col justify-between gap-3">
-                      <p className="text-xs font-medium text-[#755038] leading-relaxed">
-                        {bg.description[lang]}
-                      </p>
+                      <div className="space-y-2">
+                        <p className="text-xs font-medium text-[#755038] leading-relaxed">
+                          {bg.description[lang]}
+                        </p>
+                        {bg.buffLabel && (
+                          <div className="inline-flex items-center gap-1 rounded-lg bg-[#E4F5E1] border-2 border-[#4A2E1B] px-2 py-0.5 text-[11px] font-bold text-[#245A27]">
+                            <Zap className="w-3 h-3 text-[#4CAF50] shrink-0" strokeWidth={2.5} />
+                            <span>{bg.buffLabel[lang]}</span>
+                          </div>
+                        )}
+                      </div>
 
                       {!owned ? (
                         <button
@@ -371,7 +397,85 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           </div>
         )}
 
-        {/* TAB 2: Pet Eggs Shop */}
+        {/* TAB 2: Wardrobe & Passive Buffs */}
+        {tab === 'wardrobe' && (
+          <div className="px-6 py-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {ACCESSORIES.map((acc) => {
+              const owned = save.ownedAccessories.includes(acc.id);
+              const equipped = save.equippedAccessoryId === acc.id;
+
+              return (
+                <div
+                  key={acc.id}
+                  className="rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] p-4 flex flex-col justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-16 h-16 rounded-2xl bg-[#FFF8E7] border-2 border-[#4A2E1B] flex items-center justify-center shrink-0">
+                      <CritterPuppet id="momo" accessoryId={acc.id} size={56} />
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <h3 className="font-display text-sm font-bold text-[#4A2E1B] truncate">
+                        {acc.name[lang]}
+                      </h3>
+                      <div className="inline-flex items-center gap-1 rounded-lg bg-[#E4F5E1] border-2 border-[#4A2E1B] px-2 py-0.5 text-[10px] font-bold text-[#245A27]">
+                        <Zap className="w-3 h-3 text-[#4CAF50] shrink-0" strokeWidth={2.5} />
+                        <span>{acc.buffLabel[lang]}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-xs font-medium text-[#755038] leading-relaxed">
+                    {acc.description[lang]}
+                  </p>
+
+                  {owned ? (
+                    <button
+                      type="button"
+                      disabled={equipped}
+                      onClick={() => {
+                        soundEngine.playTap();
+                        onEquipAccessory(acc.id);
+                      }}
+                      className={`min-h-[42px] w-full rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 ${
+                        equipped
+                          ? 'bg-[#E4F5E1] text-[#245A27] border-2 border-[#4A2E1B] cursor-default'
+                          : 'cozy-btn-sm bg-[#E8C59E] text-[#4A2E1B] hover:bg-[#D5A876] cursor-pointer'
+                      }`}
+                    >
+                      {equipped && <Check className="w-3.5 h-3.5" strokeWidth={2.8} />}
+                      <span>{equipped ? t(lang, 'equippedBtn') : t(lang, 'equipBtn')}</span>
+                    </button>
+                  ) : acc.exclusive ? (
+                    <div className="min-h-[42px] w-full rounded-xl bg-[#FFF4CC] border-2 border-[#4A2E1B] text-[#755038] text-xs font-bold flex items-center justify-center px-3 text-center">
+                      {t(lang, 'exclusiveStreakBadge')}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const ok = onBuyAccessory(acc.id, acc.price);
+                        if (!ok) {
+                          soundEngine.playInvalidSwap();
+                          showToast(t(lang, 'notEnoughCoins'));
+                        } else {
+                          soundEngine.playSpecialCreate();
+                        }
+                      }}
+                      className="cozy-btn-sm w-full min-h-[42px] bg-[#E87A3E] text-[#FFFDF5] text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#D6692F] cursor-pointer"
+                    >
+                      <Coins className="w-4 h-4" strokeWidth={2.5} />
+                      <span>
+                        {t(lang, 'buyBtn')} · {acc.price}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* TAB 3: Pet Eggs Shop */}
         {tab === 'eggs' && (
           <div className="px-6 py-5 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
