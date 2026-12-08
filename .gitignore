@@ -11,3 +11,9 @@ Thumbs.db
 *.log
 .env*
 !.env.example
+
+# Android release signing keystores & credentials
+*.jks
+*.keystore
+keystore-credentials.txt
+github-secrets-temp.txt
