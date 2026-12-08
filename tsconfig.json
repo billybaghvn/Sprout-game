@@ -19,16 +19,10 @@
     "paths": {
       "@/*": [
         "./*"
-      ],
-      "@shared-visuals": [
-        "../../shared-visuals/src/index.ts"
-      ],
-      "@shared-visuals/*": [
-        "../../shared-visuals/src/*"
       ]
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "exclude": ["dist"]
+  "exclude": ["dist", "android"]
 }
