@@ -1,3 +1,4 @@
+import {App} from '@capacitor/app';
 import {BgmTrackId} from '../types/game';
 
 interface BgmStep {
@@ -86,10 +87,111 @@ class SoundEngine {
   private nextStepTime = 0;
   private stepIndex = 0;
   private isBgmRunning = false;
+  private isAppActive = true;
+  private wasBgmRunningBeforePause = false;
+  private lifecycleBound = false;
   private sproutTapIdx = 0;
+
+  constructor() {
+    this.bindLifecycleListeners();
+  }
+
+  private bindLifecycleListeners() {
+    if (this.lifecycleBound || typeof window === 'undefined') return;
+    this.lifecycleBound = true;
+
+    try {
+      Promise.resolve(
+        App.addListener('appStateChange', ({isActive}) => {
+          if (isActive) {
+            this.handleAppForeground();
+          } else {
+            this.handleAppBackground();
+          }
+        })
+      ).catch(() => {});
+    } catch {
+      // Ignore when native App plugin is unavailable
+    }
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          this.handleAppBackground();
+        } else {
+          this.handleAppForeground();
+        }
+      });
+    }
+
+    window.addEventListener('pagehide', () => this.handleAppBackground());
+    window.addEventListener('blur', () => this.handleAppBackground());
+    window.addEventListener('focus', () => this.handleAppForeground());
+    window.addEventListener('pageshow', () => this.handleAppForeground());
+  }
+
+  private handleAppBackground() {
+    this.isAppActive = false;
+    if (this.isBgmRunning) {
+      this.wasBgmRunningBeforePause = true;
+    }
+    this.stopBgm();
+
+    if (this.ctx) {
+      const now = this.ctx.currentTime;
+      if (this.sfxGain) {
+        this.sfxGain.gain.cancelScheduledValues(now);
+        this.sfxGain.gain.setValueAtTime(this.sfxGain.gain.value, now);
+        this.sfxGain.gain.linearRampToValueAtTime(0, now + 0.035);
+      }
+      if (this.bgmGain) {
+        this.bgmGain.gain.cancelScheduledValues(now);
+        this.bgmGain.gain.setValueAtTime(this.bgmGain.gain.value, now);
+        this.bgmGain.gain.linearRampToValueAtTime(0, now + 0.035);
+      }
+      if (this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      }
+    }
+  }
+
+  private handleAppForeground() {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    this.isAppActive = true;
+
+    if (!this.ctx) return;
+    const isAllMuted = !this.soundEnabled && !this.musicEnabled;
+    if (isAllMuted) return;
+
+    const now = this.ctx.currentTime;
+    if (this.sfxGain) {
+      this.sfxGain.gain.cancelScheduledValues(now);
+      this.sfxGain.gain.setTargetAtTime(this.soundEnabled ? this.sfxVolume : 0, now, 0.03);
+    }
+    if (this.bgmGain) {
+      this.bgmGain.gain.cancelScheduledValues(now);
+      this.bgmGain.gain.setTargetAtTime(
+        this.musicEnabled ? this.musicVolume * 0.45 : 0,
+        now,
+        0.06
+      );
+    }
+
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+
+    if (this.musicEnabled && this.wasBgmRunningBeforePause && !this.isBgmRunning) {
+      this.wasBgmRunningBeforePause = false;
+      this.startBgm();
+    }
+  }
 
   private initContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    if (!this.isAppActive || (typeof document !== 'undefined' && document.hidden)) {
+      return null;
+    }
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||

@@ -176,7 +176,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       />
 
       {/* Top HUD Bar */}
-      <header className="relative z-20 w-full max-w-5xl mx-auto px-3 sm:px-6 pt-safe pt-2.5 flex items-center justify-between gap-2">
+      <header
+        className="relative z-20 w-full max-w-5xl mx-auto px-3 sm:px-6 flex items-center justify-between gap-2"
+        style={{paddingTop: 'max(12px, env(safe-area-inset-top))'}}
+      >
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] flex items-center justify-center shrink-0">
             <svg viewBox="0 0 32 32" className="w-5 h-5" aria-hidden="true">
@@ -478,16 +481,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       </main>
 
       {/* Bottom Dock: Sanctuary + Hero PLAY CTA + Shop/Wardrobe */}
-      <footer className="relative z-20 w-full max-w-xl mx-auto px-4 pb-safe pb-3.5 pt-2 flex items-center justify-center gap-3">
+      <footer
+        className="relative z-20 mx-auto w-full max-w-[min(100vw,36rem)] box-border flex items-stretch gap-2"
+        style={{
+          padding: '0 12px calc(18px + env(safe-area-inset-bottom, 16px)) 12px',
+        }}
+      >
         <button
           type="button"
           onClick={onOpenSanctuary}
           title={t(lang, 'sanctuary')}
           aria-label={t(lang, 'sanctuary')}
-          className="cozy-btn min-w-[58px] h-[58px] bg-[#FDE8E1] hover:bg-[#FBD7CB] flex flex-col items-center justify-center px-2.5 cursor-pointer shrink-0"
+          style={{flex: '0 0 74px'}}
+          className="cozy-btn min-h-[60px] bg-[#FDE8E1] hover:bg-[#FBD7CB] flex flex-col items-center justify-center px-1.5 py-1.5 cursor-pointer"
         >
-          <Heart className="w-5 h-5 fill-[#F48B82] text-[#4A2E1B]" strokeWidth={2.4} />
-          <span className="text-[10px] font-bold text-[#4A2E1B] mt-0.5 truncate max-w-[56px]">
+          <Heart className="w-5 h-5 fill-[#F48B82] text-[#4A2E1B] shrink-0" strokeWidth={2.4} />
+          <span className="text-[11px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
             {t(lang, 'sanctuary')}
           </span>
         </button>
@@ -495,7 +504,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <button
           type="button"
           onClick={() => onPlayNextLevel(nextLevelId)}
-          className="cozy-btn flex-1 max-w-[260px] min-h-[64px] bg-[#E87A3E] text-[#FFFDF5] px-4 py-2.5 hover:bg-[#D6692F] flex items-center justify-between gap-2.5 cursor-pointer"
+          className="cozy-btn flex-1 min-w-0 min-h-[64px] bg-[#E87A3E] text-[#FFFDF5] px-3.5 py-2.5 hover:bg-[#D6692F] flex items-center justify-between gap-2 cursor-pointer"
         >
           <div className="flex items-center gap-2.5 min-w-0 text-left">
             <div className="w-10 h-10 rounded-xl bg-[#FFFDF5] border-2 border-[#4A2E1B] text-[#E87A3E] flex items-center justify-center shrink-0">
@@ -519,10 +528,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           onClick={onOpenShop}
           title={t(lang, 'shop')}
           aria-label={t(lang, 'shop')}
-          className="cozy-btn min-w-[58px] h-[58px] bg-[#FFF4CC] hover:bg-[#FCE9A6] flex flex-col items-center justify-center px-2.5 cursor-pointer shrink-0"
+          style={{flex: '0 0 74px'}}
+          className="cozy-btn min-h-[60px] bg-[#FFF4CC] hover:bg-[#FCE9A6] flex flex-col items-center justify-center px-1.5 py-1.5 cursor-pointer"
         >
-          <ShoppingBag className="w-5 h-5 text-[#E87A3E]" strokeWidth={2.5} />
-          <span className="text-[10px] font-bold text-[#4A2E1B] mt-0.5 truncate max-w-[56px]">
+          <ShoppingBag className="w-5 h-5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
+          <span className="text-[11px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
             {t(lang, 'shop')}
           </span>
         </button>
