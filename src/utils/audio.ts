@@ -1,3 +1,5 @@
+import {App as CapacitorApp} from '@capacitor/app';
+import {Capacitor} from '@capacitor/core';
 import {BgmTrackId} from '../types/game';
 
 export const BGM_TRACK_ORDER: BgmTrackId[] = [
@@ -322,23 +324,9 @@ class SoundEngine {
     this.lifecycleBound = true;
 
     try {
-      const capApp = (
-        window as unknown as {
-          Capacitor?: {
-            Plugins?: {
-              App?: {
-                addListener?: (
-                  event: string,
-                  cb: (state: {isActive: boolean}) => void
-                ) => unknown;
-              };
-            };
-          };
-        }
-      )?.Capacitor?.Plugins?.App;
-      if (capApp?.addListener) {
+      if (Capacitor.isNativePlatform()) {
         Promise.resolve(
-          capApp.addListener('appStateChange', ({isActive}) => {
+          CapacitorApp.addListener('appStateChange', ({isActive}) => {
             if (isActive) {
               this.handleAppForeground();
             } else {
@@ -803,6 +791,28 @@ class SoundEngine {
 
   public vibrate(pattern: number | number[]) {
     if (!this.hapticsEnabled) return;
+    try {
+      const capHaptics = (
+        window as unknown as {
+          Capacitor?: {
+            Plugins?: {
+              Haptics?: {
+                impact?: (opts: {style: 'LIGHT' | 'MEDIUM' | 'HEAVY'}) => Promise<void>;
+                vibrate?: (opts: {duration: number}) => Promise<void>;
+              };
+            };
+          };
+        }
+      )?.Capacitor?.Plugins?.Haptics;
+      if (capHaptics?.impact) {
+        const ms = Array.isArray(pattern) ? pattern[0] ?? 15 : pattern;
+        const style = ms >= 25 ? 'MEDIUM' : 'LIGHT';
+        void capHaptics.impact({style}).catch(() => {});
+        return;
+      }
+    } catch {
+      // Fall back to Web Vibration API
+    }
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       try {
         navigator.vibrate(pattern);
@@ -917,7 +927,7 @@ class SoundEngine {
     const base = scale[idx];
     this.playMarimbaNote(base, 0.15, 0.1, 0);
     this.playMarimbaNote(base * 1.5, 0.11, 0.05, 0.025);
-    this.vibrate(14);
+    this.vibrate(comboStep >= 2 ? 25 : 12);
   }
 
   public playSpecialCreate() {
@@ -930,7 +940,7 @@ class SoundEngine {
   public playBombBlast() {
     this.playTone(145, 0.22, 'triangle', 0.14, 0, 58);
     this.playTone(200, 0.14, 'sine', 0.1, 0.015, 86);
-    this.vibrate([30, 20, 40]);
+    this.vibrate(25);
   }
 
   public playRainbowBurst() {

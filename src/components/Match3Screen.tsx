@@ -1,13 +1,9 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowRight,
-  Award,
   Check,
-  ChevronDown,
-  ChevronUp,
   Coins,
   Crosshair,
-  Gift,
   Heart,
   Home,
   Pause,
@@ -27,7 +23,6 @@ import {
   BoardCell,
   BoosterType,
   CritterId,
-  DailyQuest,
   GemType,
   PlayMode,
   PlayerSaveData,
@@ -65,7 +60,6 @@ interface Match3ScreenProps {
   onOpenSanctuary: () => void;
   onStartNextLevel: (nextLevelId: number) => void;
   onToggleHighGraphics: () => void;
-  onClaimQuest: (questId: string, origin?: {x: number; y: number}) => void;
   onUseBooster: (type: BoosterType, coinCost: number) => boolean;
   onTriggerRewardBurst: (originX: number, originY: number, kind: 'coins' | 'treats' | 'mixed') => void;
   onMatchEvent: (stats: {
@@ -85,6 +79,7 @@ interface Match3ScreenProps {
     treatsEarned: number,
     coinsEarned: number
   ) => {isNewBest: boolean};
+  onRegisterBackHandler?: (handler: (() => boolean) | null) => void;
 }
 
 interface BoardVfxBurst {
@@ -139,15 +134,21 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   onOpenSanctuary,
   onStartNextLevel,
   onToggleHighGraphics,
-  onClaimQuest,
   onUseBooster,
   onTriggerRewardBurst,
   onMatchEvent,
   onLevelVictory,
   onEndlessFinished,
+  onRegisterBackHandler,
 }) => {
   const lang = save.language;
   const highGfx = save.highGraphics;
+  const isDemoMode = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('demo') === '1',
+    []
+  );
   const level = useMemo(() => getLevelById(levelId), [levelId]);
   const boardBg = useMemo(
     () => getBackgroundById(save.boardBackgroundId),
@@ -180,7 +181,6 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const [selected, setSelected] = useState<[number, number] | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
-  const [mobileQuestsOpen, setMobileQuestsOpen] = useState(false);
   const [movesLeft, setMovesLeft] = useState(initialMoves);
   const [movesUsed, setMovesUsed] = useState(0);
   const [score, setScore] = useState(0);
@@ -195,9 +195,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const [mossCleared, setMossCleared] = useState(0);
   const [specialsTriggered, setSpecialsTriggered] = useState(0);
   const [skillCharge, setSkillCharge] = useState(
-    mode === 'campaign' && level.tutorialKind === 'match3'
-      ? Math.max(0, chargeNeeded - 3)
-      : 0
+    isDemoMode
+      ? Math.max(1, chargeNeeded - 8)
+      : mode === 'campaign' && level.tutorialKind === 'match3'
+        ? Math.max(0, chargeNeeded - 3)
+        : 0
   );
   const [matchedFlashKeys, setMatchedFlashKeys] = useState<Set<string>>(new Set());
   const [hintKeys, setHintKeys] = useState<Set<string>>(new Set());
@@ -235,6 +237,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const vfxIdRef = useRef(0);
   const floatIdRef = useRef(0);
   const tokenIdRef = useRef(0);
+  const skipBonusRef = useRef(false);
   const boardGridRef = useRef<HTMLDivElement | null>(null);
   const objectiveChipRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
@@ -349,8 +352,9 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     >,
     mossCleared: 0,
     specialsTriggered: 0,
-    skillCharge:
-      mode === 'campaign' && level.tutorialKind === 'match3'
+    skillCharge: isDemoMode
+      ? Math.max(1, chargeNeeded - 8)
+      : mode === 'campaign' && level.tutorialKind === 'match3'
         ? Math.max(0, chargeNeeded - 3)
         : 0,
   });
@@ -373,9 +377,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
   const resetGame = useCallback(() => {
     runIdRef.current += 1;
+    skipBonusRef.current = false;
     const initMoves = initialMoves;
-    const initCharge =
-      mode === 'campaign' && level.tutorialKind === 'match3'
+    const initCharge = isDemoMode
+      ? Math.max(1, chargeNeeded - 8)
+      : mode === 'campaign' && level.tutorialKind === 'match3'
         ? Math.max(0, chargeNeeded - 3)
         : 0;
     const freshBoard = createInitialBoard(
@@ -429,6 +435,16 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [endState]);
+
+  useEffect(() => {
+    if (!onRegisterBackHandler) return;
+    onRegisterBackHandler(() => {
+      if (endState) return false;
+      setIsPaused((prev) => !prev);
+      return true;
+    });
+    return () => onRegisterBackHandler(null);
+  }, [endState, onRegisterBackHandler]);
 
   // Guided tutorial highlight for Levels 1, 2, 3 OR idle hint after 4.5s
   useEffect(() => {
@@ -512,10 +528,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         stateRef.current.specialsTriggered += specialsCount;
         for (const [g, count] of Object.entries(gemsBatch) as Array<[GemType, number]>) {
           stateRef.current.collected[g] = (stateRef.current.collected[g] ?? 0) + count;
-          if (g === companion.skill.chargeGem) {
+          if (g === companion.skill.chargeGem || isDemoMode) {
+            const delta = g === companion.skill.chargeGem ? count : 1;
             stateRef.current.skillCharge = Math.min(
               chargeNeeded,
-              stateRef.current.skillCharge + count
+              stateRef.current.skillCharge + delta
             );
           }
         }
@@ -597,10 +614,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         stateRef.current.specialsTriggered += expanded.triggeredSpecialCount;
         for (const [g, count] of Object.entries(gemsBatch) as Array<[GemType, number]>) {
           stateRef.current.collected[g] = (stateRef.current.collected[g] ?? 0) + count;
-          if (g === companion.skill.chargeGem) {
+          if (g === companion.skill.chargeGem || isDemoMode) {
+            const delta = g === companion.skill.chargeGem ? count : 1;
             stateRef.current.skillCharge = Math.min(
               chargeNeeded,
-              stateRef.current.skillCharge + count
+              stateRef.current.skillCharge + delta
             );
           }
         }
@@ -682,14 +700,28 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
         // Sprout Bonus Time: convert leftover moves into random blasts!
         if (stateRef.current.movesLeft > 0) {
+          skipBonusRef.current = false;
           setBonusTimeActive(true);
           setCritterReaction('superDance');
-          await delay(320);
+          await delay(260);
           if (runIdRef.current !== myRunId) return;
 
           let bonusStepIdx = 0;
           while (stateRef.current.movesLeft > 0) {
             if (runIdRef.current !== myRunId) return;
+
+            if (skipBonusRef.current) {
+              const remaining = stateRef.current.movesLeft;
+              const bulkPts = remaining * 165;
+              stateRef.current.score += bulkPts;
+              bonusCoinsEarned += remaining * 2;
+              stateRef.current.movesLeft = 0;
+              setMovesLeft(0);
+              setScore(stateRef.current.score);
+              soundEngine.playBonusPop(bonusStepIdx + 1);
+              break;
+            }
+
             stateRef.current.movesLeft -= 1;
             setMovesLeft(stateRef.current.movesLeft);
             bonusStepIdx += 1;
@@ -729,12 +761,14 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               window.setTimeout(() => setBoardShaking(false), 180);
             }
 
-            await delay(170);
+            await delay(160);
             if (runIdRef.current !== myRunId) return;
             setMatchedFlashKeys(new Set());
             currentBoard = applyGravityAndRefill(currentBoard, burstKeys, [], activeGemTypes);
             setBoard(currentBoard);
-            await delay(130);
+            if (!skipBonusRef.current) {
+              await delay(120);
+            }
           }
 
           setBonusTimeActive(false);
@@ -810,6 +844,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       checkCampaignWin,
       companion.skill.chargeGem,
       highGfx,
+      isDemoMode,
       lang,
       level,
       mode,
@@ -1026,13 +1061,13 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     swipeStartRef.current = {row, col, x: e.clientX, y: e.clientY, swiped: false};
   };
 
-  const handleCellPointerMove = (e: React.PointerEvent) => {
+  const handleBoardPointerMove = (e: React.PointerEvent) => {
     const start = swipeStartRef.current;
     if (!start || start.swiped || isBusy || isPaused || endState) return;
 
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
-    const threshold = 22;
+    const threshold = 16;
     if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return;
 
     let targetR = start.row;
@@ -1081,9 +1116,9 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
   const skillReady = skillCharge >= chargeNeeded;
   const skillPct = Math.min(100, Math.round((skillCharge / chargeNeeded) * 100));
-  const claimableQuestsCount = save.dailyQuests.filter(
-    (q) => !q.claimed && q.progress >= q.target
-  ).length;
+  const skillRingRadius = 27;
+  const skillRingCirc = 2 * Math.PI * skillRingRadius;
+  const skillRingOffset = skillRingCirc * (1 - skillPct / 100);
 
   const effectiveCritterReaction: ReactionType = useMemo(() => {
     if (endState?.type === 'victory') return 'smug';
@@ -1105,60 +1140,6 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     }
     return movesUsed === 0 ? t(lang, 'tutorialStep1') : t(lang, 'tutorialStep2');
   };
-
-  const describeQuestShort = (q: DailyQuest) => {
-    if (q.type === 'matchGems' && q.gem) return `${t(lang, 'questMatchGems')} ${GEM_NAMES[q.gem][lang]}`;
-    if (q.type === 'triggerSpecials') return t(lang, 'questTriggerSpecials');
-    if (q.type === 'careCritter') return t(lang, 'questCareCritter');
-    return t(lang, 'questWinLevels');
-  };
-
-  const renderInGameQuestList = () => (
-    <div className="space-y-2">
-      {save.dailyQuests.map((q) => {
-        const done = q.progress >= q.target;
-        const canClaim = done && !q.claimed;
-        const pct = Math.min(100, Math.round((q.progress / q.target) * 100));
-        return (
-          <div
-            key={q.id}
-            className="flex items-center justify-between gap-2 rounded-xl bg-[#FFF8E7] border-2 border-[#4A2E1B] px-2.5 py-2 text-xs"
-          >
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex items-center justify-between gap-1.5">
-                <span className="truncate font-bold text-[#4A2E1B]">
-                  {describeQuestShort(q)}
-                </span>
-                <span className="font-mono-num text-[11px] font-bold text-[#755038] shrink-0">
-                  {Math.min(q.progress, q.target)}/{q.target}
-                </span>
-              </div>
-              <div className="h-2 w-full rounded-full bg-[#F5ECD3] border border-[#4A2E1B] overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${
-                    done ? 'bg-[#E87A3E]' : 'bg-[#4CAF50]'
-                  }`}
-                  style={{width: `${pct}%`}}
-                />
-              </div>
-            </div>
-            {canClaim ? (
-              <button
-                type="button"
-                onClick={(e) => onClaimQuest(q.id, {x: e.clientX, y: e.clientY})}
-                className="cozy-btn-sm min-h-[30px] px-2.5 bg-[#E87A3E] text-[#FFFDF5] text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
-              >
-                <Gift className="w-3 h-3" strokeWidth={2.5} />
-                <span>{t(lang, 'claimReward')}</span>
-              </button>
-            ) : q.claimed ? (
-              <Check className="w-4 h-4 text-[#4CAF50] shrink-0" strokeWidth={2.8} />
-            ) : null}
-          </div>
-        );
-      })}
-    </div>
-  );
 
   const renderObjectiveItem = (obj: (typeof level.objectives)[number], idx: number) => {
     let current = 0;
@@ -1209,7 +1190,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const tutorialTip = getTutorialInstruction();
 
   return (
-    <div className="relative min-h-[100dvh] w-full flex flex-col bg-[#FFF8E7] text-[#4A2E1B] overflow-hidden select-none">
+    <div className="relative h-[100dvh] w-full flex flex-col bg-[#FFF8E7] text-[#4A2E1B] overflow-hidden select-none">
       {/* Cozy 2D Vector Backdrop */}
       <CozyBackdrop
         variant={boardBg.themeVariant}
@@ -1218,41 +1199,43 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         dimAmount={save.backgroundDim}
       />
 
-      {/* Compact 3-Cluster Top HUD */}
-      <header className="relative z-20 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-safe pt-2 pb-1.5 flex items-stretch gap-2">
-        {/* Left: Pause Button (44px) */}
-        <button
-          type="button"
-          onClick={() => setIsPaused(true)}
-          aria-label={t(lang, 'pause')}
-          style={{flex: '0 0 44px'}}
-          className="cozy-btn-sm min-h-[50px] w-[44px] bg-[#FFFDF5] text-[#4A2E1B] flex items-center justify-center hover:bg-[#FFF4CC] cursor-pointer"
-        >
-          <Pause className="w-5 h-5" strokeWidth={2.6} />
-        </button>
-
-        {/* Center: 2-Tier Level/Score + Objectives Card */}
+      {/* Single-Row Top HUD: Moves (Prominent) + Objectives + Pause */}
+      <header
+        className="relative z-20 shrink-0 w-full max-w-lg mx-auto px-3 pb-1 flex items-center gap-2"
+        style={{paddingTop: 'max(8px, env(safe-area-inset-top))'}}
+      >
+        {/* Left: Bold Prominent Moves Box */}
         <div
-          style={{flex: 1, minWidth: 0}}
-          className="min-h-[50px] rounded-xl border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] bg-[#FFFDF5] px-2.5 py-1 flex flex-col justify-center gap-1"
+          className={`min-h-[48px] min-w-[66px] rounded-xl border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] flex flex-col items-center justify-center px-2 transition-colors shrink-0 ${
+            movesLeft <= 5
+              ? 'bg-[#FDE8E1] text-[#C83224] animate-moves-warn'
+              : 'bg-[#FFF4CC] text-[#4A2E1B]'
+          }`}
         >
-          <div className="flex items-center justify-between gap-2 text-[11px] leading-none">
+          <span className="font-mono-num font-extrabold text-xl leading-none">
+            {movesLeft}
+          </span>
+          <span className="text-[9.5px] font-extrabold uppercase tracking-wide leading-none mt-0.5 opacity-85">
+            {t(lang, 'moves')}
+          </span>
+        </div>
+
+        {/* Center: Compact Objectives & Score Strip */}
+        <div className="flex-1 min-w-0 min-h-[48px] rounded-xl border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] bg-[#FFFDF5] px-2.5 py-1 flex flex-col justify-center gap-0.5">
+          <div className="flex items-center justify-between gap-2 text-[10.5px] leading-none">
             <span className="font-display font-bold text-[#755038] whitespace-nowrap">
-              {mode === 'campaign' ? `Level ${level.id}` : t(lang, 'endlessMode')}
+              {mode === 'campaign' ? `Lv.${level.id}` : t(lang, 'endlessMode')}
             </span>
             <span className="font-mono-num font-extrabold text-[#E87A3E] whitespace-nowrap">
               {score.toLocaleString()}
             </span>
           </div>
 
-          <div
-            className="flex items-center justify-center"
-            style={{flexWrap: 'nowrap', gap: '10px'}}
-          >
+          <div className="flex items-center justify-center gap-2 flex-nowrap overflow-x-auto">
             {mode === 'campaign' ? (
               level.objectives.map((obj, idx) => renderObjectiveItem(obj, idx))
             ) : (
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#4A2E1B] whitespace-nowrap">
+              <div className="flex items-center gap-1 text-xs font-bold text-[#4A2E1B] whitespace-nowrap">
                 <Star className="w-3.5 h-3.5 fill-[#FDE047] text-[#4A2E1B]" strokeWidth={2.2} />
                 <span className="font-mono-num text-[#755038]">
                   {Math.max(save.endlessBestScore, score).toLocaleString()}
@@ -1262,272 +1245,116 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           </div>
         </div>
 
-        {/* Right: 2-Line Moves Box (64px) with <= 5 moves warning blink */}
-        <div
-          style={{flex: '0 0 64px'}}
-          className={`min-h-[50px] w-[64px] rounded-xl border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] flex flex-col items-center justify-center px-1 transition-colors ${
-            movesLeft <= 5
-              ? 'bg-[#FDE8E1] text-[#C83224] animate-moves-warn'
-              : 'bg-[#FFF4CC] text-[#4A2E1B]'
-          }`}
+        {/* Right: Pause Button (44x44px+ hitbox) */}
+        <button
+          type="button"
+          onClick={() => setIsPaused(true)}
+          aria-label={t(lang, 'pause')}
+          className="cozy-btn-sm min-h-[48px] min-w-[44px] w-[46px] bg-[#FFFDF5] text-[#4A2E1B] flex items-center justify-center hover:bg-[#FFF4CC] cursor-pointer shrink-0"
         >
-          <span className="font-mono-num font-extrabold text-lg leading-none">
-            {movesLeft}
-          </span>
-          <span className="text-[10px] font-bold leading-none mt-0.5 opacity-85 whitespace-nowrap">
-            {t(lang, 'moves')}
-          </span>
-        </div>
+          <Pause className="w-5 h-5" strokeWidth={2.7} />
+        </button>
       </header>
 
-      {/* Thin Sub-HUD Strip: 3-Star Progress Bar + Quick Quest Toggle */}
-      <div className="relative z-20 w-full max-w-6xl mx-auto px-3 sm:px-6 pb-1.5 flex items-center justify-between gap-2.5">
+      {/* Thin Star Progress Bar (No Quests button) */}
+      <div className="relative z-20 shrink-0 w-full max-w-lg mx-auto px-3 pb-1.5">
         {mode === 'campaign' ? (
           (() => {
             const maxStar = level.starThresholds[2] || 1;
             const fillPct = Math.min(100, Math.max(0, (score / maxStar) * 100));
             return (
-              <div className="flex-1 min-w-0 flex items-center pr-1.5">
-                <div className="relative w-full h-3 rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B]">
-                  <div className="absolute inset-0 rounded-full overflow-hidden">
-                    <div
-                      className="h-full w-full rounded-full bg-gradient-to-r from-[#FDE047] to-[#E87A3E] transition-transform duration-300 ease-out"
-                      style={{
-                        transform: `translate3d(${fillPct - 100}%, 0, 0) translateZ(0)`,
-                        willChange: 'transform',
-                      }}
-                    />
-                  </div>
-                  {level.starThresholds.map((th, i) => {
-                    const posPct = Math.min(98, Math.max(8, (th / maxStar) * 100));
-                    const reached = score >= th;
-                    return (
-                      <div
-                        key={i}
-                        style={{left: `${posPct}%`}}
-                        className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-                      >
-                        <Star
-                          className={`w-4 h-4 drop-shadow-[0_1px_0_#4A2E1B] transition-transform duration-200 ${
-                            reached
-                              ? 'fill-[#FDE047] text-[#4A2E1B] scale-110'
-                              : 'fill-[#FFFDF5] text-[#4A2E1B]/55'
-                          }`}
-                          strokeWidth={2.2}
-                        />
-                      </div>
-                    );
-                  })}
+              <div className="relative w-full h-2.5 rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B]">
+                <div className="absolute inset-0 rounded-full overflow-hidden">
+                  <div
+                    className="h-full w-full rounded-full bg-gradient-to-r from-[#FDE047] to-[#E87A3E] transition-transform duration-300 ease-out"
+                    style={{
+                      transform: `translate3d(${fillPct - 100}%, 0, 0) translateZ(0)`,
+                      willChange: 'transform',
+                    }}
+                  />
                 </div>
+                {level.starThresholds.map((th, i) => {
+                  const posPct = Math.min(97, Math.max(10, (th / maxStar) * 100));
+                  const reached = score >= th;
+                  return (
+                    <div
+                      key={i}
+                      style={{left: `${posPct}%`}}
+                      className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                    >
+                      <Star
+                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                          reached
+                            ? 'fill-[#FDE047] text-[#4A2E1B] scale-110'
+                            : 'fill-[#FFFDF5] text-[#4A2E1B]/55'
+                        }`}
+                        strokeWidth={2.2}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             );
           })()
         ) : (
-          <div className="flex-1 min-w-0 flex items-center gap-1.5 text-[11px] font-bold text-[#755038]">
+          <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#755038]">
             <Star className="w-3.5 h-3.5 fill-[#FDE047] text-[#4A2E1B] shrink-0" strokeWidth={2.2} />
             <span className="truncate">{t(lang, 'endlessSubtitle')}</span>
           </div>
         )}
-
-        <button
-          type="button"
-          onClick={() => setMobileQuestsOpen((v) => !v)}
-          className="lg:hidden shrink-0 min-h-[26px] px-2.5 py-0.5 rounded-full bg-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] text-[11px] font-bold text-[#4A2E1B] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:bg-[#FFF4CC]"
-        >
-          <Award className="w-3.5 h-3.5 text-[#4CAF50] shrink-0" strokeWidth={2.5} />
-          <span>{t(lang, 'inGameQuests')}</span>
-          {claimableQuestsCount > 0 && (
-            <span className="font-mono-num text-[10px] font-bold bg-[#E87A3E] text-[#FFFDF5] border border-[#4A2E1B] px-1 rounded leading-tight">
-              +{claimableQuestsCount}
-            </span>
-          )}
-          {mobileQuestsOpen ? (
-            <ChevronUp className="w-3 h-3 shrink-0" strokeWidth={2.5} />
-          ) : (
-            <ChevronDown className="w-3 h-3 shrink-0" strokeWidth={2.5} />
-          )}
-        </button>
       </div>
 
-      {/* Mobile Collapsible In-Game Quests Tray */}
-      <AnimatePresence>
-        {mobileQuestsOpen && (
-          <motion.div
-            initial={{opacity: 0, y: -10}}
-            animate={{opacity: 1, y: 0}}
-            exit={{opacity: 0, y: -10}}
-            className="lg:hidden relative z-20 w-full max-w-[440px] mx-auto px-3 pb-2"
-          >
-            <div className="cozy-card bg-[#FFFDF5] p-3">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold text-[#4CAF50] flex items-center gap-1.5">
-                  <Award className="w-3.5 h-3.5" strokeWidth={2.5} />
-                  {t(lang, 'questsTitle')}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setMobileQuestsOpen(false)}
-                  className="text-xs text-[#755038] font-bold cursor-pointer"
-                >
-                  {t(lang, 'closeBtn')}
-                </button>
-              </div>
-              {renderInGameQuestList()}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Main Playfield */}
-      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pb-safe pb-3 flex flex-col lg:grid lg:grid-cols-12 lg:items-center justify-center gap-3 lg:gap-6">
-        {/* Side Console (Companion Skill + Score + Live In-Game Daily Quests on Desktop) */}
-        <aside className="lg:col-span-4 w-full max-w-[440px] mx-auto lg:max-w-none flex lg:flex-col items-center lg:items-stretch justify-between gap-3 cozy-card bg-[#FFFDF5] p-2.5 sm:p-4">
-          <button
-            type="button"
-            onClick={() => void handleCastCompanionSkill()}
-            disabled={!skillReady || isBusy}
-            className={`w-full flex items-center gap-3 rounded-2xl border-[2.5px] border-[#4A2E1B] p-1.5 pr-3 text-left transition-all ${
-              skillReady
-                ? 'cozy-btn-sm bg-[#E87A3E] text-[#FFFDF5] animate-hint-pulse cursor-pointer'
-                : 'bg-[#FFF8E7] text-[#4A2E1B] cursor-default'
-            }`}
-          >
-            <div className="shrink-0">
-              <CritterPuppet
-                id={companion.id}
-                reaction={effectiveCritterReaction}
-                accessoryId={companion.id === 'momo' ? save.equippedAccessoryId : 'none'}
-                size={54}
-              />
-            </div>
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-display text-sm font-bold truncate">
-                  {companion.name[lang]}
-                </span>
-                <span className="font-mono-num text-[11px] font-bold">
-                  {skillReady ? '100%' : `${skillPct}%`}
-                </span>
-              </div>
-              <div className="h-2.5 w-full rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B] overflow-hidden">
-                <div
-                  className={`h-full w-full rounded-full transition-transform duration-300 ease-out ${
-                    skillReady ? 'bg-[#FFF4CC]' : 'bg-[#4CAF50]'
-                  }`}
-                  style={{
-                    transform: `translate3d(${skillPct - 100}%, 0, 0) translateZ(0)`,
-                    willChange: 'transform',
-                  }}
-                />
-              </div>
-              <div className="text-[11px] font-bold truncate">
-                {skillReady ? t(lang, 'skillReady') : companion.skill.name[lang]}
-              </div>
-            </div>
-          </button>
-
-          {/* Score & Stars (Desktop Sidebar; Mobile uses Top HUD & Sub-HUD strip) */}
-          <div className="hidden lg:block text-left pt-3 border-t-[2.5px] border-[#4A2E1B]/15 shrink-0 space-y-1">
-            <div className="text-[11px] text-[#755038] font-bold">{t(lang, 'score')}</div>
-            <div className="font-mono-num text-lg sm:text-2xl font-bold text-[#4A2E1B]">
-              {score.toLocaleString()}
-            </div>
-            {mode === 'campaign' && (
-              <div className="flex items-center justify-end lg:justify-start gap-1">
-                {level.starThresholds.map((th, i) => (
-                  <Star
-                    key={i}
-                    className={`w-4 h-4 ${
-                      score >= th ? 'fill-[#FDE047] text-[#4A2E1B]' : 'text-[#4A2E1B]/25'
-                    }`}
-                    strokeWidth={2.2}
-                  />
-                ))}
-              </div>
+      {/* Main Playfield (~75% Screen Area Dedicated to 7x7 Board) */}
+      <main
+        className="relative z-10 flex-1 min-h-0 w-full max-w-lg mx-auto px-2 sm:px-4 flex flex-col items-center justify-between"
+        style={{paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 12px))'}}
+      >
+        {/* Board Stage Wrapper */}
+        <section className="relative flex-1 min-h-0 w-full flex flex-col items-center justify-between pt-1">
+          {/* Compact Contextual Floating Tip (Tutorial / Booster Arm / Status — zero fixed spacer!) */}
+          <AnimatePresence>
+            {(activeBooster || statusToast || tutorialTip) && (
+              <motion.div
+                key={activeBooster ? 'booster' : statusToast ?? tutorialTip ?? 'tip'}
+                initial={{opacity: 0, y: -6}}
+                animate={{opacity: 1, y: 0}}
+                exit={{opacity: 0, y: -4}}
+                className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-[440px] flex justify-center"
+              >
+                {activeBooster ? (
+                  <div className="rounded-xl bg-[#FFF4CC] text-[#4A2E1B] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-3 py-1 text-xs font-bold text-center">
+                    {t(lang, 'boosterTapHint')}
+                  </div>
+                ) : statusToast ? (
+                  <div className="rounded-xl bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-3 py-1 text-xs font-bold text-center">
+                    {statusToast}
+                  </div>
+                ) : tutorialTip ? (
+                  <p className="text-[11px] sm:text-xs font-bold text-[#4A2E1B] bg-[#FFFDF5]/95 border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] rounded-xl px-3 py-1 text-center leading-snug">
+                    {tutorialTip}
+                  </p>
+                ) : null}
+              </motion.div>
             )}
-          </div>
+          </AnimatePresence>
 
-          {/* Desktop Live In-Game Daily Quests Panel */}
-          <div className="hidden lg:block pt-3 border-t-[2.5px] border-[#4A2E1B]/15 space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold text-[#4CAF50]">
-              <span className="inline-flex items-center gap-1.5">
-                <Award className="w-4 h-4" strokeWidth={2.5} />
-                {t(lang, 'questsTitle')}
-              </span>
-              {claimableQuestsCount > 0 && (
-                <span className="font-mono-num bg-[#E87A3E] text-[#FFFDF5] border border-[#4A2E1B] px-1.5 py-0.5 rounded">
-                  +{claimableQuestsCount}
-                </span>
-              )}
-            </div>
-            {renderInGameQuestList()}
-          </div>
-        </aside>
-
-        {/* 7x7 Match-3 Grid + VFX Layer */}
-        <section className="lg:col-span-8 w-full flex flex-col items-center justify-center relative">
-          {/* Combo / Bonus Time / Toast / Tutorial Guidance Strip */}
-          <div className="min-h-[36px] mb-1.5 flex items-center justify-center w-full max-w-[468px] px-2">
-            <AnimatePresence mode="wait">
-              {bonusTimeActive ? (
-                <motion.div
-                  key="bonus-time"
-                  initial={{opacity: 0, scale: 0.85, y: 6}}
-                  animate={{opacity: 1, scale: 1.05, y: 0}}
-                  exit={{opacity: 0, scale: 0.9}}
-                  className="font-display text-base sm:text-lg font-bold bg-[#FDE047] text-[#4A2E1B] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] px-4 py-0.5 rounded-full"
-                >
-                  ✨ {t(lang, 'sproutBonusTime')}
-                </motion.div>
-              ) : activeBooster ? (
-                <motion.div
-                  key="booster-hint"
-                  initial={{opacity: 0, y: 4}}
-                  animate={{opacity: 1, y: 0}}
-                  exit={{opacity: 0}}
-                  className="rounded-xl bg-[#FFF4CC] text-[#4A2E1B] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-3.5 py-1 text-xs font-bold"
-                >
-                  {t(lang, 'boosterTapHint')}
-                </motion.div>
-              ) : comboBanner ? (
-                <motion.div
-                  key={comboBanner}
-                  initial={{opacity: 0, scale: 0.45, rotate: -10, y: 10}}
-                  animate={{opacity: 1, scale: [1.18, 0.95, 1.04, 1], rotate: [-6, 4, -2], y: 0}}
-                  exit={{opacity: 0, scale: 0.85}}
-                  transition={{duration: 0.34, ease: 'easeOut'}}
-                  className="font-display text-base sm:text-lg font-extrabold bg-[#FDE047] text-[#4A2E1B] border-[3px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] px-4 py-0.5 rounded-2xl tracking-wide"
-                >
-                  ✨ {comboBanner}
-                </motion.div>
-              ) : statusToast ? (
-                <motion.div
-                  key={statusToast}
-                  initial={{opacity: 0, y: 4}}
-                  animate={{opacity: 1, y: 0}}
-                  exit={{opacity: 0}}
-                  className="rounded-xl bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-3.5 py-1 text-xs font-bold"
-                >
-                  {statusToast}
-                </motion.div>
-              ) : tutorialTip ? (
-                <p className="text-xs sm:text-sm font-bold text-[#4A2E1B] bg-[#FFFDF5] border-2 border-[#4A2E1B] rounded-xl px-3 py-1 text-center leading-snug">
-                  {tutorialTip}
-                </p>
-              ) : null}
-            </AnimatePresence>
-          </div>
-
-          {/* Board Container (High-Contrast Dark Moss Surface with Thick #4A2E1B Cozy Border) */}
-          <div
-            className={`relative w-full max-w-[min(94vw,440px)] sm:max-w-[476px] aspect-square rounded-[24px] bg-[#244236] border-[3px] border-[#4A2E1B] p-2 sm:p-2.5 shadow-[0_6px_0_#4A2E1B] touch-none overflow-hidden ${
-              boardShaking ? 'animate-board-shake' : ''
-            } ${activeBooster ? 'ring-4 ring-[#FDE047]' : ''}`}
-          >
-            {/* 7x7 Grid */}
+          {/* Centered 7x7 Board Area (~75% Mobile Screen Area) */}
+          <div className="flex-1 min-h-0 w-full flex items-center justify-center">
+            <div
+              className={`relative w-full max-w-[min(96vw,480px)] sm:max-w-[496px] aspect-square rounded-[24px] bg-[#244236] border-[3px] border-[#4A2E1B] p-1.5 sm:p-2.5 shadow-[0_6px_0_#4A2E1B] touch-none overflow-hidden ${
+                boardShaking ? 'animate-board-shake' : ''
+              } ${activeBooster ? 'ring-4 ring-[#FDE047]' : ''}`}
+            >
+            {/* 7x7 Grid (Board-level pointermove ensures instant 16px swipe) */}
             <div
               ref={boardGridRef}
-              className="grid grid-cols-7 grid-rows-7 gap-1 sm:gap-1.5 w-full h-full"
+              data-testid="match3-board"
+              data-board-busy={isBusy ? '1' : '0'}
+              onPointerMove={handleBoardPointerMove}
+              onPointerCancel={() => {
+                swipeStartRef.current = null;
+              }}
+              className="grid grid-cols-7 grid-rows-7 gap-1 sm:gap-1.5 w-full h-full touch-none"
             >
               {board.flat().map((cell) => {
                 const k = cellKey(cell.row, cell.col);
@@ -1539,6 +1366,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                 return (
                   <motion.button
                     key={cell.id}
+                    data-testid={`cell-${cell.row}-${cell.col}`}
+                    data-row={cell.row}
+                    data-col={cell.col}
+                    data-tile-type={cell.gem}
+                    data-special={cell.special}
                     layout={highGfx ? 'position' : false}
                     type="button"
                     initial={cell.isNew ? {scale: 0.55, opacity: 0, y: highGfx ? -22 : -10} : false}
@@ -1557,7 +1389,6 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                     transformTemplate={GPU_TRANSFORM_TEMPLATE}
                     style={{willChange: 'transform'}}
                     onPointerDown={(e) => handleCellPointerDown(cell.row, cell.col, e)}
-                    onPointerMove={handleCellPointerMove}
                     onPointerUp={() => handleCellPointerUp(cell.row, cell.col)}
                     aria-label={`${GEM_NAMES[cell.gem][lang]} ${cell.row + 1},${cell.col + 1}`}
                     className={`relative w-full h-full min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center p-1 sm:p-1.5 transition-colors cursor-pointer touch-none ${
@@ -1706,6 +1537,34 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               </AnimatePresence>
             </div>
 
+            {/* Center-of-Board Combo & Bonus Time Callouts */}
+            <div className="absolute inset-0 pointer-events-none z-30 flex items-center justify-center">
+              <AnimatePresence mode="wait">
+                {bonusTimeActive ? (
+                  <motion.div
+                    key="bonus-time-center"
+                    initial={{opacity: 0, scale: 0.8}}
+                    animate={{opacity: 1, scale: 1.05}}
+                    exit={{opacity: 0, scale: 0.9}}
+                    className="font-display text-lg sm:text-xl font-extrabold bg-[#FDE047] text-[#4A2E1B] border-[3px] border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] px-5 py-1.5 rounded-full"
+                  >
+                    {t(lang, 'sproutBonusTime')}
+                  </motion.div>
+                ) : comboBanner ? (
+                  <motion.div
+                    key={comboBanner}
+                    initial={{opacity: 0, scale: 0.45, rotate: -8}}
+                    animate={{opacity: 1, scale: [1.22, 0.95, 1.06, 1], rotate: [-5, 4, -2]}}
+                    exit={{opacity: 0, scale: 0.85}}
+                    transition={{duration: 0.34, ease: 'easeOut'}}
+                    className="font-display text-xl sm:text-2xl font-extrabold bg-[#FDE047] text-[#4A2E1B] border-[3px] border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] px-5 py-1 rounded-2xl tracking-wide"
+                  >
+                    {comboBanner}
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </div>
+
             {/* Companion Skill Cast Cinematic Overlay */}
             <AnimatePresence>
               {skillBanner && (
@@ -1715,85 +1574,190 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                   animate={{opacity: 1}}
                   exit={{opacity: 0}}
                   transition={{duration: 0.16}}
-                  className="absolute inset-0 z-30 pointer-events-none flex flex-col items-center justify-center bg-[#4A2E1B]/50"
+                  className="absolute inset-0 z-50 isolate pointer-events-none flex flex-col items-center justify-center"
                 >
+                  {/* Dimmed backdrop layer strictly behind Sprout & skill card */}
+                  <div className="absolute inset-0 z-10 bg-[#4A2E1B]/55" />
                   <motion.div
                     initial={{scale: 0.3, opacity: 0.9}}
                     animate={{scale: 2.4, opacity: 0}}
                     transition={{duration: 0.45, ease: 'easeOut'}}
-                    className="absolute w-48 h-48 rounded-full bg-[#FDE047]/70 border-4 border-[#FFFDF5]"
+                    className="absolute z-20 w-48 h-48 rounded-full bg-[#FDE047]/70 border-4 border-[#FFFDF5]"
                   />
+                  {/* Sprout & Skill Card on highest z-index layer so Sprout stays vibrant */}
                   <motion.div
                     initial={{scale: 0.55, y: 18}}
                     animate={{scale: 1.06, y: 0}}
                     exit={{scale: 1.15, opacity: 0}}
                     transition={{type: 'spring', stiffness: 360, damping: 18}}
-                    className="relative z-10 flex flex-col items-center gap-2 cozy-card bg-[#FFF8E7] px-6 py-4 shadow-[0_6px_0_#4A2E1B]"
+                    className="relative z-50 flex flex-col items-center gap-2 cozy-card bg-[#FFF8E7] px-6 py-4 shadow-[0_6px_0_#4A2E1B]"
                   >
-                    <CritterPuppet id={skillBanner.critterId} reaction="smug" size={120} />
-                    <span className="font-display text-lg sm:text-xl font-extrabold text-[#4A2E1B] bg-[#FDE047] border-[2.5px] border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-4 py-1 rounded-xl">
+                    <div className="relative z-50">
+                      <CritterPuppet id={skillBanner.critterId} reaction="smug" size={120} />
+                    </div>
+                    <span className="relative z-50 font-display text-lg sm:text-xl font-extrabold text-[#4A2E1B] bg-[#FDE047] border-[2.5px] border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-4 py-1 rounded-xl">
                       ⚡ {skillBanner.skillName}!
                     </span>
                   </motion.div>
                 </motion.div>
               )}
             </AnimatePresence>
+            </div>
           </div>
 
-          {/* 3 Tactical Boosters Bar */}
-          <div className="mt-2.5 w-full max-w-[min(94vw,440px)] sm:max-w-[476px] grid grid-cols-3 gap-2">
-            {(
-              [
-                {
-                  type: 'paw' as BoosterType,
-                  label: t(lang, 'boosterPaw'),
-                  icon: Sparkles,
-                  cost: BOOSTER_COSTS.paw,
-                },
-                {
-                  type: 'cross' as BoosterType,
-                  label: t(lang, 'boosterCross'),
-                  icon: Crosshair,
-                  cost: BOOSTER_COSTS.cross,
-                },
-                {
-                  type: 'shuffle' as BoosterType,
-                  label: t(lang, 'boosterShuffle'),
-                  icon: Shuffle,
-                  cost: BOOSTER_COSTS.shuffle,
-                },
-              ]
-            ).map((b) => {
-              const Icon = b.icon;
-              const freeCount = save.boosters[b.type];
-              const isArmed = activeBooster === b.type;
-              const canAfford = freeCount > 0 || save.dewCoins >= b.cost;
+          {/* Bottom Thumb Bar: Icon Boosters + Circular Sprout Skill Button (Hidden in Bonus Time) */}
+          <div className="shrink-0 w-full max-w-[min(96vw,480px)] sm:max-w-[496px] pt-1">
+            {bonusTimeActive ? (
+              <button
+                type="button"
+                onClick={() => {
+                  skipBonusRef.current = true;
+                }}
+                className="cozy-btn-sm w-full min-h-[54px] bg-[#FFF4CC] hover:bg-[#FCE9A6] text-[#4A2E1B] font-display text-sm font-bold flex items-center justify-center cursor-pointer"
+              >
+                {t(lang, 'tapToSkip')}
+              </button>
+            ) : (
+              <div className="flex items-center justify-between gap-2.5 px-1">
+                {/* 3 Minimalist Rounded Icon Boosters */}
+                <div className="flex items-center gap-2.5">
+                  {(
+                    [
+                      {
+                        type: 'paw' as BoosterType,
+                        label: t(lang, 'boosterPaw'),
+                        icon: Sparkles,
+                        cost: BOOSTER_COSTS.paw,
+                      },
+                      {
+                        type: 'cross' as BoosterType,
+                        label: t(lang, 'boosterCross'),
+                        icon: Crosshair,
+                        cost: BOOSTER_COSTS.cross,
+                      },
+                      {
+                        type: 'shuffle' as BoosterType,
+                        label: t(lang, 'boosterShuffle'),
+                        icon: Shuffle,
+                        cost: BOOSTER_COSTS.shuffle,
+                      },
+                    ]
+                  ).map((b) => {
+                    const Icon = b.icon;
+                    const freeCount = save.boosters[b.type];
+                    const isArmed = activeBooster === b.type;
+                    const canAfford = freeCount > 0 || save.dewCoins >= b.cost;
 
-              return (
+                    return (
+                      <button
+                        key={b.type}
+                        type="button"
+                        aria-label={b.label}
+                        title={b.label}
+                        disabled={isBusy || isPaused || Boolean(endState) || !canAfford}
+                        onClick={() => handleBoosterClick(b.type)}
+                        className={`relative cozy-btn-sm w-[54px] h-[54px] rounded-2xl flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                          isArmed
+                            ? 'bg-[#FDE047] text-[#4A2E1B] ring-3 ring-[#E87A3E]'
+                            : 'bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC]'
+                        }`}
+                      >
+                        <Icon className="w-6 h-6 text-[#E87A3E]" strokeWidth={2.6} />
+                        <span
+                          className={`absolute -top-2 -right-2 min-w-[22px] h-[20px] px-1 rounded-full border-2 border-[#4A2E1B] font-mono-num text-[10px] font-extrabold flex items-center justify-center leading-none ${
+                            freeCount > 0
+                              ? 'bg-[#4CAF50] text-[#FFFDF5]'
+                              : 'bg-[#FFF4CC] text-[#4A2E1B]'
+                          }`}
+                        >
+                          {freeCount > 0 ? `×${freeCount}` : b.cost}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Circular Sprout Companion Skill Avatar with % Progress Ring */}
                 <button
-                  key={b.type}
                   type="button"
-                  disabled={isBusy || isPaused || Boolean(endState) || !canAfford}
-                  onClick={() => handleBoosterClick(b.type)}
-                  className={`cozy-btn-sm min-h-[48px] px-2 py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                    isArmed
-                      ? 'bg-[#FDE047] text-[#4A2E1B] ring-2 ring-[#E87A3E]'
-                      : 'bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC]'
+                  data-testid="acorn-bomb-btn"
+                  data-skill-ready={skillReady ? '1' : '0'}
+                  aria-label={`${companion.name[lang]} ${companion.skill.name[lang]} (${skillPct}%)`}
+                  onClick={() => void handleCastCompanionSkill()}
+                  disabled={!skillReady || isBusy}
+                  className={`relative w-[64px] h-[64px] rounded-full flex items-center justify-center shrink-0 transition-transform ${
+                    skillReady
+                      ? 'animate-hint-pulse cursor-pointer ring-4 ring-[#FDE047] shadow-[0_4px_0_#4A2E1B]'
+                      : 'cursor-default'
                   }`}
                 >
-                  <Icon className="w-4 h-4 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
-                  <div className="min-w-0 text-left leading-tight">
-                    <div className="truncate text-[11px] sm:text-xs">{b.label}</div>
-                    <div className="font-mono-num text-[10px] text-[#755038]">
-                      {freeCount > 0 ? `${t(lang, 'boosterFree')} ×${freeCount}` : `${b.cost} xu`}
-                    </div>
+                  <svg
+                    viewBox="0 0 64 64"
+                    className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      cx="32"
+                      cy="32"
+                      r={skillRingRadius}
+                      fill={skillReady ? '#E87A3E' : '#FFFDF5'}
+                      stroke="#4A2E1B"
+                      strokeWidth="5"
+                    />
+                    <circle
+                      cx="32"
+                      cy="32"
+                      r={skillRingRadius}
+                      fill="none"
+                      stroke={skillReady ? '#FDE047' : '#4CAF50'}
+                      strokeWidth="4.5"
+                      strokeLinecap="round"
+                      strokeDasharray={skillRingCirc}
+                      strokeDashoffset={skillRingOffset}
+                      style={{transition: 'stroke-dashoffset 260ms ease-out'}}
+                    />
+                  </svg>
+
+                  <div className="relative z-10 pointer-events-none">
+                    <CritterPuppet
+                      id={companion.id}
+                      reaction={effectiveCritterReaction}
+                      accessoryId={companion.id === 'momo' ? save.equippedAccessoryId : 'none'}
+                      size={44}
+                    />
                   </div>
+
+                  <span
+                    className={`absolute -bottom-1 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full border-2 border-[#4A2E1B] font-mono-num text-[9.5px] font-extrabold leading-none whitespace-nowrap ${
+                      skillReady
+                        ? 'bg-[#FDE047] text-[#4A2E1B]'
+                        : 'bg-[#FFFDF5] text-[#4A2E1B]'
+                    }`}
+                  >
+                    {skillReady ? 'CAST!' : `${skillPct}%`}
+                  </span>
                 </button>
-              );
-            })}
+              </div>
+            )}
           </div>
         </section>
       </main>
+
+      {/* Tap-anywhere overlay during Sprout Bonus Time */}
+      {bonusTimeActive && (
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={t(lang, 'tapToSkip')}
+          onClick={() => {
+            skipBonusRef.current = true;
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') skipBonusRef.current = true;
+          }}
+          className="fixed inset-0 z-[80] cursor-pointer"
+        />
+      )}
 
       {/* Flying Objective Tokens (Curved Arc to Top Goal HUD) */}
       <div className="fixed inset-0 z-[90] pointer-events-none overflow-hidden gpu-layer">
@@ -1832,7 +1796,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
       {/* Pause Modal */}
       {isPaused && !endState && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#4A2E1B]/60 p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(45,28,16,0.55)] p-4">
           <div className="cozy-card w-full max-w-xs bg-[#FFF8E7] p-6 text-center space-y-4">
             <h2 className="font-display text-2xl font-bold text-[#4A2E1B]">
               {t(lang, 'pause')}
@@ -1881,7 +1845,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
       {/* Victory / Defeat / Endless Modal */}
       {endState && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#4A2E1B]/60 p-4 overflow-hidden">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(45,28,16,0.55)] p-4 overflow-hidden">
           {endState.type === 'victory' && (
             <div className="absolute inset-0 pointer-events-none overflow-hidden gpu-layer">
               {Array.from({length: 26}).map((_, idx) => {

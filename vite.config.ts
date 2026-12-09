@@ -15,9 +15,9 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'favicon.ico', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
-          name: 'Sprout Match',
-          short_name: 'Sprout Match',
-          description: 'Game xếp hình Match-3 phong cách Cozy 2D cùng bé cáo Sprout.',
+          name: "Sprout's Loft",
+          short_name: "Sprout's Loft",
+          description: 'Cozy 2D Match-3 puzzle & loft decorating game with Sprout the Fox.',
           theme_color: '#FFF8E7',
           background_color: '#FFF8E7',
           display: 'standalone',

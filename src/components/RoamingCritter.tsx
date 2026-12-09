@@ -204,6 +204,7 @@ export const RoamingCritter: React.FC<RoamingCritterProps> = React.memo(
 
     return (
       <div
+        data-testid={`roaming-critter-${id}`}
         style={{
           left: 0,
           top: 0,

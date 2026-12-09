@@ -1,6 +1,6 @@
 {
-  "name": "Momo's Acorn Quest: Cozy Valley",
-  "description": "Momo's Acorn Quest: Cozy Valley — Khu vườn Match-3 phép thuật với cáo hạt dẻ Momo tương tác vui nhộn, kỹ năng đồng hành, đa ngôn ngữ Việt/Anh và sao lưu tài khoản cục bộ chuẩn PWA cho Android.",
+  "name": "Sprout's Loft",
+  "description": "Sprout's Loft — A cozy 2D Match-3 puzzle and loft decorating game with Sprout the Fox, companion skills, and local offline save.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

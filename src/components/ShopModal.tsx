@@ -186,7 +186,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[#4A2E1B]/60 sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[rgba(45,28,16,0.55)] sm:p-4"
     >
       <motion.div
         initial={{opacity: 0, y: 20}}
@@ -210,7 +210,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label={t(lang, 'closeBtn')}
-                className="cozy-btn-sm min-h-[42px] min-w-[42px] flex items-center justify-center bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC] cursor-pointer"
+                className="cozy-btn-sm min-h-[44px] min-w-[44px] flex items-center justify-center bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC] cursor-pointer"
               >
                 <X className="w-5 h-5" strokeWidth={2.6} />
               </button>
@@ -627,7 +627,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 animate={{opacity: 1}}
                 exit={{opacity: 0}}
                 style={{alignItems: 'center', justifyContent: 'center'}}
-                className="fixed inset-0 z-[150] flex items-center justify-center bg-[#4A2E1B]/70 p-4"
+                className="fixed inset-0 z-[150] flex items-center justify-center bg-[rgba(45,28,16,0.55)] p-4"
               >
                 <motion.div
                   initial={{scale: 0.92, opacity: 0}}

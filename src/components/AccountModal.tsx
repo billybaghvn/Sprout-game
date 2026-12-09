@@ -3,7 +3,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Download,
-  Globe,
   Music,
   Smartphone,
   Upload,
@@ -13,7 +12,7 @@ import {
 } from 'lucide-react';
 import {motion} from 'motion/react';
 import {t} from '../data/i18n';
-import {Language, PlayerSaveData} from '../types/game';
+import {PlayerSaveData} from '../types/game';
 import {soundEngine} from '../utils/audio';
 import {
   getHighestCompletedLevel,
@@ -51,7 +50,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const formatDate = (iso: string | null) => {
     if (!iso) return t(lang, 'neverExported');
     try {
-      return new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-US', {
+      return new Intl.DateTimeFormat('en-US', {
         dateStyle: 'medium',
         timeStyle: 'short',
       }).format(new Date(iso));
@@ -95,7 +94,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[#4A2E1B]/60 sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[rgba(45,28,16,0.55)] sm:p-4"
     >
       <motion.div
         initial={{opacity: 0, y: 20}}
@@ -109,7 +108,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t(lang, 'closeBtn')}
-            className="cozy-btn-sm min-h-[42px] min-w-[42px] flex items-center justify-center bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC] cursor-pointer"
+            className="cozy-btn-sm min-h-[44px] min-w-[44px] flex items-center justify-center bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC] cursor-pointer"
           >
             <X className="w-5 h-5" strokeWidth={2.6} />
           </button>
@@ -231,31 +230,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             )}
           </div>
 
-          {/* Language, Audio, Haptics & High Graphics */}
+          {/* Audio, Haptics & High Graphics */}
           <div className="space-y-3 pt-4 border-t-[2.5px] border-[#4A2E1B]/20">
-            {/* Language segmented control */}
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2.5 text-sm font-bold">
-                <Globe className="w-4 h-4 text-[#E87A3E]" strokeWidth={2.5} />
-                <span>{t(lang, 'languageLabel')}</span>
-              </div>
-              <div className="flex items-center gap-1 p-1 rounded-xl bg-[#E8C59E] border-2 border-[#4A2E1B]">
-                {(['vi', 'en'] as Language[]).map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => onUpdateSettings({language: code})}
-                    className={`min-h-[34px] px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                      lang === code
-                        ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B]'
-                        : 'text-[#4A2E1B] hover:bg-[#FFF8E7]/60'
-                    }`}
-                  >
-                    {code === 'vi' ? 'Tiếng Việt' : 'English'}
-                  </button>
-                ))}
-              </div>
-            </div>
 
             {/* High Graphics Toggle */}
             <div className="flex items-center justify-between gap-2">

@@ -110,7 +110,7 @@ export function createInitialSaveData(): PlayerSaveData {
     lastSavedAt: nowIso,
     lastExportedAt: null,
     hasSeenTutorialBackupWarning: false,
-    language: 'vi',
+    language: 'en',
     soundEnabled: true,
     musicEnabled: true,
     musicVolume: 0.55,
@@ -340,7 +340,7 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
     ...base,
     ...raw,
     version: SAVE_VERSION,
-    language: raw.language === 'en' ? 'en' : 'vi',
+    language: 'en',
     soundEnabled: raw.soundEnabled !== false,
     musicEnabled: raw.musicEnabled !== false,
     musicVolume:

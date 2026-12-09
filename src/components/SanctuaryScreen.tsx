@@ -112,11 +112,7 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
 
     soundEngine.playCritterChirp('eat');
     setReaction('eat');
-    setSpeech(
-      lang === 'vi'
-        ? 'Ngon quá đi mất! Cảm ơn cậu nhiều lắm!'
-        : 'Yummy treat! Thank you so much!'
-    );
+    setSpeech('Yummy treat! Thank you so much!');
 
     if (res.leveledUp) {
       soundEngine.playCritterChirp('levelUp');
@@ -129,11 +125,7 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
     soundEngine.playSpecialCreate();
     onSelectHomeCompanion(selectedId);
     setReaction('cheer');
-    setSpeech(
-      lang === 'vi'
-        ? 'Yay! Tớ sẽ ra đứng đón cậu ở màn hình chính ngay!'
-        : 'Yay! I will greet you on the Home Screen now!'
-    );
+    setSpeech('Yay! I will greet you on the Home Screen now!');
   };
 
   const getUnlockText = (id: CritterId) => {

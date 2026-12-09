@@ -228,7 +228,7 @@ export const MusicBoxModal: React.FC<MusicBoxModalProps> = ({
         }
       }}
       style={{alignItems: 'center', justifyContent: 'center'}}
-      className="fixed inset-0 z-[170] flex items-center justify-center bg-[#4A2E1B]/65 p-3 sm:p-4"
+      className="fixed inset-0 z-[170] flex items-center justify-center bg-[rgba(45,28,16,0.55)] p-3 sm:p-4"
     >
       <motion.div
         initial={{opacity: 0, scale: 0.94, y: 12}}
@@ -255,7 +255,7 @@ export const MusicBoxModal: React.FC<MusicBoxModalProps> = ({
               onClose();
             }}
             aria-label={t(lang, 'closeBtn')}
-            className="cozy-btn-sm min-h-[40px] min-w-[40px] flex items-center justify-center bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC] cursor-pointer shrink-0"
+            className="cozy-btn-sm min-h-[44px] min-w-[44px] flex items-center justify-center bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC] cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" strokeWidth={2.6} />
           </button>

@@ -97,7 +97,7 @@ export const DECOR_ITEMS: DecorItemDef[] = [
   {
     id: 'sprout_plant',
     zone: 'floor',
-    name: {vi: 'Chậu Cây Mầm', en: 'Sprout Planter'},
+    name: {vi: 'Chậu Cây Mầm', en: 'Sprout Pot'},
     cozyPoints: 25,
     price: 65,
     widthPx: 58,

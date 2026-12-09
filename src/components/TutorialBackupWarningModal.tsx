@@ -27,7 +27,7 @@ export const TutorialBackupWarningModal: React.FC<TutorialBackupWarningModalProp
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="backup-alert-heading"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(45,28,16,0.55)] p-4"
     >
       <motion.div
         initial={{opacity: 0, scale: 0.92, y: 12}}

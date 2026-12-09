@@ -261,12 +261,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             type="button"
             onClick={onToggleSound}
             aria-label={t(lang, 'soundLabel')}
-            className="cozy-btn-sm min-h-[38px] min-w-[38px] bg-[#FFFDF5] text-[#4A2E1B] flex items-center justify-center hover:bg-[#FFF4CC] cursor-pointer"
+            className="cozy-btn-sm min-h-[44px] min-w-[44px] bg-[#FFFDF5] text-[#4A2E1B] flex items-center justify-center hover:bg-[#FFF4CC] cursor-pointer"
           >
             {save.soundEnabled ? (
-              <Volume2 className="w-4 h-4 text-[#4CAF50]" strokeWidth={2.6} />
+              <Volume2 className="w-4.5 h-4.5 text-[#4CAF50]" strokeWidth={2.6} />
             ) : (
-              <VolumeX className="w-4 h-4 text-[#755038]" strokeWidth={2.6} />
+              <VolumeX className="w-4.5 h-4.5 text-[#755038]" strokeWidth={2.6} />
             )}
           </button>
 
@@ -274,9 +274,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             type="button"
             onClick={onOpenAccount}
             aria-label={t(lang, 'accountBackup')}
-            className="cozy-btn-sm min-h-[38px] min-w-[38px] bg-[#E8C59E] text-[#4A2E1B] flex items-center justify-center hover:bg-[#D5A876] cursor-pointer"
+            className="cozy-btn-sm min-h-[44px] min-w-[44px] bg-[#E8C59E] text-[#4A2E1B] flex items-center justify-center hover:bg-[#D5A876] cursor-pointer"
           >
-            <Settings className="w-4 h-4 text-[#4A2E1B]" strokeWidth={2.6} />
+            <Settings className="w-4.5 h-4.5 text-[#4A2E1B]" strokeWidth={2.6} />
           </button>
         </div>
       </header>
@@ -409,6 +409,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {/* 2. Decorate */}
             <button
               type="button"
+              data-testid="decorate-btn"
               onClick={() => {
                 soundEngine.playTap();
                 setSpeech(null);
@@ -426,6 +427,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {/* 3. Hero Center Play CTA */}
             <button
               type="button"
+              data-testid="play-btn"
               onClick={() => onPlayNextLevel(nextLevelId)}
               className="cozy-btn flex-1 min-w-0 min-h-[58px] bg-[#E87A3E] text-[#FFFDF5] px-2 py-1.5 hover:bg-[#D6692F] flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
             >
@@ -505,6 +507,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
               <button
                 type="button"
+                data-testid="decorate-done-btn"
                 onClick={() => {
                   soundEngine.playSpecialCreate();
                   setSelectedDecorId(null);
@@ -532,6 +535,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <button
                     key={item.id}
                     type="button"
+                    data-testid={`decor-tray-${item.id}`}
                     onClick={() => handleTrayItemClick(item.id)}
                     className={`w-[92px] shrink-0 rounded-xl border-[2.5px] border-[#4A2E1B] p-1.5 flex flex-col items-center justify-between gap-1 cursor-pointer transition-transform active:scale-95 ${
                       isSelected
@@ -543,12 +547,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                             : 'bg-[#F5ECD3]'
                     }`}
                   >
-                    <div className="w-10 h-10 flex items-center justify-center">
+                    <div className="w-10 h-10 flex items-center justify-center shrink-0">
                       <DecorItemSvg id={item.id} />
                     </div>
-                    <span className="text-[10px] font-bold text-[#4A2E1B] leading-[1.15] text-center line-clamp-2 w-full min-h-[23px] flex items-center justify-center break-words">
-                      {item.name[lang]}
-                    </span>
+                    <div className="w-full min-h-[22px] flex items-center justify-center px-0.5">
+                      <span className="text-[9.5px] font-bold text-[#4A2E1B] leading-[1.15] text-center truncate w-full block">
+                        {item.name[lang]}
+                      </span>
+                    </div>
                     <div className="w-full flex items-center justify-between gap-1 text-[9.5px] font-mono-num font-extrabold">
                       <span className="text-[#E87A3E]">+{item.cozyPoints}</span>
                       {placed ? (

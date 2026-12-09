@@ -1,4 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {App as CapacitorApp} from '@capacitor/app';
+import {Capacitor} from '@capacitor/core';
+import {t} from './data/i18n';
 import {AccountModal} from './components/AccountModal';
 import {AchievementsModal} from './components/AchievementsModal';
 import {ChestModal, ChestRewardResult} from './components/ChestModal';
@@ -38,11 +41,73 @@ import {
   persistSaveToLocalStorage,
 } from './utils/storage';
 
+function getDemoQueryParams(): {
+  isDemo: boolean;
+  initialScreen: GameScreen;
+  initialLevel: number;
+} {
+  if (typeof window === 'undefined') {
+    return {isDemo: false, initialScreen: 'home', initialLevel: 1};
+  }
+  const params = new URLSearchParams(window.location.search);
+  const isDemo = params.get('demo') === '1';
+  const reqScreen = params.get('screen');
+  const initialScreen: GameScreen =
+    isDemo && (reqScreen === 'playing' || reqScreen === 'home' || reqScreen === 'sanctuary')
+      ? reqScreen
+      : 'home';
+  const parsedLevel = Number(params.get('level') || '6');
+  const initialLevel = Number.isFinite(parsedLevel) && parsedLevel >= 1 ? parsedLevel : 6;
+  return {isDemo, initialScreen, initialLevel};
+}
+
+function createDemoSaveData(): PlayerSaveData {
+  const base = loadSaveFromLocalStorage();
+  return {
+    ...base,
+    language: 'en',
+    highGraphics: true,
+    dewCoins: 620,
+    treats: 18,
+    hasSeenTutorialBackupWarning: true,
+    levels: {
+      1: {completed: true, stars: 3, bestScore: 1400},
+      2: {completed: true, stars: 3, bestScore: 1900},
+      3: {completed: true, stars: 3, bestScore: 2200},
+      4: {completed: true, stars: 3, bestScore: 2600},
+      5: {completed: true, stars: 3, bestScore: 3100},
+    },
+    activeCompanionId: 'momo',
+    ownedDecor: [
+      'fox_portrait',
+      'round_rug',
+      'cozy_cushion',
+      'sprout_plant',
+      'fairy_lights',
+      'bunting_flags',
+      'wall_shelf',
+    ],
+    placedDecor: [
+      {id: 'cozy_cushion', x: 25, y: 74},
+      {id: 'bunting_flags', x: 50, y: 12},
+    ],
+    critters: {
+      ...base.critters,
+      momo: {...base.critters.momo, unlocked: true, bondLevel: 2, bondXp: 60},
+      pip: {...base.critters.pip, unlocked: true, bondLevel: 1},
+      bubu: {...base.critters.bubu, unlocked: true, bondLevel: 1},
+    },
+  };
+}
+
 export default function App() {
-  const [save, setSave] = useState<PlayerSaveData>(() => loadSaveFromLocalStorage());
-  const [screen, setScreen] = useState<GameScreen>('home');
+  const [{isDemo, initialScreen, initialLevel}] = useState(() => getDemoQueryParams());
+  const [save, setSave] = useState<PlayerSaveData>(() =>
+    isDemo ? createDemoSaveData() : loadSaveFromLocalStorage()
+  );
+  const [screen, setScreen] = useState<GameScreen>(initialScreen);
   const [playMode, setPlayMode] = useState<PlayMode>('campaign');
-  const [activeLevelId, setActiveLevelId] = useState<number>(1);
+  const [activeLevelId, setActiveLevelId] = useState<number>(initialLevel);
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [showQuestsModal, setShowQuestsModal] = useState(false);
   const [showAchievementsModal, setShowAchievementsModal] = useState(false);
@@ -51,9 +116,13 @@ export default function App() {
   const [showLoginStreakModal, setShowLoginStreakModal] = useState(false);
   const [showCozyModal, setShowCozyModal] = useState(false);
   const [showMusicBoxModal, setShowMusicBoxModal] = useState(false);
+  const [exitToastVisible, setExitToastVisible] = useState(false);
   const [pendingCoinBurst, setPendingCoinBurst] = useState<number | null>(null);
   const [rewardBursts, setRewardBursts] = useState<RewardBurst[]>([]);
   const burstIdRef = useRef(0);
+  const lastBackPressRef = useRef(0);
+  const match3BackHandlerRef = useRef<(() => boolean) | null>(null);
+  const backActionRef = useRef<() => void>(() => {});
 
   const triggerRewardBurst = useCallback(
     (
@@ -88,8 +157,10 @@ export default function App() {
       hapticsEnabled: save.hapticsEnabled,
     });
     document.documentElement.lang = save.language;
-    persistSaveToLocalStorage(save);
-  }, [save]);
+    if (!isDemo) {
+      persistSaveToLocalStorage(save);
+    }
+  }, [save, isDemo]);
 
   useEffect(() => {
     soundEngine.setOnTrackAutoChange((nextTrack) => {
@@ -108,6 +179,78 @@ export default function App() {
     return () => {
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!exitToastVisible) return;
+    const timer = window.setTimeout(() => setExitToastVisible(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [exitToastVisible]);
+
+  backActionRef.current = () => {
+    if (showMusicBoxModal) {
+      setShowMusicBoxModal(false);
+      return;
+    }
+    if (showLoginStreakModal) {
+      setShowLoginStreakModal(false);
+      return;
+    }
+    if (showAchievementsModal) {
+      setShowAchievementsModal(false);
+      return;
+    }
+    if (showQuestsModal) {
+      setShowQuestsModal(false);
+      return;
+    }
+    if (showShopModal) {
+      setShowShopModal(false);
+      return;
+    }
+    if (showChestModal) {
+      setShowChestModal(false);
+      return;
+    }
+    if (showCozyModal) {
+      setShowCozyModal(false);
+      return;
+    }
+    if (showAccountModal) {
+      setShowAccountModal(false);
+      return;
+    }
+    if (screen === 'playing') {
+      match3BackHandlerRef.current?.();
+      return;
+    }
+    if (screen === 'levels' || screen === 'sanctuary') {
+      soundEngine.playTap();
+      setScreen('home');
+      return;
+    }
+    const now = Date.now();
+    if (now - lastBackPressRef.current < 2000) {
+      void CapacitorApp.exitApp().catch(() => {});
+    } else {
+      lastBackPressRef.current = now;
+      setExitToastVisible(true);
+    }
+  };
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let handle: {remove: () => Promise<void>} | null = null;
+    void CapacitorApp.addListener('backButton', () => {
+      backActionRef.current();
+    })
+      .then((h) => {
+        handle = h;
+      })
+      .catch(() => {});
+    return () => {
+      void handle?.remove().catch(() => {});
     };
   }, []);
 
@@ -800,6 +943,10 @@ export default function App() {
           }}
           onSelectLevel={startCampaignLevel}
           onPlayEndless={startEndless}
+          onOpenChest={() => {
+            soundEngine.playTap();
+            setShowChestModal(true);
+          }}
         />
       )}
 
@@ -823,12 +970,14 @@ export default function App() {
           onToggleHighGraphics={() => {
             updateSave((prev) => ({...prev, highGraphics: !prev.highGraphics}));
           }}
-          onClaimQuest={handleClaimQuest}
           onUseBooster={handleUseBooster}
           onTriggerRewardBurst={triggerRewardBurst}
           onMatchEvent={handleMatchEvent}
           onLevelVictory={handleLevelVictory}
           onEndlessFinished={handleEndlessFinished}
+          onRegisterBackHandler={(fn) => {
+            match3BackHandlerRef.current = fn;
+          }}
         />
       )}
 
@@ -914,6 +1063,14 @@ export default function App() {
 
       <FlyingRewardsOverlay bursts={rewardBursts} />
       <OfflineIndicator language={save.language} />
+      {exitToastVisible && (
+        <div
+          role="status"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[180] rounded-2xl bg-[#4A2E1B] text-[#FFFDF5] border-2 border-[#FFF8E7] shadow-[0_3px_0_#2D1C10] px-4 py-2 text-xs font-bold whitespace-nowrap pointer-events-none"
+        >
+          {t(save.language, 'pressBackAgainToExit')}
+        </div>
+      )}
     </div>
   );
 }

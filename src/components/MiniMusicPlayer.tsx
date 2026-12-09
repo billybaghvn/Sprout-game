@@ -20,7 +20,7 @@ export const MiniMusicPlayer: React.FC<MiniMusicPlayerProps> = React.memo(
 
     return (
       <div
-        className="inline-flex items-center gap-1 rounded-full bg-[#FFF8E7]/95 border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] p-1 pr-1.5 max-w-[202px] sm:max-w-[248px] gpu-layer"
+        className="inline-flex items-center gap-0.5 rounded-full bg-[#FFF8E7]/95 border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] px-1 py-0.5 max-w-[236px] sm:max-w-[268px] gpu-layer"
         role="region"
         aria-label={t(language, 'musicBoxTitle')}
       >
@@ -32,17 +32,17 @@ export const MiniMusicPlayer: React.FC<MiniMusicPlayerProps> = React.memo(
             onOpenMusicBox();
           }}
           title={t(language, 'openMusicBoxBtn')}
-          className="min-w-0 flex items-center gap-1.5 rounded-full pr-1.5 py-0.5 hover:bg-[#FFF4CC] transition-colors cursor-pointer"
+          className="min-w-0 min-h-[44px] flex items-center gap-1.5 rounded-full pr-1.5 py-0.5 hover:bg-[#FFF4CC] transition-colors cursor-pointer"
         >
           <span
-            className={`w-7 h-7 rounded-full border-2 border-[#4A2E1B] flex items-center justify-center shrink-0 transition-colors ${
+            className={`w-8 h-8 rounded-full border-2 border-[#4A2E1B] flex items-center justify-center shrink-0 transition-colors ${
               musicEnabled
                 ? 'bg-[#E87A3E] text-[#FFFDF5]'
                 : 'bg-[#E8C59E] text-[#755038]'
             }`}
           >
             <Music
-              className={`w-3.5 h-3.5 ${musicEnabled ? 'animate-note-bob' : ''}`}
+              className={`w-4 h-4 ${musicEnabled ? 'animate-note-bob' : ''}`}
               strokeWidth={2.7}
             />
           </span>
@@ -55,7 +55,7 @@ export const MiniMusicPlayer: React.FC<MiniMusicPlayerProps> = React.memo(
           </span>
         </button>
 
-        {/* Quick Play / Pause */}
+        {/* Quick Play / Pause (44x44 hitbox) */}
         <button
           type="button"
           onClick={() => {
@@ -64,20 +64,24 @@ export const MiniMusicPlayer: React.FC<MiniMusicPlayerProps> = React.memo(
           }}
           aria-label={musicEnabled ? t(language, 'pauseBtn') : t(language, 'playBtn')}
           title={musicEnabled ? t(language, 'pauseBtn') : t(language, 'playBtn')}
-          className={`w-7 h-7 rounded-full border-2 border-[#4A2E1B] flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-            musicEnabled
-              ? 'bg-[#E4F5E1] text-[#245A27] hover:bg-[#C8EBC3]'
-              : 'bg-[#4CAF50] text-[#FFFDF5] hover:bg-[#3F9A43]'
-          }`}
+          className="min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 cursor-pointer"
         >
-          {musicEnabled ? (
-            <Pause className="w-3.5 h-3.5 fill-current" strokeWidth={2.5} />
-          ) : (
-            <Play className="w-3.5 h-3.5 fill-current translate-x-[0.5px]" strokeWidth={2.5} />
-          )}
+          <span
+            className={`w-8 h-8 rounded-full border-2 border-[#4A2E1B] flex items-center justify-center transition-colors ${
+              musicEnabled
+                ? 'bg-[#E4F5E1] text-[#245A27] hover:bg-[#C8EBC3]'
+                : 'bg-[#4CAF50] text-[#FFFDF5] hover:bg-[#3F9A43]'
+            }`}
+          >
+            {musicEnabled ? (
+              <Pause className="w-3.5 h-3.5 fill-current" strokeWidth={2.5} />
+            ) : (
+              <Play className="w-3.5 h-3.5 fill-current translate-x-[0.5px]" strokeWidth={2.5} />
+            )}
+          </span>
         </button>
 
-        {/* Quick Next Track */}
+        {/* Quick Next Track (44x44 hitbox) */}
         <button
           type="button"
           onClick={() => {
@@ -86,9 +90,11 @@ export const MiniMusicPlayer: React.FC<MiniMusicPlayerProps> = React.memo(
           }}
           aria-label={t(language, 'nextTrackBtn')}
           title={t(language, 'nextTrackBtn')}
-          className="w-7 h-7 rounded-full bg-[#FFFDF5] border-2 border-[#4A2E1B] text-[#4A2E1B] hover:bg-[#FFF4CC] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+          className="min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 cursor-pointer"
         >
-          <SkipForward className="w-3.5 h-3.5 fill-current" strokeWidth={2.4} />
+          <span className="w-8 h-8 rounded-full bg-[#FFFDF5] border-2 border-[#4A2E1B] text-[#4A2E1B] hover:bg-[#FFF4CC] flex items-center justify-center transition-colors">
+            <SkipForward className="w-3.5 h-3.5 fill-current" strokeWidth={2.4} />
+          </span>
         </button>
       </div>
     );

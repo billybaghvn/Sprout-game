@@ -536,6 +536,7 @@ export const LoftRoomScene: React.FC<LoftRoomSceneProps> = ({
         return (
           <div
             key={item.id}
+            data-testid={`placed-decor-${item.id}`}
             onPointerDown={(e) => handleDecorPointerDown(item, e)}
             onPointerMove={handleDecorPointerMove}
             onPointerUp={handleDecorPointerEnd}

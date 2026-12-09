@@ -40,7 +40,7 @@ export const CozyMilestonesModal: React.FC<CozyMilestonesModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[#4A2E1B]/60 sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[rgba(45,28,16,0.55)] sm:p-4"
     >
       <motion.div
         initial={{opacity: 0, y: 20}}
@@ -61,7 +61,7 @@ export const CozyMilestonesModal: React.FC<CozyMilestonesModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t(language, 'closeBtn')}
-            className="cozy-btn-sm min-h-[42px] min-w-[42px] flex items-center justify-center bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC] cursor-pointer shrink-0"
+            className="cozy-btn-sm min-h-[44px] min-w-[44px] flex items-center justify-center bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC] cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" strokeWidth={2.6} />
           </button>
