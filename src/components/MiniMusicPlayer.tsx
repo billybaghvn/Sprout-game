@@ -1,0 +1,98 @@
+import React from 'react';
+import {Music, Pause, Play, SkipForward} from 'lucide-react';
+import {getBgmTrackMeta} from '../data/bgmTracks';
+import {t} from '../data/i18n';
+import {BgmTrackId, Language} from '../types/game';
+import {soundEngine} from '../utils/audio';
+
+interface MiniMusicPlayerProps {
+  language: Language;
+  bgmTrack: BgmTrackId;
+  musicEnabled: boolean;
+  onToggleMusic: () => void;
+  onNextTrack: () => void;
+  onOpenMusicBox: () => void;
+}
+
+export const MiniMusicPlayer: React.FC<MiniMusicPlayerProps> = React.memo(
+  ({language, bgmTrack, musicEnabled, onToggleMusic, onNextTrack, onOpenMusicBox}) => {
+    const meta = getBgmTrackMeta(bgmTrack);
+
+    return (
+      <div
+        className="inline-flex items-center gap-1 rounded-full bg-[#FFF8E7]/95 border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] p-1 pr-1.5 max-w-[202px] sm:max-w-[248px] gpu-layer"
+        role="region"
+        aria-label={t(language, 'musicBoxTitle')}
+      >
+        {/* Open Full Music Box Modal when tapping note icon or track title */}
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playTap();
+            onOpenMusicBox();
+          }}
+          title={t(language, 'openMusicBoxBtn')}
+          className="min-w-0 flex items-center gap-1.5 rounded-full pr-1.5 py-0.5 hover:bg-[#FFF4CC] transition-colors cursor-pointer"
+        >
+          <span
+            className={`w-7 h-7 rounded-full border-2 border-[#4A2E1B] flex items-center justify-center shrink-0 transition-colors ${
+              musicEnabled
+                ? 'bg-[#E87A3E] text-[#FFFDF5]'
+                : 'bg-[#E8C59E] text-[#755038]'
+            }`}
+          >
+            <Music
+              className={`w-3.5 h-3.5 ${musicEnabled ? 'animate-note-bob' : ''}`}
+              strokeWidth={2.7}
+            />
+          </span>
+          <span
+            className={`text-[11px] sm:text-xs font-extrabold truncate leading-tight ${
+              musicEnabled ? 'text-[#4A2E1B]' : 'text-[#755038]'
+            }`}
+          >
+            {meta.title}
+          </span>
+        </button>
+
+        {/* Quick Play / Pause */}
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playTap();
+            onToggleMusic();
+          }}
+          aria-label={musicEnabled ? t(language, 'pauseBtn') : t(language, 'playBtn')}
+          title={musicEnabled ? t(language, 'pauseBtn') : t(language, 'playBtn')}
+          className={`w-7 h-7 rounded-full border-2 border-[#4A2E1B] flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+            musicEnabled
+              ? 'bg-[#E4F5E1] text-[#245A27] hover:bg-[#C8EBC3]'
+              : 'bg-[#4CAF50] text-[#FFFDF5] hover:bg-[#3F9A43]'
+          }`}
+        >
+          {musicEnabled ? (
+            <Pause className="w-3.5 h-3.5 fill-current" strokeWidth={2.5} />
+          ) : (
+            <Play className="w-3.5 h-3.5 fill-current translate-x-[0.5px]" strokeWidth={2.5} />
+          )}
+        </button>
+
+        {/* Quick Next Track */}
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playTap();
+            onNextTrack();
+          }}
+          aria-label={t(language, 'nextTrackBtn')}
+          title={t(language, 'nextTrackBtn')}
+          className="w-7 h-7 rounded-full bg-[#FFFDF5] border-2 border-[#4A2E1B] text-[#4A2E1B] hover:bg-[#FFF4CC] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+        >
+          <SkipForward className="w-3.5 h-3.5 fill-current" strokeWidth={2.4} />
+        </button>
+      </div>
+    );
+  }
+);
+
+MiniMusicPlayer.displayName = 'MiniMusicPlayer';

@@ -675,11 +675,48 @@ export function executeCritterSkillOnBoard(
 
   if (skillId === 'acornBombs') {
     const count = bondLevel >= 3 ? 3 : 2;
-    const picks = pickRandom(normalCandidates, count);
-    for (const [r, c] of picks) {
-      next[r][c].special = 'bomb';
-      highlightKeys.add(cellKey(r, c));
-      skillVisuals.push({row: r, col: c, special: 'bomb', gem: next[r][c].gem});
+    const allCells: Array<[number, number]> = [];
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
+        allCells.push([r, c]);
+      }
+    }
+    const prioritized: Array<[number, number]> = [
+      ...mossCandidates,
+      ...allCells.filter(([r, c]) => targetGem && next[r][c].gem === targetGem),
+    ];
+    const chosen: Array<[number, number]> = [];
+    const seenCenter = new Set<string>();
+
+    const tryPick = (pool: Array<[number, number]>, minSep: number) => {
+      for (const [r, c] of pickRandom(pool, pool.length)) {
+        if (chosen.length >= count) break;
+        const k = cellKey(r, c);
+        if (seenCenter.has(k)) continue;
+        const tooClose = chosen.some(([cr, cc]) => Math.abs(cr - r) + Math.abs(cc - c) < minSep);
+        if (tooClose) continue;
+        seenCenter.add(k);
+        chosen.push([r, c]);
+      }
+    };
+
+    tryPick(prioritized, 3);
+    tryPick(allCells, 2);
+    tryPick(allCells, 0);
+
+    for (const [r, c] of chosen) {
+      skillVisuals.push({row: r, col: c, special: 'bomb', gem: 'acorn'});
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
+            const k = cellKey(nr, nc);
+            clearedKeys.add(k);
+            highlightKeys.add(k);
+          }
+        }
+      }
     }
   } else if (skillId === 'sproutConvert') {
     const gemToMake: GemType = targetGem ?? 'leaf';

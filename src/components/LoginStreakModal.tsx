@@ -47,7 +47,7 @@ export const LoginStreakModal: React.FC<LoginStreakModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#4A2E1B]/55 sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[#4A2E1B]/60 sm:p-4"
     >
       <motion.div
         initial={{opacity: 0, y: 20}}

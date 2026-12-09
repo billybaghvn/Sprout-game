@@ -23,7 +23,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#4A2E1B]/55 sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[#4A2E1B]/60 sm:p-4"
     >
       <motion.div
         initial={{opacity: 0, y: 20}}
@@ -90,10 +90,13 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                   </p>
                   <div className="h-2.5 w-full rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B] overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all duration-300 ${
+                      className={`h-full w-full rounded-full transition-transform duration-300 ease-out ${
                         reached ? 'bg-[#E87A3E]' : 'bg-[#4CAF50]'
                       }`}
-                      style={{width: `${pct}%`}}
+                      style={{
+                        transform: `translate3d(${pct - 100}%, 0, 0) translateZ(0)`,
+                        willChange: 'transform',
+                      }}
                     />
                   </div>
                   <div className="flex items-center gap-3 text-xs font-mono-num font-bold pt-0.5">

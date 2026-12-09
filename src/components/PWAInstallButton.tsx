@@ -48,7 +48,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         </button>
 
         {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A2E1B]/55 p-4">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#4A2E1B]/60 p-4">
             <div className="cozy-card w-full max-w-sm p-6 text-[#4A2E1B]">
               <div className="flex items-center justify-between gap-4">
                 <h3 className="font-display text-lg font-bold">{t(language, 'iosGuideTitle')}</h3>

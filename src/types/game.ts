@@ -1,6 +1,11 @@
 export type Language = 'vi' | 'en';
 
-export type BgmTrackId = 'morning_acorn' | 'cozy_desk' | 'rainy_grove';
+export type BgmTrackId =
+  | 'music_box_nap'
+  | 'sunbeam_loft'
+  | 'rainy_window'
+  | 'acorn_waltz'
+  | 'starlight_lullaby';
 
 export type BoosterType = 'paw' | 'cross' | 'shuffle';
 
@@ -257,6 +262,9 @@ export interface PlayerSaveData {
   musicVolume: number;
   sfxVolume: number;
   bgmTrack: BgmTrackId;
+  autoNextBgm: boolean;
+  bgmShuffle: boolean;
+  bgmRepeatOne: boolean;
   hapticsEnabled: boolean;
   highGraphics: boolean;
   treats: number;
@@ -287,6 +295,7 @@ export interface PlayerSaveData {
   claimedAchievements: AchievementId[];
   ownedDecor: DecorItemId[];
   placedDecor: PlacedDecorItem[];
+  claimedCozyMilestones: number[];
 }
 
 export interface SignedSaveEnvelope {

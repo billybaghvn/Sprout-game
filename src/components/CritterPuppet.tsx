@@ -494,7 +494,7 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
 
       {sproutSrc ? (
         <motion.div
-          className="relative w-full h-full"
+          className="relative w-full h-full gpu-layer"
           animate={getBodyAnimate()}
         >
           <img
@@ -511,7 +511,7 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
       ) : (
         <motion.svg
           viewBox="0 0 160 160"
-          className={`w-full h-full overflow-visible ${
+          className={`w-full h-full overflow-visible gpu-layer ${
             locked ? 'brightness-[0.22] saturate-0 opacity-75' : ''
           }`}
           animate={getBodyAnimate()}

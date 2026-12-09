@@ -50,8 +50,8 @@ export const CRITTERS: CritterConfig[] = [
       baseChargeNeeded: 10,
       name: {vi: 'Mưa Bom Hạt Dẻ', en: 'Acorn Bomb Drop'},
       description: {
-        vi: 'Thả 2 Bom Hạt Dẻ xuống bàn cờ (tăng lên 3 bom ở Cấp Thân Thiết cao).',
-        en: 'Drops 2 Acorn Bombs onto the board (scales up to 3 bombs at higher Bond levels).',
+        vi: 'Thả & kích nổ ngay 2 Bom Hạt Dẻ quét vùng 3×3 (tăng lên 3 bom ở Cấp cao).',
+        en: 'Drops & detonates 2 Acorn Bombs in 3×3 blasts (3 bombs at higher Bond).',
       },
     },
     reactions: [

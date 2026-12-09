@@ -24,30 +24,30 @@ export const LevelSelectScreen: React.FC<LevelSelectScreenProps> = ({
   const totalStars = getTotalStars(save);
 
   return (
-    <div className="relative min-h-[100dvh] w-full flex flex-col bg-[#FFF8E7] text-[#4A2E1B] overflow-x-hidden">
+    <div className="relative h-[100dvh] w-full flex flex-col bg-[#FFF8E7] text-[#4A2E1B] overflow-hidden">
       <CozyBackdrop variant="levels" />
 
-      <header className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-safe pt-3 pb-3 flex items-center justify-between gap-3">
+      <header className="relative z-20 shrink-0 w-full max-w-5xl mx-auto px-3 sm:px-6 pt-safe pt-3 pb-2.5 flex items-center justify-between gap-2 bg-[#FFF8E7]/90 border-b-[2.5px] border-[#4A2E1B]/20">
         <button
           type="button"
           onClick={onBack}
-          className="cozy-btn-sm min-h-[44px] px-3.5 bg-[#FFFDF5] text-sm font-bold text-[#4A2E1B] inline-flex items-center gap-2 hover:bg-[#FFF4CC] cursor-pointer"
+          className="cozy-btn-sm min-h-[40px] px-2.5 sm:px-3.5 bg-[#FFFDF5] text-xs sm:text-sm font-bold text-[#4A2E1B] inline-flex items-center gap-1.5 hover:bg-[#FFF4CC] cursor-pointer shrink-0"
         >
-          <ArrowLeft className="w-4 h-4" strokeWidth={2.6} />
+          <ArrowLeft className="w-4 h-4 shrink-0" strokeWidth={2.6} />
           <span>{t(lang, 'backHome')}</span>
         </button>
 
-        <h1 className="cozy-title-stroke text-lg sm:text-2xl font-bold truncate">
+        <h1 className="cozy-title-stroke text-[15px] sm:text-2xl font-bold text-center leading-tight px-1">
           {t(lang, 'levelSelectTitle')}
         </h1>
 
-        <div className="min-h-[44px] px-3.5 rounded-xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] inline-flex items-center gap-1.5 text-sm font-mono-num font-bold text-[#4A2E1B]">
-          <Star className="w-4 h-4 fill-[#FDE047] text-[#4A2E1B]" strokeWidth={2.2} />
+        <div className="min-h-[40px] px-2.5 sm:px-3.5 rounded-xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] inline-flex items-center gap-1 text-xs sm:text-sm font-mono-num font-bold text-[#4A2E1B] shrink-0">
+          <Star className="w-4 h-4 fill-[#FDE047] text-[#4A2E1B] shrink-0" strokeWidth={2.2} />
           <span>{totalStars}/36</span>
         </div>
       </header>
 
-      <main className="relative z-10 flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pb-8 pb-safe space-y-5">
+      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain w-full max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-8 pb-safe space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-sm font-bold text-[#4A2E1B] bg-[#FFFDF5] border-2 border-[#4A2E1B] rounded-xl px-3.5 py-2">
             {t(lang, 'levelSelectSubtitle')}

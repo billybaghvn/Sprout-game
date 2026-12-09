@@ -54,11 +54,14 @@ import {CozyBackdrop} from './CozyBackdrop';
 import {CritterPuppet} from './CritterPuppet';
 import {GemIcon} from './GemTile';
 
+const GPU_TRANSFORM_TEMPLATE = (_: unknown, generated: string) =>
+  generated && generated !== 'none' ? `${generated} translateZ(0)` : 'translateZ(0)';
+
 interface Match3ScreenProps {
   save: PlayerSaveData;
   mode: PlayMode;
   levelId: number;
-  onExitHome: () => void;
+  onExitHome: (earnedCoins?: number) => void;
   onOpenSanctuary: () => void;
   onStartNextLevel: (nextLevelId: number) => void;
   onToggleHighGraphics: () => void;
@@ -103,6 +106,18 @@ interface FloatingScore {
   text: string;
   isBig?: boolean;
 }
+
+interface FlyingObjectiveToken {
+  id: number;
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+  kind: 'gem' | 'moss' | 'specials';
+  gem?: GemType;
+}
+
+const CONFETTI_COLORS = ['#FDE047', '#E87A3E', '#4CAF50', '#F472B6', '#38BDF8', '#A78BFA'];
 
 const BOOSTER_COSTS: Record<BoosterType, number> = {
   paw: 30,
@@ -192,6 +207,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [boardShaking, setBoardShaking] = useState(false);
   const [floatingScores, setFloatingScores] = useState<FloatingScore[]>([]);
+  const [flyingTokens, setFlyingTokens] = useState<FlyingObjectiveToken[]>([]);
   const [activeBooster, setActiveBooster] = useState<'paw' | 'cross' | null>(null);
   const [bonusTimeActive, setBonusTimeActive] = useState(false);
   const [critterReaction, setCritterReaction] = useState<ReactionType>('idle');
@@ -218,6 +234,80 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const runIdRef = useRef(0);
   const vfxIdRef = useRef(0);
   const floatIdRef = useRef(0);
+  const tokenIdRef = useRef(0);
+  const boardGridRef = useRef<HTMLDivElement | null>(null);
+  const objectiveChipRefs = useRef<Record<number, HTMLDivElement | null>>({});
+
+  const spawnObjectiveFlyers = useCallback(
+    (clearedCells: Array<{row: number; col: number; gem: GemType; moss: boolean}>, specialsCount: number) => {
+      if (mode !== 'campaign') return;
+      const gridEl = boardGridRef.current;
+      if (!gridEl) return;
+      const gridRect = gridEl.getBoundingClientRect();
+      if (gridRect.width === 0 || gridRect.height === 0) return;
+
+      const cellW = gridRect.width / BOARD_SIZE;
+      const cellH = gridRect.height / BOARD_SIZE;
+      const created: FlyingObjectiveToken[] = [];
+
+      level.objectives.forEach((obj, objIdx) => {
+        const targetEl = objectiveChipRefs.current[objIdx];
+        if (!targetEl) return;
+        const tRect = targetEl.getBoundingClientRect();
+        const endX = tRect.left + tRect.width / 2;
+        const endY = tRect.top + tRect.height / 2;
+
+        if (obj.type === 'collect' && obj.gem) {
+          const matching = clearedCells.filter((c) => c.gem === obj.gem).slice(0, 4);
+          matching.forEach((c) => {
+            tokenIdRef.current += 1;
+            created.push({
+              id: tokenIdRef.current,
+              startX: gridRect.left + (c.col + 0.5) * cellW,
+              startY: gridRect.top + (c.row + 0.5) * cellH,
+              endX,
+              endY,
+              kind: 'gem',
+              gem: obj.gem,
+            });
+          });
+        } else if (obj.type === 'moss') {
+          const mossy = clearedCells.filter((c) => c.moss).slice(0, 4);
+          mossy.forEach((c) => {
+            tokenIdRef.current += 1;
+            created.push({
+              id: tokenIdRef.current,
+              startX: gridRect.left + (c.col + 0.5) * cellW,
+              startY: gridRect.top + (c.row + 0.5) * cellH,
+              endX,
+              endY,
+              kind: 'moss',
+            });
+          });
+        } else if (obj.type === 'specials' && specialsCount > 0 && clearedCells.length > 0) {
+          const anchor = clearedCells[0];
+          tokenIdRef.current += 1;
+          created.push({
+            id: tokenIdRef.current,
+            startX: gridRect.left + (anchor.col + 0.5) * cellW,
+            startY: gridRect.top + (anchor.row + 0.5) * cellH,
+            endX,
+            endY,
+            kind: 'specials',
+          });
+        }
+      });
+
+      if (created.length === 0) return;
+      const limited = created.slice(0, 7);
+      const ids = new Set(limited.map((tItem) => tItem.id));
+      setFlyingTokens((prev) => [...prev.slice(-12), ...limited]);
+      window.setTimeout(() => {
+        setFlyingTokens((prev) => prev.filter((tItem) => !ids.has(tItem.id)));
+      }, 650);
+    },
+    [level.objectives, mode]
+  );
 
   const spawnFloatingScore = useCallback(
     (keys: Set<string>, points: number, isBig = false) => {
@@ -319,6 +409,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     setComboBanner(null);
     setStatusToast(null);
     setFloatingScores([]);
+    setFlyingTokens([]);
     setActiveBooster(null);
     setBonusTimeActive(false);
     setCritterReaction('idle');
@@ -403,6 +494,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         comboStep = 1;
         const {keys, specialsCount, isMega, detonatedSpecials} = initialPreClears;
         const gemsBatch: Partial<Record<GemType, number>> = {};
+        const clearedCellsInfo: Array<{row: number; col: number; gem: GemType; moss: boolean}> = [];
         let mossHit = 0;
 
         keys.forEach((k) => {
@@ -410,6 +502,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           const cell = currentBoard[r]?.[c];
           if (!cell) return;
           gemsBatch[cell.gem] = (gemsBatch[cell.gem] ?? 0) + 1;
+          clearedCellsInfo.push({row: r, col: c, gem: cell.gem, moss: cell.moss});
           if (cell.moss) mossHit += 1;
         });
 
@@ -443,14 +536,13 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
         setMatchedFlashKeys(new Set(keys));
         spawnFloatingScore(keys, points, isMega || specialsCount > 0);
+        spawnObjectiveFlyers(clearedCellsInfo, specialsCount);
         triggerSpecialVfx(detonatedSpecials);
         if (isMega) {
           soundEngine.playRainbowBurst();
-          if (highGfx) {
-            setBoardShaking(true);
-            window.setTimeout(() => setBoardShaking(false), 260);
-          }
-          setCritterReaction('cheer');
+          setBoardShaking(true);
+          window.setTimeout(() => setBoardShaking(false), 280);
+          setCritterReaction('happy');
         } else {
           soundEngine.playBombBlast();
           if (highGfx) {
@@ -481,12 +573,14 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         const clearedKeys = expanded.clearedKeys;
 
         const gemsBatch: Partial<Record<GemType, number>> = {};
+        const clearedCellsInfo: Array<{row: number; col: number; gem: GemType; moss: boolean}> = [];
         let mossHit = 0;
         clearedKeys.forEach((k) => {
           const [r, c] = parseKey(k);
           const cell = currentBoard[r]?.[c];
           if (!cell) return;
           gemsBatch[cell.gem] = (gemsBatch[cell.gem] ?? 0) + 1;
+          clearedCellsInfo.push({row: r, col: c, gem: cell.gem, moss: cell.moss});
           if (cell.moss) mossHit += 1;
         });
 
@@ -534,6 +628,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           gainedPoints,
           comboStep >= 2 || expanded.hadBombOrRainbow
         );
+        spawnObjectiveFlyers(clearedCellsInfo, expanded.triggeredSpecialCount);
 
         if (expanded.detonatedSpecials.length > 0) {
           triggerSpecialVfx(expanded.detonatedSpecials);
@@ -541,12 +636,14 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
         if (expanded.hadBombOrRainbow) {
           soundEngine.playBombBlast();
+          setCritterReaction('happy');
           if (highGfx) {
             setBoardShaking(true);
             window.setTimeout(() => setBoardShaking(false), 250);
           }
         } else if (analysis.specialSpawns.length > 0) {
           soundEngine.playSpecialCreate();
+          setCritterReaction('happy');
         } else {
           soundEngine.playMatch(comboStep);
           if (comboStep >= 3 && highGfx) {
@@ -556,8 +653,9 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         }
 
         if (comboStep >= 2) {
-          setComboBanner(`${t(lang, 'combo')} ×${comboStep}!`);
-          setCritterReaction('cheer');
+          const stickerWord = comboStep === 2 ? 'Nice!' : 'Purrfect!';
+          setComboBanner(`${stickerWord} ×${comboStep}`);
+          setCritterReaction('happy');
         }
 
         await delay(flashMs);
@@ -589,10 +687,12 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           await delay(320);
           if (runIdRef.current !== myRunId) return;
 
+          let bonusStepIdx = 0;
           while (stateRef.current.movesLeft > 0) {
             if (runIdRef.current !== myRunId) return;
             stateRef.current.movesLeft -= 1;
             setMovesLeft(stateRef.current.movesLeft);
+            bonusStepIdx += 1;
 
             const r = Math.floor(Math.random() * BOARD_SIZE);
             const c = Math.floor(Math.random() * BOARD_SIZE);
@@ -623,8 +723,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             setMatchedFlashKeys(burstKeys);
             spawnFloatingScore(burstKeys, bonusPts, true);
             triggerSpecialVfx([{row: r, col: c, special: blastKind, gem: currentBoard[r][c].gem}]);
-            soundEngine.playBombBlast();
-            soundEngine.playCoinGain();
+            soundEngine.playBonusPop(bonusStepIdx);
             if (highGfx) {
               setBoardShaking(true);
               window.setTimeout(() => setBoardShaking(false), 180);
@@ -719,6 +818,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       onMatchEvent,
       onTriggerRewardBurst,
       spawnFloatingScore,
+      spawnObjectiveFlyers,
       triggerSpecialVfx,
     ]
   );
@@ -790,10 +890,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
     stateRef.current.skillCharge = 0;
     setSkillCharge(0);
-    setCritterReaction('superDance');
+    setCritterReaction('smug');
+    soundEngine.playBombBlast();
     soundEngine.playRainbowBurst();
 
-    // Cinematic Companion Skill Cast Overlay
+    // Cinematic Companion Skill Cast Overlay + Screen Shake
     vfxIdRef.current += 1;
     const bannerId = vfxIdRef.current;
     setSkillBanner({
@@ -802,14 +903,13 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       skillName: companion.skill.name[lang],
       color: companion.primaryColor,
     });
-    if (highGfx) {
-      setBoardShaking(true);
-      window.setTimeout(() => setBoardShaking(false), 300);
-    }
+    setBoardShaking(true);
+    window.setTimeout(() => setBoardShaking(false), 320);
 
-    await delay(highGfx ? 360 : 180);
+    await delay(highGfx ? 420 : 220);
     if (runIdRef.current !== myRunId) return;
     setSkillBanner((prev) => (prev?.id === bannerId ? null : prev));
+    setCritterReaction('happy');
 
     const targetGem =
       mode === 'campaign'
@@ -986,14 +1086,13 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   ).length;
 
   const effectiveCritterReaction: ReactionType = useMemo(() => {
-    if (endState?.type === 'victory') return 'happy';
+    if (endState?.type === 'victory') return 'smug';
     if (endState?.type === 'defeat') return 'shocked';
     if (critterReaction !== 'idle') return critterReaction;
-    if (movesLeft <= 4 && !endState) return 'shocked';
+    if (movesLeft <= 5 && !endState) return 'shocked';
     if (skillReady) return 'smug';
-    if (isBusy) return 'focused';
-    return 'idle';
-  }, [critterReaction, endState, isBusy, movesLeft, skillReady]);
+    return 'focused';
+  }, [critterReaction, endState, movesLeft, skillReady]);
 
   const getTutorialInstruction = (): string | null => {
     if (mode !== 'campaign' || !level.isTutorial) return null;
@@ -1078,6 +1177,9 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     return (
       <div
         key={idx}
+        ref={(el) => {
+          objectiveChipRefs.current[idx] = el;
+        }}
         className={`inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-xs font-bold shrink-0 ${
           done ? 'bg-[#E4F5E1] text-[#245A27]' : 'text-[#4A2E1B]'
         }`}
@@ -1160,12 +1262,12 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           </div>
         </div>
 
-        {/* Right: 2-Line Moves Box (64px) */}
+        {/* Right: 2-Line Moves Box (64px) with <= 5 moves warning blink */}
         <div
           style={{flex: '0 0 64px'}}
-          className={`min-h-[50px] w-[64px] rounded-xl border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] flex flex-col items-center justify-center px-1 ${
-            movesLeft <= 4
-              ? 'bg-[#FDE8E1] text-[#C83224]'
+          className={`min-h-[50px] w-[64px] rounded-xl border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] flex flex-col items-center justify-center px-1 transition-colors ${
+            movesLeft <= 5
+              ? 'bg-[#FDE8E1] text-[#C83224] animate-moves-warn'
               : 'bg-[#FFF4CC] text-[#4A2E1B]'
           }`}
         >
@@ -1187,10 +1289,15 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             return (
               <div className="flex-1 min-w-0 flex items-center pr-1.5">
                 <div className="relative w-full h-3 rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B]">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#FDE047] to-[#E87A3E] transition-all duration-300"
-                    style={{width: `${fillPct}%`}}
-                  />
+                  <div className="absolute inset-0 rounded-full overflow-hidden">
+                    <div
+                      className="h-full w-full rounded-full bg-gradient-to-r from-[#FDE047] to-[#E87A3E] transition-transform duration-300 ease-out"
+                      style={{
+                        transform: `translate3d(${fillPct - 100}%, 0, 0) translateZ(0)`,
+                        willChange: 'transform',
+                      }}
+                    />
+                  </div>
                   {level.starThresholds.map((th, i) => {
                     const posPct = Math.min(98, Math.max(8, (th / maxStar) * 100));
                     const reached = score >= th;
@@ -1304,10 +1411,13 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               </div>
               <div className="h-2.5 w-full rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B] overflow-hidden">
                 <div
-                  className={`h-full rounded-full transition-all duration-300 ${
+                  className={`h-full w-full rounded-full transition-transform duration-300 ease-out ${
                     skillReady ? 'bg-[#FFF4CC]' : 'bg-[#4CAF50]'
                   }`}
-                  style={{width: `${skillPct}%`}}
+                  style={{
+                    transform: `translate3d(${skillPct - 100}%, 0, 0) translateZ(0)`,
+                    willChange: 'transform',
+                  }}
                 />
               </div>
               <div className="text-[11px] font-bold truncate">
@@ -1382,12 +1492,13 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               ) : comboBanner ? (
                 <motion.div
                   key={comboBanner}
-                  initial={{opacity: 0, scale: 0.85, y: 6}}
-                  animate={{opacity: 1, scale: 1, y: 0}}
-                  exit={{opacity: 0, scale: 0.9}}
-                  className="font-display text-base font-bold bg-[#FFF4CC] text-[#E87A3E] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] px-4 py-0.5 rounded-full"
+                  initial={{opacity: 0, scale: 0.45, rotate: -10, y: 10}}
+                  animate={{opacity: 1, scale: [1.18, 0.95, 1.04, 1], rotate: [-6, 4, -2], y: 0}}
+                  exit={{opacity: 0, scale: 0.85}}
+                  transition={{duration: 0.34, ease: 'easeOut'}}
+                  className="font-display text-base sm:text-lg font-extrabold bg-[#FDE047] text-[#4A2E1B] border-[3px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] px-4 py-0.5 rounded-2xl tracking-wide"
                 >
-                  {comboBanner}
+                  ✨ {comboBanner}
                 </motion.div>
               ) : statusToast ? (
                 <motion.div
@@ -1414,7 +1525,10 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             } ${activeBooster ? 'ring-4 ring-[#FDE047]' : ''}`}
           >
             {/* 7x7 Grid */}
-            <div className="grid grid-cols-7 grid-rows-7 gap-1 sm:gap-1.5 w-full h-full">
+            <div
+              ref={boardGridRef}
+              className="grid grid-cols-7 grid-rows-7 gap-1 sm:gap-1.5 w-full h-full"
+            >
               {board.flat().map((cell) => {
                 const k = cellKey(cell.row, cell.col);
                 const isSelected = selected?.[0] === cell.row && selected?.[1] === cell.col;
@@ -1440,6 +1554,8 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                         ? {layout: {type: 'spring', stiffness: 460, damping: 32}, duration: 0.16}
                         : {duration: 0.1}
                     }
+                    transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                    style={{willChange: 'transform'}}
                     onPointerDown={(e) => handleCellPointerDown(cell.row, cell.col, e)}
                     onPointerMove={handleCellPointerMove}
                     onPointerUp={() => handleCellPointerUp(cell.row, cell.col)}
@@ -1474,7 +1590,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               {vfxBurst && (
                 <div
                   key={vfxBurst.id}
-                  className="absolute inset-0 pointer-events-none z-20 overflow-hidden"
+                  className="absolute inset-0 pointer-events-none z-20 overflow-hidden gpu-layer"
                 >
                   {vfxBurst.items.map((item, idx) => {
                     const topPct = ((item.row + 0.5) / BOARD_SIZE) * 100;
@@ -1487,7 +1603,8 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                           initial={{scaleX: 0.1, opacity: 1}}
                           animate={{scaleX: 1, opacity: 0}}
                           transition={{duration: highGfx ? 0.36 : 0.2, ease: 'easeOut'}}
-                          style={{top: `${topPct}%`}}
+                          transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                          style={{top: `${topPct}%`, willChange: 'transform, opacity'}}
                           className="absolute left-0 right-0 -translate-y-1/2 h-5 bg-[#FFF4CC] border-y-[2.5px] border-[#4A2E1B]"
                         />
                       );
@@ -1500,22 +1617,50 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                           initial={{scaleY: 0.1, opacity: 1}}
                           animate={{scaleY: 1, opacity: 0}}
                           transition={{duration: highGfx ? 0.36 : 0.2, ease: 'easeOut'}}
-                          style={{left: `${leftPct}%`}}
+                          transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                          style={{left: `${leftPct}%`, willChange: 'transform, opacity'}}
                           className="absolute top-0 bottom-0 -translate-x-1/2 w-5 bg-[#FFF4CC] border-x-[2.5px] border-[#4A2E1B]"
                         />
                       );
                     }
 
                     if (item.special === 'bomb') {
+                      const sparkAngles = [0, 45, 90, 135, 180, 225, 270, 315];
                       return (
-                        <motion.div
-                          key={`bomb-${idx}`}
-                          initial={{scale: 0.25, opacity: 1}}
-                          animate={{scale: 2.6, opacity: 0}}
-                          transition={{duration: highGfx ? 0.4 : 0.22, ease: 'easeOut'}}
-                          style={{top: `${topPct}%`, left: `${leftPct}%`}}
-                          className="absolute -translate-x-1/2 -translate-y-1/2 w-24 h-24 rounded-full border-[4px] border-[#4A2E1B] bg-[#FDE047]/65"
-                        />
+                        <React.Fragment key={`bomb-${idx}`}>
+                          <motion.div
+                            initial={{scale: 0.25, opacity: 1}}
+                            animate={{scale: 2.8, opacity: 0}}
+                            transition={{duration: highGfx ? 0.44 : 0.26, ease: 'easeOut'}}
+                            transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                            style={{top: `${topPct}%`, left: `${leftPct}%`, willChange: 'transform, opacity'}}
+                            className="absolute -translate-x-1/2 -translate-y-1/2 w-24 h-24 rounded-full border-[4px] border-[#4A2E1B] bg-[#FDE047]/65"
+                          />
+                          <motion.div
+                            initial={{scale: 0.2, opacity: 0.9}}
+                            animate={{scale: 3.4, opacity: 0}}
+                            transition={{duration: highGfx ? 0.48 : 0.28, ease: 'easeOut'}}
+                            transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                            style={{top: `${topPct}%`, left: `${leftPct}%`, willChange: 'transform, opacity'}}
+                            className="absolute -translate-x-1/2 -translate-y-1/2 w-24 h-24 rounded-full border-[3px] border-[#E87A3E]"
+                          />
+                          {sparkAngles.map((deg) => {
+                            const rad = (deg * Math.PI) / 180;
+                            const dx = Math.cos(rad) * 44;
+                            const dy = Math.sin(rad) * 44;
+                            return (
+                              <motion.span
+                                key={`sp-${idx}-${deg}`}
+                                initial={{x: 0, y: 0, scale: 0.5, opacity: 1}}
+                                animate={{x: dx, y: dy, scale: [1, 1.2, 0.2], opacity: [1, 1, 0]}}
+                                transition={{duration: 0.38, ease: 'easeOut'}}
+                                transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                                style={{top: `${topPct}%`, left: `${leftPct}%`, willChange: 'transform, opacity'}}
+                                className="absolute -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-[#FDE047] border border-[#4A2E1B]"
+                              />
+                            );
+                          })}
+                        </React.Fragment>
                       );
                     }
 
@@ -1525,7 +1670,8 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                         initial={{scale: 0.25, rotate: 0, opacity: 1}}
                         animate={{scale: 3.8, rotate: highGfx ? 90 : 0, opacity: 0}}
                         transition={{duration: highGfx ? 0.42 : 0.22, ease: 'easeOut'}}
-                        style={{top: `${topPct}%`, left: `${leftPct}%`}}
+                        transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                        style={{top: `${topPct}%`, left: `${leftPct}%`, willChange: 'transform, opacity'}}
                         className="absolute -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border-[4px] border-[#4A2E1B] bg-[#FDE8E1]/70"
                       />
                     );
@@ -1535,7 +1681,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             </AnimatePresence>
 
             {/* Floating Score Popups */}
-            <div className="absolute inset-0 pointer-events-none z-25 overflow-hidden">
+            <div className="absolute inset-0 pointer-events-none z-25 overflow-hidden gpu-layer">
               <AnimatePresence>
                 {floatingScores.map((fs) => {
                   const topPct = ((fs.row + 0.45) / BOARD_SIZE) * 100;
@@ -1547,7 +1693,8 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                       animate={{opacity: [0, 1, 1, 0], y: -34, scale: fs.isBig ? 1.18 : 1}}
                       exit={{opacity: 0}}
                       transition={{duration: 0.68, ease: 'easeOut'}}
-                      style={{top: `${topPct}%`, left: `${leftPct}%`}}
+                      transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                      style={{top: `${topPct}%`, left: `${leftPct}%`, willChange: 'transform, opacity'}}
                       className={`absolute -translate-x-1/2 -translate-y-1/2 font-mono-num font-extrabold tracking-tight drop-shadow-[0_2px_0_#4A2E1B] ${
                         fs.isBig ? 'text-lg sm:text-xl text-[#FDE047]' : 'text-sm sm:text-base text-[#FFFDF5]'
                       }`}
@@ -1568,18 +1715,24 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                   animate={{opacity: 1}}
                   exit={{opacity: 0}}
                   transition={{duration: 0.16}}
-                  className="absolute inset-0 z-30 pointer-events-none flex flex-col items-center justify-center bg-[#4A2E1B]/45"
+                  className="absolute inset-0 z-30 pointer-events-none flex flex-col items-center justify-center bg-[#4A2E1B]/50"
                 >
                   <motion.div
-                    initial={{scale: 0.6, y: 16}}
-                    animate={{scale: 1.05, y: 0}}
+                    initial={{scale: 0.3, opacity: 0.9}}
+                    animate={{scale: 2.4, opacity: 0}}
+                    transition={{duration: 0.45, ease: 'easeOut'}}
+                    className="absolute w-48 h-48 rounded-full bg-[#FDE047]/70 border-4 border-[#FFFDF5]"
+                  />
+                  <motion.div
+                    initial={{scale: 0.55, y: 18}}
+                    animate={{scale: 1.06, y: 0}}
                     exit={{scale: 1.15, opacity: 0}}
-                    transition={{type: 'spring', stiffness: 360, damping: 20}}
-                    className="flex flex-col items-center gap-2 cozy-card bg-[#FFF8E7] px-5 py-4"
+                    transition={{type: 'spring', stiffness: 360, damping: 18}}
+                    className="relative z-10 flex flex-col items-center gap-2 cozy-card bg-[#FFF8E7] px-6 py-4 shadow-[0_6px_0_#4A2E1B]"
                   >
-                    <CritterPuppet id={skillBanner.critterId} reaction="superDance" size={115} />
-                    <span className="font-display text-lg font-bold text-[#4A2E1B] bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] px-4 py-1 rounded-xl">
-                      {skillBanner.skillName}!
+                    <CritterPuppet id={skillBanner.critterId} reaction="smug" size={120} />
+                    <span className="font-display text-lg sm:text-xl font-extrabold text-[#4A2E1B] bg-[#FDE047] border-[2.5px] border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-4 py-1 rounded-xl">
+                      ⚡ {skillBanner.skillName}!
                     </span>
                   </motion.div>
                 </motion.div>
@@ -1642,9 +1795,44 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         </section>
       </main>
 
+      {/* Flying Objective Tokens (Curved Arc to Top Goal HUD) */}
+      <div className="fixed inset-0 z-[90] pointer-events-none overflow-hidden gpu-layer">
+        <AnimatePresence>
+          {flyingTokens.map((tok) => {
+            const midX = (tok.startX + tok.endX) / 2 + (tok.startX < tok.endX ? -24 : 24);
+            const midY = Math.min(tok.startY, tok.endY) - 44;
+            return (
+              <motion.div
+                key={tok.id}
+                initial={{x: tok.startX, y: tok.startY, scale: 0.9, opacity: 1}}
+                animate={{
+                  x: [tok.startX, midX, tok.endX],
+                  y: [tok.startY, midY, tok.endY],
+                  scale: [0.95, 1.15, 0.55],
+                  opacity: [1, 1, 0.15],
+                }}
+                exit={{opacity: 0}}
+                transition={{duration: 0.52, times: [0, 0.45, 1], ease: 'easeInOut'}}
+                transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                style={{willChange: 'transform, opacity'}}
+                className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 w-6 h-6"
+              >
+                {tok.kind === 'gem' && tok.gem ? (
+                  <GemIcon gem={tok.gem} highGraphics={false} className="w-6 h-6" />
+                ) : tok.kind === 'moss' ? (
+                  <span className="block w-5 h-5 rounded bg-[#4CAF50] border-2 border-[#4A2E1B]" />
+                ) : (
+                  <Zap className="w-5 h-5 text-[#E87A3E] fill-[#FDE047]" strokeWidth={2.5} />
+                )}
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
+      </div>
+
       {/* Pause Modal */}
       {isPaused && !endState && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A2E1B]/55 p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#4A2E1B]/60 p-4">
           <div className="cozy-card w-full max-w-xs bg-[#FFF8E7] p-6 text-center space-y-4">
             <h2 className="font-display text-2xl font-bold text-[#4A2E1B]">
               {t(lang, 'pause')}
@@ -1680,7 +1868,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               </button>
               <button
                 type="button"
-                onClick={onExitHome}
+                onClick={() => onExitHome()}
                 className="cozy-btn w-full min-h-[46px] bg-[#FFFDF5] text-[#4A2E1B] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#FFF4CC] cursor-pointer"
               >
                 <Home className="w-4 h-4" strokeWidth={2.5} />
@@ -1693,17 +1881,47 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
       {/* Victory / Defeat / Endless Modal */}
       {endState && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#4A2E1B]/55 p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#4A2E1B]/60 p-4 overflow-hidden">
+          {endState.type === 'victory' && (
+            <div className="absolute inset-0 pointer-events-none overflow-hidden gpu-layer">
+              {Array.from({length: 26}).map((_, idx) => {
+                const leftPct = ((idx * 19) % 94) + 3;
+                const delaySec = (idx % 7) * 0.14;
+                const dur = 2.1 + (idx % 4) * 0.35;
+                return (
+                  <motion.span
+                    key={idx}
+                    initial={{y: -30, opacity: 1, rotate: 0}}
+                    animate={{
+                      y: typeof window !== 'undefined' ? window.innerHeight + 40 : 800,
+                      x: (idx % 2 === 0 ? 1 : -1) * (16 + (idx % 5) * 6),
+                      rotate: idx % 2 === 0 ? 320 : -320,
+                      opacity: [1, 1, 0.7],
+                    }}
+                    transition={{duration: dur, delay: delaySec, repeat: Infinity, ease: 'linear'}}
+                    transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                    style={{
+                      left: `${leftPct}%`,
+                      backgroundColor: CONFETTI_COLORS[idx % CONFETTI_COLORS.length],
+                      willChange: 'transform, opacity',
+                    }}
+                    className="absolute top-0 w-3 h-2 rounded-sm border border-[#4A2E1B]"
+                  />
+                );
+              })}
+            </div>
+          )}
+
           <motion.div
             initial={{opacity: 0, scale: 0.92, y: 12}}
             animate={{opacity: 1, scale: 1, y: 0}}
             transition={{duration: 0.2}}
-            className="cozy-card w-full max-w-sm bg-[#FFF8E7] p-6 text-center space-y-4"
+            className="relative z-10 cozy-card w-full max-w-sm bg-[#FFF8E7] p-6 text-center space-y-4"
           >
             {endState.type === 'victory' && (
               <>
                 <div className="flex justify-center">
-                  <CritterPuppet id={companion.id} reaction="happy" size={110} />
+                  <CritterPuppet id={companion.id} reaction="smug" size={112} />
                 </div>
                 <div className="flex items-center justify-center gap-2">
                   {[1, 2, 3].map((s) => (
@@ -1774,7 +1992,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                   )}
                   <button
                     type="button"
-                    onClick={onExitHome}
+                    onClick={() => onExitHome(endState.coinsEarned)}
                     className="cozy-btn w-full min-h-[46px] bg-[#FFFDF5] text-[#4A2E1B] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#FFF4CC] cursor-pointer"
                   >
                     <Home className="w-4 h-4" strokeWidth={2.5} />
@@ -1806,7 +2024,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={onExitHome}
+                    onClick={() => onExitHome()}
                     className="cozy-btn w-full min-h-[46px] bg-[#FFFDF5] text-[#4A2E1B] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#FFF4CC] cursor-pointer"
                   >
                     <Home className="w-4 h-4" strokeWidth={2.5} />
@@ -1855,7 +2073,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={onExitHome}
+                    onClick={() => onExitHome(endState.coinsEarned)}
                     className="cozy-btn w-full min-h-[46px] bg-[#FFFDF5] text-[#4A2E1B] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#FFF4CC] cursor-pointer"
                   >
                     <Home className="w-4 h-4" strokeWidth={2.5} />

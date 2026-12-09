@@ -34,7 +34,7 @@ export const DailyQuestsModal: React.FC<DailyQuestsModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#4A2E1B]/55 sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[#4A2E1B]/60 sm:p-4"
     >
       <motion.div
         initial={{opacity: 0, y: 20}}
@@ -78,8 +78,11 @@ export const DailyQuestsModal: React.FC<DailyQuestsModalProps> = ({
                   </div>
                   <div className="h-2.5 w-full rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#4CAF50] transition-all duration-300"
-                      style={{width: `${pct}%`}}
+                      className="h-full w-full rounded-full bg-[#4CAF50] transition-transform duration-300 ease-out"
+                      style={{
+                        transform: `translate3d(${pct - 100}%, 0, 0) translateZ(0)`,
+                        willChange: 'transform',
+                      }}
                     />
                   </div>
                   <p className="text-xs text-[#E87A3E] font-bold font-mono-num">

@@ -146,7 +146,7 @@ export const ChestModal: React.FC<ChestModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#4A2E1B]/55 sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[#4A2E1B]/60 sm:p-4"
     >
       <motion.div
         initial={{opacity: 0, y: 20}}
@@ -178,6 +178,7 @@ export const ChestModal: React.FC<ChestModalProps> = ({
                 initial={{scale: 0.2, opacity: 1}}
                 animate={{scale: 2.2, opacity: 0}}
                 transition={{duration: 0.55, ease: 'easeOut'}}
+                style={{willChange: 'transform, opacity', transform: 'translateZ(0)'}}
                 className="absolute top-16 w-36 h-36 rounded-full bg-[#FDE047]/65 border-4 border-[#4A2E1B] pointer-events-none"
               />
             )}
@@ -193,8 +194,11 @@ export const ChestModal: React.FC<ChestModalProps> = ({
             </div>
             <div className="h-2.5 w-full rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B] overflow-hidden">
               <div
-                className="h-full bg-[#4CAF50] rounded-full transition-all duration-300"
-                style={{width: `${(progressMod / 5) * 100}%`}}
+                className="h-full w-full bg-[#4CAF50] rounded-full transition-transform duration-300 ease-out"
+                style={{
+                  transform: `translate3d(${(progressMod / 5) * 100 - 100}%, 0, 0) translateZ(0)`,
+                  willChange: 'transform',
+                }}
               />
             </div>
           </div>

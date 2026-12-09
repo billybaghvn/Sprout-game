@@ -151,7 +151,7 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
   };
 
   return (
-    <div className="relative min-h-[100dvh] w-full flex flex-col bg-[#FFF8E7] text-[#4A2E1B] overflow-x-hidden">
+    <div className="relative z-0 isolate min-h-[100dvh] w-full flex flex-col bg-[#FFF8E7] text-[#4A2E1B] overflow-x-hidden">
       <CozyBackdrop variant="sanctuary" />
 
       {/* Top Bar */}
@@ -253,9 +253,10 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
                 </div>
                 <div className="h-3 w-full rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#4CAF50] transition-all duration-300"
+                    className="h-full w-full rounded-full bg-[#4CAF50] transition-transform duration-300 ease-out"
                     style={{
-                      width: `${bond.isMax ? 100 : Math.round((bond.currentInLevel / bond.neededForNext) * 100)}%`,
+                      transform: `translate3d(${(bond.isMax ? 100 : Math.round((bond.currentInLevel / bond.neededForNext) * 100)) - 100}%, 0, 0) translateZ(0)`,
+                      willChange: 'transform',
                     }}
                   />
                 </div>

@@ -295,12 +295,12 @@ export const CozyBackdrop: React.FC<CozyBackdropProps> = React.memo(
 
         {/* Crisp 2D vector particles (no blur) */}
         {showParticles && (
-          <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div className="absolute inset-0 overflow-hidden gpu-layer" aria-hidden="true">
             {PARTICLE_SPOTS.map((p, idx) => (
               <svg
                 key={idx}
                 viewBox="0 0 24 24"
-                className="absolute w-5 h-5 animate-firefly"
+                className="absolute w-5 h-5 animate-firefly gpu-layer"
                 style={{top: p.top, left: p.left, animationDelay: p.delay}}
               >
                 {p.kind === 'leaf' ? (

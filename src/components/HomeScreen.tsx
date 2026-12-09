@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   Award,
   Check,
@@ -26,11 +26,15 @@ import {t} from '../data/i18n';
 import {CritterId, DecorItemId, DecorZone, PlayerSaveData} from '../types/game';
 import {soundEngine} from '../utils/audio';
 import {getHighestCompletedLevel, getTotalStars} from '../utils/storage';
+import {COZY_MILESTONES} from './CozyMilestonesModal';
 import {DecorItemSvg} from './DecorItemSvg';
 import {LoftRoomScene} from './LoftRoomScene';
+import {MiniMusicPlayer} from './MiniMusicPlayer';
 
 interface HomeScreenProps {
   save: PlayerSaveData;
+  pendingCoinBurst?: number | null;
+  onConsumePendingCoinBurst?: (walletRect: {x: number; y: number}) => void;
   onPlayNextLevel: (levelId: number) => void;
   onPlayEndless: () => void;
   onOpenSanctuary: () => void;
@@ -39,6 +43,10 @@ interface HomeScreenProps {
   onOpenShop: () => void;
   onOpenChest: () => void;
   onOpenAccount: () => void;
+  onOpenCozyMilestones: () => void;
+  onOpenMusicBox: () => void;
+  onToggleMusic: () => void;
+  onNextBgmTrack: () => void;
   onToggleSound: () => void;
   onCritterTapped: (id: CritterId) => void;
   onPlaceDecor: (id: DecorItemId) => void;
@@ -49,6 +57,8 @@ interface HomeScreenProps {
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   save,
+  pendingCoinBurst,
+  onConsumePendingCoinBurst,
   onPlayNextLevel,
   onPlayEndless,
   onOpenSanctuary,
@@ -57,6 +67,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenShop,
   onOpenChest,
   onOpenAccount,
+  onOpenCozyMilestones,
+  onOpenMusicBox,
+  onToggleMusic,
+  onNextBgmTrack,
   onToggleSound,
   onCritterTapped,
   onPlaceDecor,
@@ -65,6 +79,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onBuyDecor,
 }) => {
   const lang = save.language;
+  const coinWalletRef = useRef<HTMLSpanElement | null>(null);
   const [speech, setSpeech] = useState<string | null>(null);
   const [isDecorating, setIsDecorating] = useState(false);
   const [selectedDecorId, setSelectedDecorId] = useState<DecorItemId | null>(null);
@@ -76,6 +91,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const totalStars = getTotalStars(save);
   const cozyScore = useMemo(() => calculateCozyScore(save.placedDecor), [save.placedDecor]);
   const cozyPct = Math.min(100, Math.round((cozyScore / COZY_GOAL) * 100));
+  const claimableCozyCount = useMemo(
+    () =>
+      COZY_MILESTONES.filter(
+        (m) => cozyScore >= m.points && !save.claimedCozyMilestones.includes(m.points)
+      ).length,
+    [cozyScore, save.claimedCozyMilestones]
+  );
+
+  useEffect(() => {
+    if (!pendingCoinBurst || !onConsumePendingCoinBurst) return;
+    const timer = window.setTimeout(() => {
+      const rect = coinWalletRef.current?.getBoundingClientRect();
+      const target = rect
+        ? {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2}
+        : {x: 42, y: 26};
+      onConsumePendingCoinBurst(target);
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [pendingCoinBurst, onConsumePendingCoinBurst]);
 
   const claimableQuests = save.dailyQuests.filter(
     (q) => !q.claimed && q.progress >= q.target
@@ -155,7 +189,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       >
         {/* Left: Dew Coins & Stars */}
         <div className="flex items-center gap-1 shrink-0">
-          <span className="inline-flex items-center gap-1 bg-[#FDE8E1] border-2 border-[#4A2E1B] rounded-lg px-1.5 py-1 text-[11px] font-mono-num font-extrabold leading-none">
+          <span
+            ref={coinWalletRef}
+            className="inline-flex items-center gap-1 bg-[#FDE8E1] border-2 border-[#4A2E1B] rounded-lg px-1.5 py-1 text-[11px] font-mono-num font-extrabold leading-none"
+          >
             <Coins className="w-3.5 h-3.5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
             <span>{save.dewCoins}</span>
           </span>
@@ -189,15 +226,33 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </h1>
           </div>
 
-          <div className="relative w-full max-w-[154px] sm:max-w-[200px] h-4 rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B] overflow-hidden mt-0.5">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#FDE047] to-[#E87A3E] transition-all duration-300"
-              style={{width: `${cozyPct}%`}}
-            />
-            <span className="absolute inset-0 flex items-center justify-center font-mono-num text-[9.5px] font-extrabold text-[#4A2E1B] leading-none">
-              {t(lang, 'cozyLabel')} {cozyScore} / {COZY_GOAL}
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playTap();
+              onOpenCozyMilestones();
+            }}
+            aria-label={t(lang, 'cozyMilestonesTitle')}
+            className="relative w-full max-w-[154px] sm:max-w-[200px] h-4.5 rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B] overflow-visible mt-0.5 cursor-pointer hover:brightness-95 active:scale-[0.98] transition-transform"
+          >
+            <div className="relative w-full h-full rounded-full overflow-hidden">
+              <div
+                className="h-full w-full rounded-full bg-gradient-to-r from-[#FDE047] to-[#E87A3E] transition-transform duration-300 ease-out"
+                style={{
+                  transform: `translate3d(${cozyPct - 100}%, 0, 0) translateZ(0)`,
+                  willChange: 'transform',
+                }}
+              />
+              <span className="absolute inset-0 flex items-center justify-center font-mono-num text-[9.5px] font-extrabold text-[#4A2E1B] leading-none">
+                {t(lang, 'cozyLabel')} {cozyScore} / {COZY_GOAL}
+              </span>
+            </div>
+            {claimableCozyCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#E85D4A] border-2 border-[#4A2E1B] text-[#FFFDF5] font-mono-num text-[9px] font-bold flex items-center justify-center animate-bounce">
+                {claimableCozyCount}
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Right: Audio & Settings */}
@@ -226,8 +281,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       </header>
 
-      {/* EXPANSIVE 2-PLANE LOFT ROOM (42% Wall + 58% Wood Floor) */}
-      <main className="relative flex-1 min-h-0 w-full overflow-hidden">
+      {/* EXPANSIVE 2-PLANE LOFT ROOM (42% Wall + 58% Wood Floor) — isolated stacking context */}
+      <main className="relative z-0 isolate flex-1 min-h-0 w-full overflow-hidden">
         <LoftRoomScene
           save={save}
           isDecorating={isDecorating}
@@ -284,6 +339,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         )}
 
+        {/* Top-Right Compact Mini Music Player Pill (Hidden in Decorate Mode) */}
+        {!isDecorating && (
+          <div className="absolute right-2.5 sm:right-4 top-3 z-30">
+            <MiniMusicPlayer
+              language={lang}
+              bgmTrack={save.bgmTrack}
+              musicEnabled={save.musicEnabled}
+              onToggleMusic={onToggleMusic}
+              onNextTrack={onNextBgmTrack}
+              onOpenMusicBox={onOpenMusicBox}
+            />
+          </div>
+        )}
+
         {/* Floating Speech Bubble on Pet Tap */}
         <AnimatePresence>
           {speech && !isDecorating && (
@@ -293,7 +362,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               animate={{opacity: 1, y: 0, scale: 1}}
               exit={{opacity: 0, y: -6, scale: 0.94}}
               transition={{duration: 0.16}}
-              className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-40 max-w-[70%] rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] text-[#4A2E1B] px-3.5 py-1.5 text-xs sm:text-sm font-bold text-center"
+              className="pointer-events-none absolute top-14 sm:top-3 left-1/2 -translate-x-1/2 z-40 max-w-[74%] sm:max-w-[52%] rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] text-[#4A2E1B] px-3.5 py-1.5 text-xs sm:text-sm font-bold text-center"
             >
               {speech}
             </motion.div>
@@ -464,7 +533,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => handleTrayItemClick(item.id)}
-                    className={`w-[88px] shrink-0 rounded-xl border-[2.5px] border-[#4A2E1B] p-1.5 flex flex-col items-center justify-between gap-1 cursor-pointer transition-transform active:scale-95 ${
+                    className={`w-[92px] shrink-0 rounded-xl border-[2.5px] border-[#4A2E1B] p-1.5 flex flex-col items-center justify-between gap-1 cursor-pointer transition-transform active:scale-95 ${
                       isSelected
                         ? 'bg-[#FFF4CC] ring-2 ring-[#E87A3E]'
                         : placed
@@ -477,7 +546,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <div className="w-10 h-10 flex items-center justify-center">
                       <DecorItemSvg id={item.id} />
                     </div>
-                    <span className="text-[10px] font-bold text-[#4A2E1B] leading-tight text-center truncate w-full">
+                    <span className="text-[10px] font-bold text-[#4A2E1B] leading-[1.15] text-center line-clamp-2 w-full min-h-[23px] flex items-center justify-center break-words">
                       {item.name[lang]}
                     </span>
                     <div className="w-full flex items-center justify-between gap-1 text-[9.5px] font-mono-num font-extrabold">

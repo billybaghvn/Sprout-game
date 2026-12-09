@@ -2,17 +2,19 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {AccountModal} from './components/AccountModal';
 import {AchievementsModal} from './components/AchievementsModal';
 import {ChestModal, ChestRewardResult} from './components/ChestModal';
+import {COZY_MILESTONES, CozyMilestonesModal} from './components/CozyMilestonesModal';
 import {DailyQuestsModal} from './components/DailyQuestsModal';
 import {FlyingRewardsOverlay, RewardBurst} from './components/FlyingRewardsOverlay';
 import {HomeScreen} from './components/HomeScreen';
 import {LevelSelectScreen} from './components/LevelSelectScreen';
 import {LOGIN_STREAK_REWARDS, LoginStreakModal} from './components/LoginStreakModal';
 import {Match3Screen} from './components/Match3Screen';
+import {MusicBoxModal} from './components/MusicBoxModal';
 import {OfflineIndicator} from './components/PWAInstallButton';
 import {SanctuaryScreen} from './components/SanctuaryScreen';
 import {ShopModal} from './components/ShopModal';
 import {getBondLevelFromXp} from './data/creatures';
-import {clampDecorCoords, getDecorItemById} from './data/decorItems';
+import {calculateCozyScore, clampDecorCoords, getDecorItemById} from './data/decorItems';
 import {ACHIEVEMENTS} from './data/shopAndAchievements';
 import {
   AccessoryId,
@@ -47,14 +49,25 @@ export default function App() {
   const [showShopModal, setShowShopModal] = useState(false);
   const [showChestModal, setShowChestModal] = useState(false);
   const [showLoginStreakModal, setShowLoginStreakModal] = useState(false);
+  const [showCozyModal, setShowCozyModal] = useState(false);
+  const [showMusicBoxModal, setShowMusicBoxModal] = useState(false);
+  const [pendingCoinBurst, setPendingCoinBurst] = useState<number | null>(null);
   const [rewardBursts, setRewardBursts] = useState<RewardBurst[]>([]);
   const burstIdRef = useRef(0);
 
   const triggerRewardBurst = useCallback(
-    (originX: number, originY: number, kind: 'coins' | 'treats' | 'mixed') => {
+    (
+      originX: number,
+      originY: number,
+      kind: 'coins' | 'treats' | 'mixed',
+      target?: {x: number; y: number}
+    ) => {
       burstIdRef.current += 1;
       const bid = burstIdRef.current;
-      setRewardBursts((prev) => [...prev.slice(-4), {id: bid, originX, originY, kind}]);
+      setRewardBursts((prev) => [
+        ...prev.slice(-4),
+        {id: bid, originX, originY, kind, targetX: target?.x, targetY: target?.y},
+      ]);
       window.setTimeout(() => {
         setRewardBursts((prev) => prev.filter((b) => b.id !== bid));
       }, 1100);
@@ -69,11 +82,21 @@ export default function App() {
       sfxVolume: save.sfxVolume,
       musicVolume: save.musicVolume,
       bgmTrack: save.bgmTrack,
+      autoNextBgm: save.autoNextBgm,
+      bgmShuffle: save.bgmShuffle,
+      bgmRepeatOne: save.bgmRepeatOne,
       hapticsEnabled: save.hapticsEnabled,
     });
     document.documentElement.lang = save.language;
     persistSaveToLocalStorage(save);
   }, [save]);
+
+  useEffect(() => {
+    soundEngine.setOnTrackAutoChange((nextTrack) => {
+      setSave((prev) => (prev.bgmTrack === nextTrack ? prev : {...prev, bgmTrack: nextTrack}));
+    });
+    return () => soundEngine.setOnTrackAutoChange(null);
+  }, []);
 
   // Auto-start BGM on first user gesture anywhere in the app
   useEffect(() => {
@@ -630,6 +653,52 @@ export default function App() {
     setSave(restored);
   }, []);
 
+  const handleClaimCozyMilestone = useCallback(
+    (points: number, origin?: {x: number; y: number}) => {
+      const milestone = COZY_MILESTONES.find((m) => m.points === points);
+      if (!milestone) return;
+      const currentCozy = calculateCozyScore(save.placedDecor);
+      if (currentCozy < points || save.claimedCozyMilestones.includes(points)) return;
+
+      soundEngine.playCoinGain();
+      if (typeof window !== 'undefined') {
+        const ox = origin?.x ?? window.innerWidth * 0.5;
+        const oy = origin?.y ?? window.innerHeight * 0.5;
+        triggerRewardBurst(ox, oy, 'coins', {x: 42, y: 26});
+      }
+
+      updateSave((prev) => {
+        if (prev.claimedCozyMilestones.includes(points)) return prev;
+        if (calculateCozyScore(prev.placedDecor) < points) return prev;
+        return {
+          ...prev,
+          dewCoins: prev.dewCoins + milestone.coins,
+          claimedCozyMilestones: [...prev.claimedCozyMilestones, points],
+        };
+      });
+    },
+    [save.claimedCozyMilestones, save.placedDecor, triggerRewardBurst, updateSave]
+  );
+
+  const handleConsumePendingCoinBurst = useCallback(
+    (walletRect: {x: number; y: number}) => {
+      setPendingCoinBurst((amount) => {
+        if (!amount || amount <= 0) return null;
+        if (typeof window !== 'undefined') {
+          soundEngine.playCoinGain();
+          triggerRewardBurst(
+            window.innerWidth * 0.5,
+            window.innerHeight * 0.58,
+            'coins',
+            walletRect
+          );
+        }
+        return null;
+      });
+    },
+    [triggerRewardBurst]
+  );
+
   const startCampaignLevel = useCallback((id: number) => {
     soundEngine.playTap();
     setPlayMode('campaign');
@@ -648,6 +717,8 @@ export default function App() {
       {screen === 'home' && (
         <HomeScreen
           save={save}
+          pendingCoinBurst={pendingCoinBurst}
+          onConsumePendingCoinBurst={handleConsumePendingCoinBurst}
           onPlayNextLevel={startCampaignLevel}
           onPlayEndless={startEndless}
           onOpenSanctuary={() => {
@@ -673,6 +744,24 @@ export default function App() {
           onOpenAccount={() => {
             soundEngine.playTap();
             setShowAccountModal(true);
+          }}
+          onOpenCozyMilestones={() => setShowCozyModal(true)}
+          onOpenMusicBox={() => setShowMusicBoxModal(true)}
+          onToggleMusic={() => {
+            setSave((prev) => {
+              const nextEnabled = !prev.musicEnabled;
+              if (nextEnabled) {
+                soundEngine.musicEnabled = true;
+                soundEngine.unlockAndStartMusic();
+              }
+              return {...prev, musicEnabled: nextEnabled};
+            });
+          }}
+          onNextBgmTrack={() => {
+            const nextTrack = soundEngine.pickNextTrack(1);
+            soundEngine.musicEnabled = true;
+            soundEngine.unlockAndStartMusic();
+            setSave((prev) => ({...prev, bgmTrack: nextTrack, musicEnabled: true}));
           }}
           onToggleSound={() => {
             updateSave((prev) => ({...prev, soundEnabled: !prev.soundEnabled}));
@@ -719,8 +808,11 @@ export default function App() {
           save={save}
           mode={playMode}
           levelId={activeLevelId}
-          onExitHome={() => {
+          onExitHome={(earnedCoins?: number) => {
             soundEngine.playTap();
+            if (earnedCoins && earnedCoins > 0) {
+              setPendingCoinBurst(earnedCoins);
+            }
             setScreen('home');
           }}
           onOpenSanctuary={() => {
@@ -769,7 +861,18 @@ export default function App() {
           onEquipAccessory={handleEquipAccessory}
           onBuyDecor={handleBuyDecor}
           onUpdateBgTuning={(patch) => updateSave((prev) => ({...prev, ...patch}))}
+          onEquipCompanion={handleSelectHomeCompanion}
           onHatchEgg={handleHatchEgg}
+        />
+      )}
+
+      {showCozyModal && (
+        <CozyMilestonesModal
+          language={save.language}
+          cozyScore={calculateCozyScore(save.placedDecor)}
+          claimedMilestones={save.claimedCozyMilestones}
+          onClaim={handleClaimCozyMilestone}
+          onClose={() => setShowCozyModal(false)}
         />
       )}
 
@@ -795,8 +898,17 @@ export default function App() {
           save={save}
           onClose={() => setShowAccountModal(false)}
           onUpdateSettings={(patch) => updateSave((prev) => ({...prev, ...patch}))}
+          onOpenMusicBox={() => setShowMusicBoxModal(true)}
           onExportBackup={handleExportBackup}
           onRestoreBackup={handleRestoreBackup}
+        />
+      )}
+
+      {showMusicBoxModal && (
+        <MusicBoxModal
+          save={save}
+          onUpdateSettings={(patch) => updateSave((prev) => ({...prev, ...patch}))}
+          onClose={() => setShowMusicBoxModal(false)}
         />
       )}
 

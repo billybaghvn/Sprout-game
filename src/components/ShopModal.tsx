@@ -1,8 +1,11 @@
 import React, {useState} from 'react';
+import {createPortal} from 'react-dom';
 import {
   Check,
   Coins,
   Egg,
+  Heart,
+  Home,
   Image as ImageIcon,
   Palette,
   Shirt,
@@ -38,6 +41,7 @@ interface ShopModalProps {
   onEquipAccessory: (accId: AccessoryId) => void;
   onBuyDecor: (decorId: DecorItemId, price: number) => boolean;
   onUpdateBgTuning: (patch: {backgroundDim?: number; showAmbientParticles?: boolean}) => void;
+  onEquipCompanion: (id: CritterId) => void;
   onHatchEgg: (egg: EggItem) => {
     success: boolean;
     critterId?: CritterId;
@@ -52,6 +56,11 @@ interface HatchCeremonyState {
   tapsLeft: number;
   revealed: boolean;
 }
+
+const HATCH_CONFETTI_COLORS = ['#FDE047', '#E87A3E', '#4CAF50', '#F472B6', '#38BDF8', '#A78BFA'];
+
+const GPU_TRANSFORM_TEMPLATE = (_: unknown, generated: string) =>
+  generated && generated !== 'none' ? `${generated} translateZ(0)` : 'translateZ(0)';
 
 const EggSvg: React.FC<{
   egg: EggItem;
@@ -120,6 +129,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   onEquipAccessory,
   onBuyDecor,
   onUpdateBgTuning,
+  onEquipCompanion,
   onHatchEgg,
 }) => {
   const lang = save.language;
@@ -161,12 +171,14 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
   const handleTapHatchingEgg = () => {
     if (!ceremony || ceremony.revealed) return;
+    const crackStep = 3 - ceremony.tapsLeft;
+    soundEngine.playEggKnock(crackStep);
     if (ceremony.tapsLeft > 1) {
-      soundEngine.playTap();
-      setCeremony({...ceremony, tapsLeft: ceremony.tapsLeft - 1});
+      setCeremony((prev) => (prev ? {...prev, tapsLeft: prev.tapsLeft - 1} : prev));
     } else {
+      soundEngine.playRainbowBurst();
       soundEngine.playVictory();
-      setCeremony({...ceremony, tapsLeft: 0, revealed: true});
+      setCeremony((prev) => (prev ? {...prev, tapsLeft: 0, revealed: true} : prev));
     }
   };
 
@@ -174,7 +186,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#4A2E1B]/55 sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[#4A2E1B]/60 sm:p-4"
     >
       <motion.div
         initial={{opacity: 0, y: 20}}
@@ -183,7 +195,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
         className="relative w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-[24px] sm:rounded-[24px] bg-[#FFF8E7] border-[3px] border-[#4A2E1B] text-[#4A2E1B] shadow-[0_6px_0_#4A2E1B] pb-safe"
       >
         {/* Header */}
-        <div className="sticky top-0 z-20 bg-[#E8C59E] border-b-[3px] border-[#4A2E1B] px-6 py-4 space-y-3">
+        <div className="sticky top-0 z-20 bg-[#E8C59E] border-b-[3px] border-[#4A2E1B] px-3 sm:px-6 py-3.5 sm:py-4 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="font-display text-xl font-bold truncate text-[#4A2E1B]">{t(lang, 'shopTitle')}</h2>
@@ -210,50 +222,50 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             <button
               type="button"
               onClick={() => setTab('decor')}
-              className={`min-h-[38px] px-1 rounded-xl text-[10px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+              className={`min-h-[38px] px-1 rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                 tab === 'decor'
                   ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
                   : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
               }`}
             >
               <Palette className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
-              <span className="truncate">{t(lang, 'tabDecor')}</span>
+              <span>{t(lang, 'tabDecor')}</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('backgrounds')}
-              className={`min-h-[38px] px-1 rounded-xl text-[10px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+              className={`min-h-[38px] px-1 rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                 tab === 'backgrounds'
                   ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
                   : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
               }`}
             >
               <ImageIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
-              <span className="truncate">{t(lang, 'tabBackgrounds')}</span>
+              <span>{t(lang, 'tabBackgrounds')}</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('wardrobe')}
-              className={`min-h-[38px] px-1 rounded-xl text-[10px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+              className={`min-h-[38px] px-1 rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                 tab === 'wardrobe'
                   ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
                   : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
               }`}
             >
               <Shirt className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
-              <span className="truncate">{t(lang, 'tabWardrobe')}</span>
+              <span>{t(lang, 'tabWardrobe')}</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('eggs')}
-              className={`min-h-[38px] px-1 rounded-xl text-[10px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+              className={`min-h-[38px] px-1 rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                 tab === 'eggs'
                   ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
                   : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
               }`}
             >
               <Egg className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
-              <span className="truncate">{t(lang, 'tabEggs')}</span>
+              <span>{t(lang, 'tabEggs')}</span>
             </button>
           </div>
         </div>
@@ -603,98 +615,242 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             </div>
           </div>
         )}
+      </motion.div>
 
-        {/* Interactive Egg Hatching Overlay Ceremony */}
-        <AnimatePresence>
-          {ceremony && (
-            <motion.div
-              initial={{opacity: 0}}
-              animate={{opacity: 1}}
-              exit={{opacity: 0}}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A2E1B]/65 p-4"
-            >
+      {/* Interactive Egg Hatching Overlay Ceremony (Portaled & centered in viewport) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {ceremony && (
               <motion.div
-                initial={{scale: 0.92, opacity: 0}}
-                animate={{scale: 1, opacity: 1}}
-                className="cozy-card w-full max-w-sm bg-[#FFF8E7] p-6 text-center space-y-4"
+                initial={{opacity: 0}}
+                animate={{opacity: 1}}
+                exit={{opacity: 0}}
+                style={{alignItems: 'center', justifyContent: 'center'}}
+                className="fixed inset-0 z-[150] flex items-center justify-center bg-[#4A2E1B]/70 p-4"
               >
-                {!ceremony.revealed ? (
-                  <>
-                    <h3 className="font-display text-xl font-bold text-[#4A2E1B]">
-                      {ceremony.egg.name[lang]}
-                    </h3>
-                    <p className="text-xs font-semibold text-[#755038]">{t(lang, 'hatchTapHint')}</p>
-
-                    <div className="py-4 flex justify-center">
-                      <motion.button
-                        type="button"
-                        onClick={handleTapHatchingEgg}
-                        key={ceremony.tapsLeft}
-                        initial={{rotate: -12, scale: 1.08}}
-                        animate={{
-                          rotate: [0, -10, 10, -6, 6, 0],
-                          scale: [1, 1.05, 0.96, 1],
-                        }}
-                        whileTap={{scale: 0.9}}
-                        transition={{duration: 0.4}}
-                        className="cursor-pointer focus:outline-none"
-                      >
-                        <EggSvg egg={ceremony.egg} cracks={3 - ceremony.tapsLeft} size={135} />
-                      </motion.button>
-                    </div>
-
-                    <p className="font-mono-num text-sm font-bold text-[#E87A3E]">
-                      {t(lang, 'hatchRemaining')}: {ceremony.tapsLeft}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <motion.div
-                      initial={{scale: 0.5, opacity: 0}}
-                      animate={{scale: 1, opacity: 1}}
-                      transition={{type: 'spring', stiffness: 320, damping: 18}}
-                      className="flex flex-col items-center space-y-2"
-                    >
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#4A2E1B] bg-[#FFF4CC] border-2 border-[#4A2E1B] px-3 py-1 rounded-xl">
-                        <Sparkles className="w-4 h-4 text-[#E87A3E]" strokeWidth={2.5} />
-                        {ceremony.isNew
-                          ? t(lang, 'hatchedNewTitle')
-                          : t(lang, 'hatchedDuplicateTitle')}
-                      </span>
-
-                      <CritterPuppet
-                        id={ceremony.critterId}
-                        reaction="superDance"
-                        size={175}
-                      />
-
-                      <h3 className="font-display text-2xl font-bold text-[#4A2E1B]">
-                        {getCritterById(ceremony.critterId).name[lang]}
+                <motion.div
+                  initial={{scale: 0.92, opacity: 0}}
+                  animate={{scale: 1, opacity: 1}}
+                  transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                  style={{
+                    margin: 'auto',
+                    maxHeight: '90vh',
+                    overflowY: 'auto',
+                    willChange: 'transform, opacity',
+                  }}
+                  className="relative m-auto cozy-card w-full max-w-sm max-h-[90vh] overflow-y-auto overflow-x-hidden bg-[#FFF8E7] p-5 sm:p-6 text-center space-y-3.5"
+                >
+                  {!ceremony.revealed ? (
+                    <>
+                      <h3 className="font-display text-xl font-bold text-[#4A2E1B] pt-1">
+                        {ceremony.egg.name[lang]}
                       </h3>
                       <p className="text-xs font-semibold text-[#755038]">
-                        {getCritterById(ceremony.critterId).title[lang]}
+                        {t(lang, 'hatchTapHint')}
                       </p>
-                      {!ceremony.isNew && (
-                        <p className="text-xs font-bold text-[#245A27] pt-1">
-                          {t(lang, 'hatchedDuplicateBonus')}
-                        </p>
-                      )}
-                    </motion.div>
 
-                    <button
-                      type="button"
-                      onClick={() => setCeremony(null)}
-                      className="cozy-btn w-full min-h-[48px] bg-[#4CAF50] text-[#FFFDF5] font-bold text-sm hover:bg-[#3F9A43] cursor-pointer"
-                    >
-                      {t(lang, 'awesomeBtn')}
-                    </button>
-                  </>
-                )}
+                      <div className="py-4 flex justify-center relative">
+                        <motion.div
+                          animate={{scale: [0.92, 1.12, 0.92], opacity: [0.35, 0.7, 0.35]}}
+                          transition={{duration: 1.5, repeat: Infinity, ease: 'easeInOut'}}
+                          transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                          style={{
+                            backgroundColor: ceremony.egg.glowColor,
+                            willChange: 'transform, opacity',
+                          }}
+                          className="absolute inset-0 m-auto w-36 h-36 rounded-full pointer-events-none"
+                        />
+                        <motion.button
+                          type="button"
+                          onClick={handleTapHatchingEgg}
+                          animate={{
+                            rotate: [-2.5, 2.5, -2.5],
+                            y: [0, -2, 0],
+                          }}
+                          transition={{duration: 1.8, repeat: Infinity, ease: 'easeInOut'}}
+                          whileTap={{scale: 0.88}}
+                          transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                          style={{willChange: 'transform'}}
+                          className="relative z-10 cursor-pointer focus:outline-none p-2 select-none"
+                        >
+                          <motion.div
+                            key={ceremony.tapsLeft}
+                            initial={
+                              ceremony.tapsLeft < 3
+                                ? {scale: 1.18, rotate: -16, y: -10}
+                                : false
+                            }
+                            animate={
+                              ceremony.tapsLeft < 3
+                                ? {
+                                    rotate: [-16, 16, -12, 10, -5, 0],
+                                    scale: [1.18, 0.88, 1.1, 0.95, 1],
+                                    y: [-10, 4, -8, 2, 0],
+                                  }
+                                : {rotate: 0, scale: 1, y: 0}
+                            }
+                            transition={{duration: 0.45, ease: 'easeOut'}}
+                            transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                            style={{willChange: 'transform'}}
+                          >
+                            <EggSvg
+                              egg={ceremony.egg}
+                              cracks={3 - ceremony.tapsLeft}
+                              size={130}
+                            />
+                          </motion.div>
+                        </motion.button>
+                      </div>
+
+                      <div className="flex items-center justify-center gap-2">
+                        {[0, 1, 2].map((idx) => {
+                          const cracked = idx < 3 - ceremony.tapsLeft;
+                          return (
+                            <span
+                              key={idx}
+                              className={`w-3 h-3 rounded-full border-2 border-[#4A2E1B] transition-colors ${
+                                cracked ? 'bg-[#E87A3E]' : 'bg-[#F5ECD3]'
+                              }`}
+                            />
+                          );
+                        })}
+                      </div>
+
+                      <p className="font-mono-num text-sm font-bold text-[#E87A3E]">
+                        {t(lang, 'hatchRemaining')}: {ceremony.tapsLeft}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      {/* Confetti Burst Particles */}
+                      <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-[18px] gpu-layer">
+                        {Array.from({length: 18}).map((_, idx) => {
+                          const angle = (idx / 18) * Math.PI * 2;
+                          const dist = 85 + (idx % 3) * 35;
+                          const tx = Math.cos(angle) * dist;
+                          const ty = Math.sin(angle) * dist - 10;
+                          return (
+                            <motion.span
+                              key={idx}
+                              initial={{x: 0, y: 0, scale: 0.3, opacity: 1, rotate: 0}}
+                              animate={{
+                                x: tx,
+                                y: ty,
+                                scale: [0.6, 1.2, 0.8],
+                                opacity: [1, 1, 0],
+                                rotate: idx * 45,
+                              }}
+                              transition={{duration: 1.05, ease: 'easeOut'}}
+                              transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                              style={{
+                                backgroundColor:
+                                  HATCH_CONFETTI_COLORS[idx % HATCH_CONFETTI_COLORS.length],
+                                left: '50%',
+                                top: '44%',
+                                willChange: 'transform, opacity',
+                              }}
+                              className="absolute w-3 h-2 rounded-sm border border-[#4A2E1B]"
+                            />
+                          );
+                        })}
+                      </div>
+
+                      <motion.div
+                        initial={{scale: 0.45, opacity: 0}}
+                        animate={{scale: 1, opacity: 1}}
+                        transition={{type: 'spring', stiffness: 320, damping: 17}}
+                        transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                        style={{willChange: 'transform, opacity'}}
+                        className="relative z-10 flex flex-col items-center space-y-2 pt-1"
+                      >
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#4A2E1B] bg-[#FFF4CC] border-2 border-[#4A2E1B] px-3 py-1 rounded-xl">
+                          <Sparkles className="w-4 h-4 text-[#E87A3E]" strokeWidth={2.5} />
+                          {ceremony.isNew
+                            ? t(lang, 'hatchedNewTitle')
+                            : t(lang, 'hatchedDuplicateTitle')}
+                        </span>
+
+                        <div className="relative flex items-center justify-center pt-4 pb-1 my-1">
+                          {/* Sunburst Rays Behind Hatched Pet */}
+                          <svg
+                            viewBox="0 0 200 200"
+                            className="absolute w-44 h-44 animate-sunburst pointer-events-none opacity-85"
+                            aria-hidden="true"
+                          >
+                            {Array.from({length: 12}).map((_, i) => (
+                              <polygon
+                                key={i}
+                                points="100,100 91,8 109,8"
+                                fill="#FDE047"
+                                opacity={i % 2 === 0 ? 0.55 : 0.3}
+                                transform={`rotate(${i * 30} 100 100)`}
+                              />
+                            ))}
+                          </svg>
+                          <CritterPuppet
+                            id={ceremony.critterId}
+                            reaction="superDance"
+                            size={146}
+                          />
+                        </div>
+
+                        <h3 className="font-display text-2xl font-bold text-[#4A2E1B]">
+                          {getCritterById(ceremony.critterId).name[lang]}
+                        </h3>
+                        <p className="text-xs font-semibold text-[#755038]">
+                          {getCritterById(ceremony.critterId).title[lang]}
+                        </p>
+                        {!ceremony.isNew && (
+                          <p className="text-xs font-bold text-[#245A27] pt-1">
+                            {t(lang, 'hatchedDuplicateBonus')}
+                          </p>
+                        )}
+                      </motion.div>
+
+                      <div className="relative z-10 grid grid-cols-2 gap-2.5 pt-1">
+                        <button
+                          type="button"
+                          disabled={save.activeCompanionId === ceremony.critterId}
+                          onClick={() => {
+                            soundEngine.playSpecialCreate();
+                            onEquipCompanion(ceremony.critterId);
+                          }}
+                          className={`min-h-[46px] px-3 rounded-xl font-bold text-xs inline-flex items-center justify-center gap-1.5 ${
+                            save.activeCompanionId === ceremony.critterId
+                              ? 'bg-[#E4F5E1] text-[#245A27] border-2 border-[#4A2E1B] cursor-default'
+                              : 'cozy-btn-sm bg-[#E87A3E] text-[#FFFDF5] hover:bg-[#D6692F] cursor-pointer'
+                          }`}
+                        >
+                          <Heart className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+                          <span>
+                            {save.activeCompanionId === ceremony.critterId
+                              ? t(lang, 'equippedCompanionBtn')
+                              : t(lang, 'equipCompanionBtn')}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playTap();
+                            setCeremony(null);
+                            onClose();
+                          }}
+                          className="cozy-btn-sm min-h-[46px] px-3 bg-[#4CAF50] text-[#FFFDF5] font-bold text-xs inline-flex items-center justify-center gap-1.5 hover:bg-[#3F9A43] cursor-pointer"
+                        >
+                          <Home className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+                          <span>{t(lang, 'backToGardenBtn')}</span>
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </motion.div>
               </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </div>
   );
 };

@@ -115,7 +115,10 @@ export function createInitialSaveData(): PlayerSaveData {
     musicEnabled: true,
     musicVolume: 0.55,
     sfxVolume: 0.8,
-    bgmTrack: 'morning_acorn',
+    bgmTrack: 'sunbeam_loft',
+    autoNextBgm: true,
+    bgmShuffle: false,
+    bgmRepeatOne: false,
     hapticsEnabled: true,
     highGraphics: true,
     treats: 5,
@@ -146,6 +149,7 @@ export function createInitialSaveData(): PlayerSaveData {
     claimedAchievements: [],
     ownedDecor: [...STARTER_OWNED_DECOR],
     placedDecor: STARTER_PLACED_DECOR.map((item) => ({...item})),
+    claimedCozyMilestones: [],
   };
 }
 
@@ -268,9 +272,22 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
       ? raw.boardBackgroundId
       : 'twilight_default';
 
-  const validTracks: BgmTrackId[] = ['morning_acorn', 'cozy_desk', 'rainy_grove'];
-  const bgmTrack: BgmTrackId =
-    raw.bgmTrack && validTracks.includes(raw.bgmTrack) ? raw.bgmTrack : 'morning_acorn';
+  const validTracks: BgmTrackId[] = [
+    'music_box_nap',
+    'sunbeam_loft',
+    'rainy_window',
+    'acorn_waltz',
+    'starlight_lullaby',
+  ];
+  const legacyTrackMap: Record<string, BgmTrackId> = {
+    morning_acorn: 'sunbeam_loft',
+    cozy_desk: 'starlight_lullaby',
+    starlight_tea: 'starlight_lullaby',
+    rainy_grove: 'rainy_window',
+  };
+  const rawTrackStr = typeof raw.bgmTrack === 'string' ? raw.bgmTrack : '';
+  const mappedTrack = legacyTrackMap[rawTrackStr] ?? (rawTrackStr as BgmTrackId);
+  const bgmTrack: BgmTrackId = validTracks.includes(mappedTrack) ? mappedTrack : 'sunbeam_loft';
 
   const rawBoosters = raw.boosters as Partial<BoosterInventory> | undefined;
   const boosters: BoosterInventory = {
@@ -335,6 +352,9 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
         ? Math.min(1, Math.max(0, raw.sfxVolume))
         : base.sfxVolume,
     bgmTrack,
+    autoNextBgm: raw.autoNextBgm !== false,
+    bgmShuffle: Boolean(raw.bgmShuffle),
+    bgmRepeatOne: Boolean(raw.bgmRepeatOne),
     hapticsEnabled: raw.hapticsEnabled !== false,
     highGraphics: raw.highGraphics !== false,
     treats: Math.max(0, Number(raw.treats ?? base.treats)),
@@ -372,6 +392,9 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
       : [],
     ownedDecor,
     placedDecor,
+    claimedCozyMilestones: Array.isArray(raw.claimedCozyMilestones)
+      ? raw.claimedCozyMilestones.filter((n): n is number => typeof n === 'number')
+      : [],
   };
 
   return evaluateCritterUnlocks(normalized).nextSave;

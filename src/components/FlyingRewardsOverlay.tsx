@@ -6,20 +6,26 @@ export interface RewardBurst {
   originX: number;
   originY: number;
   kind: 'coins' | 'treats' | 'mixed';
+  targetX?: number;
+  targetY?: number;
 }
 
 interface FlyingRewardsOverlayProps {
   bursts: RewardBurst[];
 }
 
+const GPU_TRANSFORM_TEMPLATE = (_: unknown, generated: string) =>
+  generated && generated !== 'none' ? `${generated} translateZ(0)` : 'translateZ(0)';
+
 export const FlyingRewardsOverlay: React.FC<FlyingRewardsOverlayProps> = ({bursts}) => {
   return (
-    <div className="fixed inset-0 z-[70] pointer-events-none overflow-hidden">
+    <div className="fixed inset-0 z-[120] pointer-events-none overflow-hidden gpu-layer">
       <AnimatePresence>
         {bursts.map((burst) => {
           const count = 10;
-          const targetX = typeof window !== 'undefined' ? window.innerWidth * 0.52 : 220;
-          const targetY = 34;
+          const targetX =
+            burst.targetX ?? (typeof window !== 'undefined' ? window.innerWidth * 0.52 : 220);
+          const targetY = burst.targetY ?? 34;
 
           return Array.from({length: count}).map((_, idx) => {
             const isCoin =
@@ -59,6 +65,8 @@ export const FlyingRewardsOverlay: React.FC<FlyingRewardsOverlayProps> = ({burst
                   times: [0, 0.25, 1],
                   ease: [0.22, 1, 0.36, 1],
                 }}
+                transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                style={{willChange: 'transform, opacity'}}
                 className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2"
               >
                 {isCoin ? (
