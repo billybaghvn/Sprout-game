@@ -2,13 +2,13 @@ name: Build Android Release APK
 
 on:
   push:
-    branches:
-      - main
+    tags:
+      - "v*"
   workflow_dispatch:
 
 jobs:
   build-apk:
-    name: Build Sprout Match Release APK
+    name: Build Sprout's Loft Release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -19,6 +19,7 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: "24"
+          cache: "npm"
 
       - name: Setup Java 21
         uses: actions/setup-java@v5
@@ -26,11 +27,24 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
-      - name: Install dependencies
-        run: npm install
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
 
-      - name: Build web bundle
-        run: npm run build
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Build web bundle for Capacitor
+        run: npm run build:capacitor
 
       - name: Sync Capacitor Android
         run: npx cap sync android
@@ -55,10 +69,10 @@ jobs:
           chmod +x android/gradlew
           cd android && ./gradlew assembleRelease --stacktrace
 
-      - name: Upload Sprout Match Release APK
+      - name: Upload Sprout's Loft Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: Sprout-Match-Release-APK
+          name: Sprouts-Loft-Release-APK
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 

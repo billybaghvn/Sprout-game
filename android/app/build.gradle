@@ -30,6 +30,13 @@ android {
         System.getenv("ANDROID_KEYSTORE_PASSWORD") &&
         System.getenv("ANDROID_KEY_ALIAS") &&
         System.getenv("ANDROID_KEY_PASSWORD")
+    def isReleaseTask = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
+
+    if (isReleaseTask && !hasReleaseSigning) {
+        throw new GradleException(
+            "Release build requires ANDROID_KEYSTORE_PATH (existing file), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD."
+        )
+    }
 
     signingConfigs {
         release {

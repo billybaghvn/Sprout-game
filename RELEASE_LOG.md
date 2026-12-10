@@ -14,6 +14,12 @@
 
 ---
 
+## [Unreleased]
+
+- *No unreleased changes yet. Record new features and fixes here before running `npm run bump`.*
+
+---
+
 ## `[dev-baseline]` v0.x-dev — In Development Baseline
 
 - **Status:** `dev-baseline` (Pre-launch working prototype)
