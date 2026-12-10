@@ -33,6 +33,9 @@ import {MiniMusicPlayer} from './MiniMusicPlayer';
 
 interface HomeScreenProps {
   save: PlayerSaveData;
+  showMusicPopover: boolean;
+  onToggleMusicPopover: () => void;
+  onCloseMusicPopover: () => void;
   pendingCoinBurst?: number | null;
   onConsumePendingCoinBurst?: (walletRect: {x: number; y: number}) => void;
   onPlayNextLevel: (levelId: number) => void;
@@ -57,6 +60,9 @@ interface HomeScreenProps {
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   save,
+  showMusicPopover,
+  onToggleMusicPopover,
+  onCloseMusicPopover,
   pendingCoinBurst,
   onConsumePendingCoinBurst,
   onPlayNextLevel,
@@ -85,6 +91,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [selectedDecorId, setSelectedDecorId] = useState<DecorItemId | null>(null);
   const [decorFilter, setDecorFilter] = useState<'all' | DecorZone>('all');
   const [decorToast, setDecorToast] = useState<string | null>(null);
+  const [hasSeenLv1UnlockHint, setHasSeenLv1UnlockHint] = useState(false);
+
+  const clearedCount = useMemo(
+    () => Object.values(save.levels).filter((l) => l.completed).length,
+    [save.levels]
+  );
+  const showShopAndDecor = clearedCount >= 1;
+  const showSanctuary = clearedCount >= 2;
+  const showQuestsAndChest = clearedCount >= 3;
+  const showEndless = clearedCount >= 5;
+  const showLv1UnlockBadge = clearedCount === 1 && !hasSeenLv1UnlockHint;
+  const litLanterns = Math.min(save.winStreak ?? 0, 3);
 
   const highestCleared = getHighestCompletedLevel(save);
   const nextLevelId = Math.min(12, highestCleared + 1);
@@ -255,18 +273,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </button>
         </div>
 
-        {/* Right: Audio & Settings */}
+        {/* Right: Music, Audio & Settings */}
         <div className="flex items-center gap-1 shrink-0">
+          {!isDecorating && (
+            <MiniMusicPlayer
+              language={lang}
+              bgmTrack={save.bgmTrack}
+              musicEnabled={save.musicEnabled}
+              isOpen={showMusicPopover}
+              onToggleOpen={onToggleMusicPopover}
+              onClose={onCloseMusicPopover}
+              onToggleMusic={onToggleMusic}
+              onNextTrack={onNextBgmTrack}
+              onOpenMusicBox={onOpenMusicBox}
+            />
+          )}
+
           <button
             type="button"
             onClick={onToggleSound}
             aria-label={t(lang, 'soundLabel')}
-            className="cozy-btn-sm min-h-[44px] min-w-[44px] bg-[#FFFDF5] text-[#4A2E1B] flex items-center justify-center hover:bg-[#FFF4CC] cursor-pointer"
+            className="cozy-btn-sm min-h-[44px] min-w-[44px] bg-[var(--cozy-card)] text-[var(--cozy-ink)] flex items-center justify-center hover:bg-[var(--cozy-card-butter)] cursor-pointer"
           >
             {save.soundEnabled ? (
               <Volume2 className="w-4.5 h-4.5 text-[#4CAF50]" strokeWidth={2.6} />
             ) : (
-              <VolumeX className="w-4.5 h-4.5 text-[#755038]" strokeWidth={2.6} />
+              <VolumeX className="w-4.5 h-4.5 text-[var(--cozy-ink-soft)]" strokeWidth={2.6} />
             )}
           </button>
 
@@ -274,9 +306,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             type="button"
             onClick={onOpenAccount}
             aria-label={t(lang, 'accountBackup')}
-            className="cozy-btn-sm min-h-[44px] min-w-[44px] bg-[#E8C59E] text-[#4A2E1B] flex items-center justify-center hover:bg-[#D5A876] cursor-pointer"
+            className="cozy-btn-sm min-h-[44px] min-w-[44px] bg-[var(--cozy-modal-header)] text-[var(--cozy-ink)] flex items-center justify-center hover:brightness-95 cursor-pointer"
           >
-            <Settings className="w-4.5 h-4.5 text-[#4A2E1B]" strokeWidth={2.6} />
+            <Settings className="w-4.5 h-4.5 text-[var(--cozy-ink)]" strokeWidth={2.6} />
           </button>
         </div>
       </header>
@@ -294,62 +326,100 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           onSpeechChange={setSpeech}
         />
 
-        {/* Single Compact Left Column: Quests, Crates, Endless (Hidden in Decorate Mode) */}
-        {!isDecorating && (
+        {/* Single Compact Left Column: Quests (Lv3+), Crates (Lv3+), Endless (Lv5+) */}
+        {!isDecorating && (showQuestsAndChest || showEndless) && (
           <div className="absolute left-2.5 sm:left-4 top-3 z-30 flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={onOpenQuests}
-              title={t(lang, 'dailyQuests')}
-              aria-label={t(lang, 'dailyQuests')}
-              className="relative cozy-btn-sm w-11 h-11 bg-[#FFFDF5]/95 hover:bg-[#E4F5E1] flex items-center justify-center cursor-pointer"
-            >
-              <Award className="w-5 h-5 text-[#4CAF50]" strokeWidth={2.5} />
-              {claimableQuests > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 w-4.5 h-4.5 rounded-full bg-[#E85D4A] border-2 border-[#4A2E1B] text-[#FFFDF5] font-mono-num text-[9.5px] font-bold flex items-center justify-center">
-                  {claimableQuests}
-                </span>
-              )}
-            </button>
+            {showQuestsAndChest && (
+              <>
+                <button
+                  type="button"
+                  onClick={onOpenQuests}
+                  title={t(lang, 'dailyQuests')}
+                  aria-label={t(lang, 'dailyQuests')}
+                  className="relative cozy-btn-sm w-11 h-11 bg-[#FFFDF5]/95 hover:bg-[#E4F5E1] flex items-center justify-center cursor-pointer"
+                >
+                  <Award className="w-5 h-5 text-[#4CAF50]" strokeWidth={2.5} />
+                  {claimableQuests > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 w-4.5 h-4.5 rounded-full bg-[#E85D4A] border-2 border-[#4A2E1B] text-[#FFFDF5] font-mono-num text-[9.5px] font-bold flex items-center justify-center">
+                      {claimableQuests}
+                    </span>
+                  )}
+                </button>
 
-            <button
-              type="button"
-              onClick={onOpenChest}
-              title={t(lang, 'cratesShort')}
-              aria-label={t(lang, 'acornChestTitle')}
-              className="relative cozy-btn-sm w-11 h-11 bg-[#FFF4CC]/95 hover:bg-[#FCE9A6] flex items-center justify-center cursor-pointer"
-            >
-              <Package className="w-5 h-5 text-[#E87A3E]" strokeWidth={2.5} />
-              {save.chestsReady > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 w-4.5 h-4.5 rounded-full bg-[#4CAF50] border-2 border-[#4A2E1B] text-[#FFFDF5] font-mono-num text-[9.5px] font-bold flex items-center justify-center">
-                  {save.chestsReady}
-                </span>
-              )}
-            </button>
+                <button
+                  type="button"
+                  onClick={onOpenChest}
+                  title={t(lang, 'cratesShort')}
+                  aria-label={t(lang, 'acornChestTitle')}
+                  className="relative cozy-btn-sm w-11 h-11 bg-[#FFF4CC]/95 hover:bg-[#FCE9A6] flex items-center justify-center cursor-pointer"
+                >
+                  <Package className="w-5 h-5 text-[#E87A3E]" strokeWidth={2.5} />
+                  {save.chestsReady > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 w-4.5 h-4.5 rounded-full bg-[#4CAF50] border-2 border-[#4A2E1B] text-[#FFFDF5] font-mono-num text-[9.5px] font-bold flex items-center justify-center">
+                      {save.chestsReady}
+                    </span>
+                  )}
+                </button>
+              </>
+            )}
 
-            <button
-              type="button"
-              onClick={onPlayEndless}
-              title={t(lang, 'endlessMode')}
-              aria-label={t(lang, 'endlessMode')}
-              className="cozy-btn-sm w-11 h-11 bg-[#E4F5E1]/95 hover:bg-[#D1EDD0] flex items-center justify-center cursor-pointer"
-            >
-              <InfinityIcon className="w-5 h-5 text-[#4CAF50]" strokeWidth={2.6} />
-            </button>
+            {showEndless && (
+              <button
+                type="button"
+                onClick={onPlayEndless}
+                title={t(lang, 'endlessMode')}
+                aria-label={t(lang, 'endlessMode')}
+                className="cozy-btn-sm w-11 h-11 bg-[#E4F5E1]/95 hover:bg-[#D1EDD0] flex items-center justify-center cursor-pointer"
+              >
+                <InfinityIcon className="w-5 h-5 text-[#4CAF50]" strokeWidth={2.6} />
+              </button>
+            )}
           </div>
         )}
 
-        {/* Top-Right Compact Mini Music Player Pill (Hidden in Decorate Mode) */}
+        {/* Cozy Lanterns (Win Streak) Pill anchored above the Play CTA */}
         {!isDecorating && (
-          <div className="absolute right-2.5 sm:right-4 top-3 z-30">
-            <MiniMusicPlayer
-              language={lang}
-              bgmTrack={save.bgmTrack}
-              musicEnabled={save.musicEnabled}
-              onToggleMusic={onToggleMusic}
-              onNextTrack={onNextBgmTrack}
-              onOpenMusicBox={onOpenMusicBox}
-            />
+          <div
+            aria-label={`${t(lang, 'cozyLanternsLabel')}: ${litLanterns}/3`}
+            className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1.5 rounded-full bg-[var(--cozy-modal-bg)]/95 border-2 border-[var(--cozy-border)] shadow-[0_2px_0_var(--cozy-border)] px-2.5 py-1"
+          >
+            {[0, 1, 2].map((idx) => {
+              const lit = idx < litLanterns;
+              return (
+                <svg
+                  key={idx}
+                  viewBox="0 0 20 24"
+                  className={`w-4 h-4.5 transition-transform duration-200 ${
+                    lit ? 'scale-105 opacity-100' : 'scale-95 opacity-35'
+                  }`}
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path d="M7 3 H13" stroke="var(--cozy-border)" strokeWidth="2" strokeLinecap="round" />
+                  <path d="M10 1 V3" stroke="var(--cozy-border)" strokeWidth="1.8" strokeLinecap="round" />
+                  <rect
+                    x="4.5"
+                    y="4.5"
+                    width="11"
+                    height="14"
+                    rx="4"
+                    fill={lit ? '#FDE047' : 'var(--cozy-card)'}
+                    stroke="var(--cozy-border)"
+                    strokeWidth="2"
+                  />
+                  {lit && (
+                    <path
+                      d="M10 8 C11.8 10.2 12 13 10 14.5 C8 13 8.2 10.2 10 8 Z"
+                      fill="#E87A3E"
+                    />
+                  )}
+                  <path d="M7 20.5 H13" stroke="var(--cozy-border)" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              );
+            })}
+            <span className="text-[10px] font-extrabold text-[var(--cozy-ink)] leading-none pr-0.5">
+              {t(lang, 'cozyLanternsLabel')}
+            </span>
           </div>
         )}
 
@@ -393,43 +463,61 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               padding: '8px 8px calc(12px + env(safe-area-inset-bottom, 12px)) 8px',
             }}
           >
-            {/* 1. Shop */}
-            <button
-              type="button"
-              onClick={onOpenShop}
-              style={{flex: '0 0 54px'}}
-              className="cozy-btn min-h-[58px] bg-[#FFF4CC] hover:bg-[#FCE9A6] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
-            >
-              <ShoppingBag className="w-4.5 h-4.5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
-              <span className="text-[9.5px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
-                {t(lang, 'shop')}
-              </span>
-            </button>
+            {/* 1. Shop (Unlocked after clearing Level 1) */}
+            {showShopAndDecor && (
+              <button
+                type="button"
+                onClick={() => {
+                  setHasSeenLv1UnlockHint(true);
+                  onOpenShop();
+                }}
+                style={{flex: '0 0 54px'}}
+                className="relative cozy-btn min-h-[58px] bg-[#FFF4CC] hover:bg-[#FCE9A6] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
+              >
+                {showLv1UnlockBadge && (
+                  <span className="absolute -top-2 -right-1 px-1.5 py-0.5 rounded-full bg-[#E85D4A] border-2 border-[#4A2E1B] text-[#FFFDF5] text-[8.5px] font-extrabold leading-none animate-bounce">
+                    {t(lang, 'loftUnlockHint')}
+                  </span>
+                )}
+                <ShoppingBag className="w-4.5 h-4.5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
+                <span className="text-[9.5px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
+                  {t(lang, 'shop')}
+                </span>
+              </button>
+            )}
 
-            {/* 2. Decorate */}
-            <button
-              type="button"
-              data-testid="decorate-btn"
-              onClick={() => {
-                soundEngine.playTap();
-                setSpeech(null);
-                setIsDecorating(true);
-              }}
-              style={{flex: '0 0 54px'}}
-              className="cozy-btn min-h-[58px] bg-[#E1F2FE] hover:bg-[#CBE7FB] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
-            >
-              <Palette className="w-4.5 h-4.5 text-[#4A2E1B] shrink-0" strokeWidth={2.5} />
-              <span className="text-[9.5px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
-                {t(lang, 'decorate')}
-              </span>
-            </button>
+            {/* 2. Decorate (Unlocked after clearing Level 1) */}
+            {showShopAndDecor && (
+              <button
+                type="button"
+                data-testid="decorate-btn"
+                onClick={() => {
+                  soundEngine.playTap();
+                  setHasSeenLv1UnlockHint(true);
+                  setSpeech(null);
+                  setIsDecorating(true);
+                }}
+                style={{flex: '0 0 54px'}}
+                className="relative cozy-btn min-h-[58px] bg-[#E1F2FE] hover:bg-[#CBE7FB] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
+              >
+                {showLv1UnlockBadge && (
+                  <span className="absolute -top-1.5 -right-1 w-3.5 h-3.5 rounded-full bg-[#E85D4A] border-2 border-[#4A2E1B] animate-bounce" />
+                )}
+                <Palette className="w-4.5 h-4.5 text-[#4A2E1B] shrink-0" strokeWidth={2.5} />
+                <span className="text-[9.5px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
+                  {t(lang, 'decorate')}
+                </span>
+              </button>
+            )}
 
-            {/* 3. Hero Center Play CTA */}
+            {/* 3. Hero Center Play CTA (Pulses gently when clearedCount === 0) */}
             <button
               type="button"
               data-testid="play-btn"
               onClick={() => onPlayNextLevel(nextLevelId)}
-              className="cozy-btn flex-1 min-w-0 min-h-[58px] bg-[#E87A3E] text-[#FFFDF5] px-2 py-1.5 hover:bg-[#D6692F] flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
+              className={`cozy-btn flex-1 min-w-0 min-h-[58px] bg-[#E87A3E] text-[#FFFDF5] px-2 py-1.5 hover:bg-[#D6692F] flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer ${
+                clearedCount === 0 ? 'animate-play-pulse' : ''
+              }`}
             >
               <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-[#FFFDF5] border-2 border-[#4A2E1B] text-[#E87A3E] flex items-center justify-center shrink-0">
                 <Play className="w-4 h-4 fill-current" strokeWidth={2.5} />
@@ -444,18 +532,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
             </button>
 
-            {/* 4. Sanctuary */}
-            <button
-              type="button"
-              onClick={onOpenSanctuary}
-              style={{flex: '0 0 54px'}}
-              className="cozy-btn min-h-[58px] bg-[#FDE8E1] hover:bg-[#FBD7CB] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
-            >
-              <Heart className="w-4.5 h-4.5 fill-[#F48B82] text-[#4A2E1B] shrink-0" strokeWidth={2.4} />
-              <span className="text-[9.5px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
-                {t(lang, 'sanctuary')}
-              </span>
-            </button>
+            {/* 4. Sanctuary (Unlocked after clearing Level 2) */}
+            {showSanctuary && (
+              <button
+                type="button"
+                onClick={onOpenSanctuary}
+                style={{flex: '0 0 54px'}}
+                className="cozy-btn min-h-[58px] bg-[#FDE8E1] hover:bg-[#FBD7CB] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
+              >
+                <Heart className="w-4.5 h-4.5 fill-[#F48B82] text-[#4A2E1B] shrink-0" strokeWidth={2.4} />
+                <span className="text-[9.5px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
+                  {t(lang, 'sanctuary')}
+                </span>
+              </button>
+            )}
 
             {/* 5. Map / Levels */}
             <button

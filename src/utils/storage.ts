@@ -112,6 +112,8 @@ export function createInitialSaveData(): PlayerSaveData {
     hasSeenTutorialBackupWarning: false,
     language: 'en',
     theme: 'light',
+    hasCompletedOnboarding: false,
+    winStreak: 0,
     soundEnabled: true,
     musicEnabled: true,
     musicVolume: 0.55,
@@ -337,12 +339,26 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
     placedDecor = STARTER_PLACED_DECOR.map((item) => ({...item}));
   }
 
+  const hasExistingProgress =
+    typeof raw.lastSavedAt === 'string' ||
+    Number(raw.totalMatches ?? 0) > 0 ||
+    Object.values(raw.levels ?? {}).some((lvl) => Boolean(lvl?.completed));
+
+  const hasCompletedOnboarding =
+    typeof raw.hasCompletedOnboarding === 'boolean'
+      ? raw.hasCompletedOnboarding
+      : hasExistingProgress;
+
+  const winStreak = Math.max(0, Math.floor(Number(raw.winStreak ?? 0)) || 0);
+
   const normalized: PlayerSaveData = {
     ...base,
     ...raw,
     version: SAVE_VERSION,
     language: 'en',
     theme: raw.theme === 'dark' ? 'dark' : 'light',
+    hasCompletedOnboarding,
+    winStreak,
     soundEnabled: raw.soundEnabled !== false,
     musicEnabled: raw.musicEnabled !== false,
     musicVolume:

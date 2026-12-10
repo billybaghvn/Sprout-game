@@ -267,8 +267,21 @@ const EN_TRANSLATIONS = {
     bestRecordLabel: 'Best Record',
     milestoneChestLabel: 'Milestone Chest',
     tapToSkip: 'Tap anywhere to skip',
-    tapToEnter: 'Tap to Enter',
     pressBackAgainToExit: 'Press back again to exit',
+    // Step 3: FTUE Onboarding, Progressive Loft & Cozy Lanterns
+    onboardingStep1Title: "Welcome to Sprout's Loft!",
+    onboardingStep1Sub: 'What should Sprout call you, Grove Keeper?',
+    onboardingNamePlaceholder: 'Grove Keeper',
+    onboardingContinueBtn: 'Continue',
+    onboardingSkipBtn: 'Skip',
+    onboardingStep2Title: 'Ready for a Cozy Match?',
+    onboardingStep2Sub: 'Clear Level 1 to unlock your Shop and Loft Decor!',
+    onboardingPlayLevel1Btn: 'Play Level 1',
+    onboardingExploreLoftBtn: 'Explore Loft',
+    loftUnlockHint: 'New!',
+    cozyLanternsLabel: 'Cozy Lanterns',
+    cozyLanternsBonusToast: 'Cozy Lanterns: Special Tiles ready!',
+    winStreakQuitWarning: 'Leaving now will extinguish your Cozy Lanterns streak!',
 } as const;
 
 export const TRANSLATIONS = {

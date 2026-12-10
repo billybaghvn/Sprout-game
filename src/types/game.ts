@@ -260,6 +260,8 @@ export interface PlayerSaveData {
   hasSeenTutorialBackupWarning: boolean;
   language: Language;
   theme?: ThemeMode;
+  hasCompletedOnboarding?: boolean;
+  winStreak?: number;
   soundEnabled: boolean;
   musicEnabled: boolean;
   musicVolume: number;

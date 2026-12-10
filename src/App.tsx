@@ -69,6 +69,8 @@ function createDemoSaveData(): PlayerSaveData {
     ...base,
     language: 'en',
     highGraphics: true,
+    hasCompletedOnboarding: true,
+    winStreak: 0,
     dewCoins: 620,
     treats: 18,
     hasSeenTutorialBackupWarning: true,
@@ -118,7 +120,13 @@ export default function App() {
   const [showLoginStreakModal, setShowLoginStreakModal] = useState(false);
   const [showCozyModal, setShowCozyModal] = useState(false);
   const [showMusicBoxModal, setShowMusicBoxModal] = useState(false);
+  const [showMusicPopover, setShowMusicPopover] = useState(false);
+  const [onboardingStep, setOnboardingStep] = useState<1 | 2>(1);
+  const [onboardingName, setOnboardingName] = useState(() =>
+    save.playerName === 'Grove Keeper' ? '' : save.playerName
+  );
   const [showTitleScreen, setShowTitleScreen] = useState(() => !isDemo);
+  const [splashExiting, setSplashExiting] = useState(false);
   const [exitToastVisible, setExitToastVisible] = useState(false);
   const [pendingCoinBurst, setPendingCoinBurst] = useState<number | null>(null);
   const [rewardBursts, setRewardBursts] = useState<RewardBurst[]>([]);
@@ -178,18 +186,46 @@ export default function App() {
     return () => soundEngine.setOnTrackAutoChange(null);
   }, []);
 
-  // Auto-start BGM on first user gesture anywhere in the app
+  // Try auto-starting BGM when entering Loft; if Web autoplay is blocked, unlock silently on first tap
   useEffect(() => {
-    const unlock = () => {
+    if (showTitleScreen && !splashExiting) return;
+    let cancelled = false;
+    let fallbackAttached = false;
+
+    const onFirstTap = () => {
       soundEngine.unlockAndStartMusic();
     };
-    window.addEventListener('pointerdown', unlock, {once: true, passive: true});
-    window.addEventListener('keydown', unlock, {once: true, passive: true});
+
+    void soundEngine.tryAutoStartMusic().then((running) => {
+      if (cancelled || running) return;
+      fallbackAttached = true;
+      window.addEventListener('pointerdown', onFirstTap, {once: true, capture: true});
+    });
+
     return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
+      cancelled = true;
+      if (fallbackAttached) {
+        window.removeEventListener('pointerdown', onFirstTap, {capture: true});
+      }
     };
-  }, []);
+  }, [showTitleScreen, splashExiting]);
+
+  // Auto-Splash: hold ~800ms then fade out smoothly in ~250ms
+  useEffect(() => {
+    if (!showTitleScreen) return;
+    let fadeTimer: number | undefined;
+    const holdTimer = window.setTimeout(() => {
+      setSplashExiting(true);
+      fadeTimer = window.setTimeout(() => {
+        setShowTitleScreen(false);
+      }, 250);
+    }, 800);
+
+    return () => {
+      window.clearTimeout(holdTimer);
+      if (fadeTimer !== undefined) window.clearTimeout(fadeTimer);
+    };
+  }, [showTitleScreen]);
 
   useEffect(() => {
     if (!exitToastVisible) return;
@@ -200,6 +236,15 @@ export default function App() {
   backActionRef.current = () => {
     if (showTitleScreen) {
       void CapacitorApp.exitApp().catch(() => {});
+      return;
+    }
+    if (!save.hasCompletedOnboarding) {
+      soundEngine.playTap();
+      setSave((prev) => ({...prev, hasCompletedOnboarding: true}));
+      return;
+    }
+    if (showMusicPopover) {
+      setShowMusicPopover(false);
       return;
     }
     if (showMusicBoxModal) {
@@ -488,6 +533,7 @@ export default function App() {
         ...save,
         treats: save.treats + result.treatsEarned,
         dewCoins: save.dewCoins + result.coinsEarned,
+        winStreak: (save.winStreak ?? 0) + 1,
         winsSinceLastChest: nextWinsSinceChest % 5,
         chestsReady: save.chestsReady + earnedChest,
         boosters: isFirstClear
@@ -868,17 +914,58 @@ export default function App() {
     setScreen('playing');
   }, []);
 
+  const handleResetWinStreak = useCallback(() => {
+    updateSave((prev) => (prev.winStreak ? {...prev, winStreak: 0} : prev));
+  }, [updateSave]);
+
+  const handleSkipOnboarding = useCallback(() => {
+    soundEngine.playTap();
+    updateSave((prev) => ({...prev, hasCompletedOnboarding: true}));
+  }, [updateSave]);
+
+  const handleFinishOnboarding = useCallback(
+    (playLevel1: boolean) => {
+      const trimmed = onboardingName.trim();
+      updateSave((prev) => ({
+        ...prev,
+        playerName: trimmed || prev.playerName || 'Grove Keeper',
+        hasCompletedOnboarding: true,
+      }));
+      if (playLevel1) {
+        startCampaignLevel(1);
+      } else {
+        soundEngine.playTap();
+      }
+    },
+    [onboardingName, startCampaignLevel, updateSave]
+  );
+
+  const skipFadeTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (skipFadeTimerRef.current !== null) {
+        window.clearTimeout(skipFadeTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleEnterFromTitle = useCallback(() => {
-    if (!showTitleScreen) return;
+    if (!showTitleScreen || splashExiting) return;
     soundEngine.unlockAndStartMusic();
-    setShowTitleScreen(false);
-  }, [showTitleScreen]);
+    setSplashExiting(true);
+    skipFadeTimerRef.current = window.setTimeout(() => {
+      setShowTitleScreen(false);
+    }, 250);
+  }, [showTitleScreen, splashExiting]);
 
   return (
     <div className="min-h-[100dvh] w-full bg-[#FFF8E7] text-[#4A2E1B]">
       {screen === 'home' && (
         <HomeScreen
           save={save}
+          showMusicPopover={showMusicPopover}
+          onToggleMusicPopover={() => setShowMusicPopover((v) => !v)}
+          onCloseMusicPopover={() => setShowMusicPopover(false)}
           pendingCoinBurst={pendingCoinBurst}
           onConsumePendingCoinBurst={handleConsumePendingCoinBurst}
           onPlayNextLevel={startCampaignLevel}
@@ -993,6 +1080,7 @@ export default function App() {
           onTriggerRewardBurst={triggerRewardBurst}
           onMatchEvent={handleMatchEvent}
           onLevelVictory={handleLevelVictory}
+          onWinStreakReset={handleResetWinStreak}
           onEndlessFinished={handleEndlessFinished}
           onRegisterBackHandler={(fn) => {
             match3BackHandlerRef.current = fn;
@@ -1092,14 +1180,128 @@ export default function App() {
       )}
 
       <AnimatePresence>
+        {!showTitleScreen && !save.hasCompletedOnboarding && (
+          <motion.div
+            key="ftue-onboarding"
+            initial={{opacity: 0}}
+            animate={{opacity: 1}}
+            exit={{opacity: 0}}
+            transition={{duration: 0.2}}
+            className="fixed inset-0 z-[190] flex items-center justify-center bg-[rgba(45,28,16,0.55)] px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(16px,env(safe-area-inset-bottom))]"
+          >
+            <motion.div
+              initial={{opacity: 0, scale: 0.94, y: 12}}
+              animate={{opacity: 1, scale: 1, y: 0}}
+              exit={{opacity: 0, scale: 0.95, y: 8}}
+              transition={{duration: 0.2, ease: 'easeOut'}}
+              style={{willChange: 'transform, opacity'}}
+              className="cozy-card w-full max-w-sm bg-[var(--cozy-modal-bg)] border-[3px] border-[var(--cozy-border)] text-[var(--cozy-ink)] p-5 sm:p-6 text-center space-y-4"
+            >
+              <div className="flex justify-center">
+                <motion.div
+                  animate={{rotate: [0, -6, 6, -4, 0], y: [0, -4, 0]}}
+                  transition={{duration: 2.2, repeat: Infinity, ease: 'easeInOut'}}
+                  style={{willChange: 'transform'}}
+                  className="w-24 h-24 rounded-3xl bg-[var(--cozy-card-butter)] border-[2.5px] border-[var(--cozy-border)] shadow-[0_3px_0_var(--cozy-border)] flex items-center justify-center p-2.5"
+                >
+                  <img
+                    src={sproutTitleImg}
+                    alt={t(save.language, 'appName')}
+                    className="w-full h-full object-contain pointer-events-none"
+                  />
+                </motion.div>
+              </div>
+
+              {onboardingStep === 1 ? (
+                <>
+                  <div className="space-y-1">
+                    <h2 className="font-display text-2xl font-bold text-[var(--cozy-ink)] leading-tight">
+                      {t(save.language, 'onboardingStep1Title')}
+                    </h2>
+                    <p className="text-xs sm:text-sm font-bold text-[var(--cozy-ink-soft)]">
+                      {t(save.language, 'onboardingStep1Sub')}
+                    </p>
+                  </div>
+
+                  <input
+                    type="text"
+                    maxLength={20}
+                    value={onboardingName}
+                    onChange={(e) => setOnboardingName(e.target.value)}
+                    placeholder={t(save.language, 'onboardingNamePlaceholder')}
+                    aria-label={t(save.language, 'playerNameLabel')}
+                    className="w-full min-h-[44px] rounded-xl bg-[var(--cozy-card)] border-[2.5px] border-[var(--cozy-border)] px-3.5 py-2 text-sm font-bold text-[var(--cozy-ink)] placeholder:text-[var(--cozy-ink-soft)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--cozy-fox)]"
+                  />
+
+                  <div className="flex items-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleSkipOnboarding}
+                      className="cozy-btn min-h-[46px] px-4 bg-[var(--cozy-card)] text-[var(--cozy-ink-soft)] font-bold text-sm hover:bg-[var(--cozy-card-butter)] cursor-pointer"
+                    >
+                      {t(save.language, 'onboardingSkipBtn')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playTap();
+                        setOnboardingStep(2);
+                      }}
+                      className="cozy-btn flex-1 min-h-[46px] bg-[#E87A3E] text-[#FFFDF5] font-bold text-sm hover:bg-[#D6692F] cursor-pointer"
+                    >
+                      {t(save.language, 'onboardingContinueBtn')}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-1">
+                    <h2 className="font-display text-2xl font-bold text-[var(--cozy-ink)] leading-tight">
+                      {t(save.language, 'onboardingStep2Title')}
+                    </h2>
+                    <p className="text-xs sm:text-sm font-bold text-[var(--cozy-ink-soft)]">
+                      {t(save.language, 'onboardingStep2Sub')}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleFinishOnboarding(true)}
+                      className="cozy-btn w-full min-h-[48px] bg-[#E87A3E] text-[#FFFDF5] font-bold text-sm hover:bg-[#D6692F] cursor-pointer"
+                    >
+                      {t(save.language, 'onboardingPlayLevel1Btn')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleFinishOnboarding(false)}
+                      className="cozy-btn w-full min-h-[44px] bg-[var(--cozy-card)] text-[var(--cozy-ink)] font-bold text-sm hover:bg-[var(--cozy-card-butter)] cursor-pointer"
+                    >
+                      {t(save.language, 'onboardingExploreLoftBtn')}
+                    </button>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
         {showTitleScreen && (
           <motion.div
-            key="title-screen"
+            key="auto-splash"
             role="button"
             tabIndex={0}
-            aria-label={`${t(save.language, 'appName')} - ${t(save.language, 'tapToEnter')}`}
-            initial={{opacity: 1}}
-            exit={{opacity: 0, transition: {duration: 0.28, ease: 'easeOut'}}}
+            aria-label={t(save.language, 'appName')}
+            initial={{opacity: 1, scale: 1}}
+            animate={
+              splashExiting
+                ? {opacity: 0, scale: 1.03}
+                : {opacity: 1, scale: 1}
+            }
+            exit={{opacity: 0}}
+            transition={{duration: 0.25, ease: 'easeOut'}}
             onClick={handleEnterFromTitle}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -1107,15 +1309,18 @@ export default function App() {
                 handleEnterFromTitle();
               }
             }}
-            style={{willChange: 'opacity'}}
-            className="fixed inset-0 z-[200] flex flex-col items-center justify-between cozy-wall-bg text-[#4A2E1B] px-6 pt-[max(32px,env(safe-area-inset-top))] pb-[max(36px,env(safe-area-inset-bottom))] select-none cursor-pointer"
+            style={{
+              willChange: 'opacity, transform',
+              pointerEvents: splashExiting ? 'none' : 'auto',
+            }}
+            className="fixed inset-0 z-[200] flex flex-col items-center justify-center cozy-wall-bg text-[var(--cozy-ink)] px-6 pt-[max(32px,env(safe-area-inset-top))] pb-[max(36px,env(safe-area-inset-bottom))] select-none cursor-pointer"
           >
-            <div className="flex-1 flex flex-col items-center justify-center gap-5 text-center max-w-sm">
+            <div className="flex flex-col items-center justify-center gap-5 text-center max-w-sm">
               <motion.div
-                animate={{y: [0, -7, 0]}}
-                transition={{duration: 2.6, repeat: Infinity, ease: 'easeInOut'}}
+                animate={{y: [0, -6, 0]}}
+                transition={{duration: 2.2, repeat: Infinity, ease: 'easeInOut'}}
                 style={{willChange: 'transform'}}
-                className="w-40 h-40 sm:w-48 sm:h-48 rounded-[32px] bg-[#FFFDF5] border-[3px] border-[#4A2E1B] shadow-[0_6px_0_#4A2E1B] flex items-center justify-center p-4"
+                className="w-40 h-40 sm:w-48 sm:h-48 rounded-[32px] bg-[var(--cozy-card)] border-[3px] border-[var(--cozy-border)] shadow-[0_6px_0_var(--cozy-border)] flex items-center justify-center p-4"
               >
                 <img
                   src={sproutTitleImg}
@@ -1125,23 +1330,14 @@ export default function App() {
               </motion.div>
 
               <div className="space-y-1.5">
-                <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-[#4A2E1B]">
+                <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-[var(--cozy-ink)]">
                   {t(save.language, 'appName')}
                 </h1>
-                <p className="text-sm font-bold text-[#755038]">
+                <p className="text-sm font-bold text-[var(--cozy-ink-soft)]">
                   {t(save.language, 'appSubtitle')}
                 </p>
               </div>
             </div>
-
-            <motion.p
-              animate={{opacity: [1, 0.35, 1]}}
-              transition={{duration: 1.6, repeat: Infinity, ease: 'easeInOut'}}
-              style={{willChange: 'opacity'}}
-              className="font-display text-lg font-bold tracking-wide text-[#E87A3E] pb-4"
-            >
-              {t(save.language, 'tapToEnter')}
-            </motion.p>
           </motion.div>
         )}
       </AnimatePresence>

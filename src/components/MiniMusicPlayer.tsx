@@ -1,5 +1,6 @@
-import React from 'react';
-import {Music, Pause, Play, SkipForward} from 'lucide-react';
+import React, {useEffect, useRef} from 'react';
+import {Music, Pause, Play, SkipForward, SlidersHorizontal} from 'lucide-react';
+import {AnimatePresence, motion} from 'motion/react';
 import {getBgmTrackMeta} from '../data/bgmTracks';
 import {t} from '../data/i18n';
 import {BgmTrackId, Language} from '../types/game';
@@ -9,93 +10,149 @@ interface MiniMusicPlayerProps {
   language: Language;
   bgmTrack: BgmTrackId;
   musicEnabled: boolean;
+  isOpen: boolean;
+  onToggleOpen: () => void;
+  onClose: () => void;
   onToggleMusic: () => void;
   onNextTrack: () => void;
   onOpenMusicBox: () => void;
 }
 
 export const MiniMusicPlayer: React.FC<MiniMusicPlayerProps> = React.memo(
-  ({language, bgmTrack, musicEnabled, onToggleMusic, onNextTrack, onOpenMusicBox}) => {
+  ({
+    language,
+    bgmTrack,
+    musicEnabled,
+    isOpen,
+    onToggleOpen,
+    onClose,
+    onToggleMusic,
+    onNextTrack,
+    onOpenMusicBox,
+  }) => {
     const meta = getBgmTrackMeta(bgmTrack);
+    const containerRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+      if (!isOpen) return;
+      const handleOutsidePointer = (e: PointerEvent) => {
+        if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+          onClose();
+        }
+      };
+      document.addEventListener('pointerdown', handleOutsidePointer, true);
+      return () => document.removeEventListener('pointerdown', handleOutsidePointer, true);
+    }, [isOpen, onClose]);
 
     return (
       <div
-        className="inline-flex items-center gap-0.5 rounded-full bg-[var(--cozy-modal-bg)]/95 border-[2.5px] border-[var(--cozy-border)] shadow-[0_3px_0_var(--cozy-border)] px-1 py-0.5 max-w-[236px] sm:max-w-[268px] gpu-layer"
+        ref={containerRef}
+        className="relative"
         role="region"
         aria-label={t(language, 'musicBoxTitle')}
       >
-        {/* Open Full Music Box Modal when tapping note icon or track title */}
+        {/* Compact Circular Note Button matching Sound & Settings (44x44px hitbox) */}
         <button
           type="button"
           onClick={() => {
             soundEngine.playTap();
-            onOpenMusicBox();
+            onToggleOpen();
           }}
-          title={t(language, 'openMusicBoxBtn')}
-          className="min-w-0 min-h-[44px] flex items-center gap-1.5 rounded-full pr-1.5 py-0.5 hover:bg-[var(--cozy-card-butter)] transition-colors cursor-pointer"
+          aria-expanded={isOpen}
+          aria-label={t(language, 'musicBoxTitle')}
+          title={meta.title}
+          className={`cozy-btn-sm min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer transition-colors ${
+            musicEnabled
+              ? 'bg-[var(--cozy-card-butter)] text-[var(--cozy-ink)] hover:brightness-95'
+              : 'bg-[var(--cozy-card)] text-[var(--cozy-ink-soft)] hover:bg-[var(--cozy-card-butter)]'
+          }`}
         >
-          <span
-            className={`w-8 h-8 rounded-full border-2 border-[var(--cozy-border)] flex items-center justify-center shrink-0 transition-colors ${
-              musicEnabled
-                ? 'bg-[#E87A3E] text-[#FFFDF5]'
-                : 'bg-[var(--cozy-modal-header)] text-[var(--cozy-ink-soft)]'
+          <Music
+            className={`w-4.5 h-4.5 ${
+              musicEnabled ? 'text-[var(--cozy-fox)] animate-note-bob' : 'text-[var(--cozy-ink-soft)]'
             }`}
-          >
-            <Music
-              className={`w-4 h-4 ${musicEnabled ? 'animate-note-bob' : ''}`}
-              strokeWidth={2.7}
-            />
-          </span>
-          <span
-            className={`text-[11px] sm:text-xs font-extrabold truncate leading-tight ${
-              musicEnabled ? 'text-[var(--cozy-ink)]' : 'text-[var(--cozy-ink-soft)]'
-            }`}
-          >
-            {meta.title}
-          </span>
+            strokeWidth={2.6}
+          />
         </button>
 
-        {/* Quick Play / Pause (44x44 hitbox) */}
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playTap();
-            onToggleMusic();
-          }}
-          aria-label={musicEnabled ? t(language, 'pauseBtn') : t(language, 'playBtn')}
-          title={musicEnabled ? t(language, 'pauseBtn') : t(language, 'playBtn')}
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 cursor-pointer"
-        >
-          <span
-            className={`w-8 h-8 rounded-full border-2 border-[#4A2E1B] flex items-center justify-center transition-colors ${
-              musicEnabled
-                ? 'bg-[#E4F5E1] text-[#245A27] hover:bg-[#C8EBC3]'
-                : 'bg-[#4CAF50] text-[#FFFDF5] hover:bg-[#3F9A43]'
-            }`}
-          >
-            {musicEnabled ? (
-              <Pause className="w-3.5 h-3.5 fill-current" strokeWidth={2.5} />
-            ) : (
-              <Play className="w-3.5 h-3.5 fill-current translate-x-[0.5px]" strokeWidth={2.5} />
-            )}
-          </span>
-        </button>
+        {/* Mini-Popover on Tap */}
+        <AnimatePresence>
+          {isOpen && (
+            <motion.div
+              initial={{opacity: 0, scale: 0.92, y: -6}}
+              animate={{opacity: 1, scale: 1, y: 0}}
+              exit={{opacity: 0, scale: 0.92, y: -6}}
+              transition={{duration: 0.14, ease: 'easeOut'}}
+              style={{willChange: 'transform, opacity'}}
+              className="absolute right-0 top-full mt-2 z-50 w-56 rounded-2xl bg-[var(--cozy-modal-bg)] border-[2.5px] border-[var(--cozy-border)] shadow-[0_4px_0_var(--cozy-border)] p-2.5 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2 px-1">
+                <div className="min-w-0">
+                  <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-[var(--cozy-ink-soft)] leading-none">
+                    {musicEnabled ? t(language, 'nowPlayingUpper') : t(language, 'pausedUpper')}
+                  </div>
+                  <div className="text-xs font-extrabold text-[var(--cozy-ink)] truncate mt-0.5">
+                    {meta.title}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playTap();
+                    onClose();
+                    onOpenMusicBox();
+                  }}
+                  aria-label={t(language, 'openMusicBoxBtn')}
+                  title={t(language, 'openMusicBoxBtn')}
+                  className="w-8 h-8 rounded-xl bg-[var(--cozy-card)] border-2 border-[var(--cozy-border)] text-[var(--cozy-ink)] hover:bg-[var(--cozy-card-butter)] flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={2.5} />
+                </button>
+              </div>
 
-        {/* Quick Next Track (44x44 hitbox) */}
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playTap();
-            onNextTrack();
-          }}
-          aria-label={t(language, 'nextTrackBtn')}
-          title={t(language, 'nextTrackBtn')}
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 cursor-pointer"
-        >
-          <span className="w-8 h-8 rounded-full bg-[var(--cozy-card)] border-2 border-[var(--cozy-border)] text-[var(--cozy-ink)] hover:bg-[var(--cozy-card-butter)] flex items-center justify-center transition-colors">
-            <SkipForward className="w-3.5 h-3.5 fill-current" strokeWidth={2.4} />
-          </span>
-        </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playTap();
+                    onToggleMusic();
+                  }}
+                  className={`cozy-btn-sm flex-1 min-h-[38px] px-2.5 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                    musicEnabled
+                      ? 'bg-[var(--cozy-card-mint)] text-[var(--cozy-ink)]'
+                      : 'bg-[var(--cozy-sprout)] text-[#FFFDF5]'
+                  }`}
+                >
+                  {musicEnabled ? (
+                    <>
+                      <Pause className="w-3.5 h-3.5 fill-current" strokeWidth={2.5} />
+                      <span>{t(language, 'pauseBtn')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3.5 h-3.5 fill-current" strokeWidth={2.5} />
+                      <span>{t(language, 'playBtn')}</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playTap();
+                    onNextTrack();
+                  }}
+                  aria-label={t(language, 'nextTrackBtn')}
+                  title={t(language, 'nextTrackBtn')}
+                  className="cozy-btn-sm min-h-[38px] px-2.5 bg-[var(--cozy-card)] text-[var(--cozy-ink)] hover:bg-[var(--cozy-card-butter)] text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <SkipForward className="w-3.5 h-3.5 fill-current" strokeWidth={2.4} />
+                  <span>{t(language, 'nextTrackBtn')}</span>
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     );
   }

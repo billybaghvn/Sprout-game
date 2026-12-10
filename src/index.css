@@ -634,6 +634,41 @@
   will-change: transform;
 }
 
+@keyframes playCtaPulse {
+  0%,
+  100% {
+    transform: translateZ(0) scale(1);
+  }
+  50% {
+    transform: translateZ(0) scale(1.035);
+  }
+}
+
+.animate-play-pulse {
+  animation: playCtaPulse 1.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes streakSpawnPop {
+  0% {
+    transform: translateZ(0) scale(0.45);
+    opacity: 0;
+  }
+  65% {
+    transform: translateZ(0) scale(1.14);
+    opacity: 1;
+  }
+  100% {
+    transform: translateZ(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-streak-spawn {
+  animation: streakSpawnPop 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
 .cozy-modal-backdrop {
   background-color: rgba(45, 28, 16, 0.55);
 }
@@ -663,7 +698,9 @@
   .animate-sunburst,
   .animate-vinyl-spin,
   .animate-note-bob,
-  .animate-eq-bar {
+  .animate-eq-bar,
+  .animate-play-pulse,
+  .animate-streak-spawn {
     animation: none !important;
   }
 }

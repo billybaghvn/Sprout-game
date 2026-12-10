@@ -74,6 +74,7 @@ interface Match3ScreenProps {
     coinsEarned: number;
     isTutorial: boolean;
   }) => {newlyUnlocked: CritterId[]; shouldShowBackupAlert: boolean};
+  onWinStreakReset?: () => void;
   onEndlessFinished: (
     score: number,
     treatsEarned: number,
@@ -126,6 +127,52 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
+function applyWinStreakSpecials(
+  board: BoardCell[][],
+  streakCount: number,
+  isTutorial?: boolean,
+  tutorialKind?: 'match3' | 'specials' | 'moss'
+): {board: BoardCell[][]; spawnedKeys: Set<string>} {
+  const count = Math.min(Math.max(0, Math.floor(streakCount)), 3);
+  if (count <= 0) return {board, spawnedKeys: new Set()};
+
+  const excluded = new Set<string>();
+  if (isTutorial) {
+    const pair = getTutorialInitialPair(tutorialKind);
+    if (pair) {
+      excluded.add(cellKey(pair[0][0], pair[0][1]));
+      excluded.add(cellKey(pair[1][0], pair[1][1]));
+    }
+  }
+
+  const candidates: Array<[number, number]> = [];
+  for (let r = 0; r < board.length; r++) {
+    for (let c = 0; c < board[r].length; c++) {
+      const cell = board[r][c];
+      if (cell.special === 'none' && !cell.moss && !excluded.has(cellKey(r, c))) {
+        candidates.push([r, c]);
+      }
+    }
+  }
+
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+  }
+
+  const next = cloneBoard(board);
+  const spawnedKeys = new Set<string>();
+  const specialPool = ['row', 'col', 'bomb'] as const;
+
+  for (let i = 0; i < Math.min(count, candidates.length); i++) {
+    const [r, c] = candidates[i];
+    next[r][c].special = specialPool[Math.floor(Math.random() * specialPool.length)];
+    spawnedKeys.add(cellKey(r, c));
+  }
+
+  return {board: next, spawnedKeys};
+}
+
 export const Match3Screen: React.FC<Match3ScreenProps> = ({
   save,
   mode,
@@ -138,6 +185,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   onTriggerRewardBurst,
   onMatchEvent,
   onLevelVictory,
+  onWinStreakReset,
   onEndlessFinished,
   onRegisterBackHandler,
 }) => {
@@ -208,6 +256,9 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const [skillBanner, setSkillBanner] = useState<SkillCastBanner | null>(null);
   const [comboBanner, setComboBanner] = useState<string | null>(null);
   const [statusToast, setStatusToast] = useState<string | null>(null);
+  const [streakSpawnKeys, setStreakSpawnKeys] = useState<Set<string>>(new Set());
+  const saveWinStreakRef = useRef(save.winStreak ?? 0);
+  saveWinStreakRef.current = save.winStreak ?? 0;
   const [boardShaking, setBoardShaking] = useState(false);
   const [floatingScores, setFloatingScores] = useState<FloatingScore[]>([]);
   const [flyingTokens, setFlyingTokens] = useState<FlyingObjectiveToken[]>([]);
@@ -388,7 +439,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     [highGfx]
   );
 
-  const resetGame = useCallback(() => {
+  const resetGame = useCallback((forceZeroStreak = false) => {
     runIdRef.current += 1;
     skipBonusRef.current = false;
     const initMoves = initialMoves;
@@ -397,10 +448,18 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       : mode === 'campaign' && level.tutorialKind === 'match3'
         ? Math.max(0, chargeNeeded - 3)
         : 0;
-    const freshBoard = createInitialBoard(
+    const baseBoard = createInitialBoard(
       activeGemTypes,
       mode === 'campaign' ? level.mossPositions : [],
       mode === 'campaign' ? level.tutorialKind : undefined
+    );
+    const activeStreak =
+      mode === 'campaign' && !forceZeroStreak ? saveWinStreakRef.current : 0;
+    const {board: freshBoard, spawnedKeys} = applyWinStreakSpecials(
+      baseBoard,
+      activeStreak,
+      level.isTutorial,
+      level.tutorialKind
     );
     stateRef.current = {
       score: 0,
@@ -427,14 +486,21 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     setVfxBurst(null);
     setSkillBanner(null);
     setComboBanner(null);
-    setStatusToast(null);
+    setStreakSpawnKeys(spawnedKeys);
+    if (spawnedKeys.size > 0) {
+      setStatusToast(t(lang, 'cozyLanternsBonusToast'));
+      window.setTimeout(() => setStreakSpawnKeys(new Set()), 900);
+      window.setTimeout(() => setStatusToast(null), 2000);
+    } else {
+      setStatusToast(null);
+    }
     setFloatingScores([]);
     setFlyingTokens([]);
     setActiveBooster(null);
     setBonusTimeActive(false);
     setCritterReaction('idle');
     setEndState(null);
-  }, [activeGemTypes, chargeNeeded, initialMoves, level, mode]);
+  }, [activeGemTypes, chargeNeeded, initialMoves, isDemoMode, lang, level, mode]);
 
   useEffect(() => {
     resetGame();
@@ -847,6 +913,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           setEndState({type: 'endlessOver', finalScore, treatsEarned, coinsEarned, isNewBest});
         } else {
           soundEngine.playDefeat();
+          onWinStreakReset?.();
           setEndState({type: 'defeat'});
         }
         setIsBusy(false);
@@ -877,6 +944,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       mode,
       onEndlessFinished,
       onLevelVictory,
+      onWinStreakReset,
       onMatchEvent,
       onTriggerRewardBurst,
       spawnFloatingScore,
@@ -1250,9 +1318,48 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         {/* Center: Compact Objectives & Score Strip */}
         <div className="flex-1 min-w-0 min-h-[48px] rounded-xl border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] bg-[#FFFDF5] px-2.5 py-1 flex flex-col justify-center gap-0.5">
           <div className="flex items-center justify-between gap-2 text-[10.5px] leading-none">
-            <span className="font-display font-bold text-[#755038] whitespace-nowrap">
-              {mode === 'campaign' ? `Lv.${level.id}` : t(lang, 'endlessMode')}
-            </span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-display font-bold text-[#755038] whitespace-nowrap">
+                {mode === 'campaign' ? `Lv.${level.id}` : t(lang, 'endlessMode')}
+              </span>
+              {mode === 'campaign' && (
+                <span
+                  aria-label={`${t(lang, 'cozyLanternsLabel')}: ${Math.min(save.winStreak ?? 0, 3)}/3`}
+                  className="inline-flex items-center gap-0.5 shrink-0"
+                >
+                  {[0, 1, 2].map((idx) => {
+                    const lit = idx < Math.min(save.winStreak ?? 0, 3);
+                    return (
+                      <svg
+                        key={idx}
+                        viewBox="0 0 20 24"
+                        className={`w-3 h-3.5 ${lit ? 'opacity-100' : 'opacity-30'}`}
+                        fill="none"
+                        aria-hidden="true"
+                      >
+                        <path d="M7 3 H13" stroke="var(--cozy-border)" strokeWidth="2.2" strokeLinecap="round" />
+                        <rect
+                          x="4.5"
+                          y="4.5"
+                          width="11"
+                          height="14"
+                          rx="4"
+                          fill={lit ? '#FDE047' : 'var(--cozy-card)'}
+                          stroke="var(--cozy-border)"
+                          strokeWidth="2.2"
+                        />
+                        {lit && (
+                          <path
+                            d="M10 8 C11.8 10.2 12 13 10 14.5 C8 13 8.2 10.2 10 8 Z"
+                            fill="#E87A3E"
+                          />
+                        )}
+                      </svg>
+                    );
+                  })}
+                </span>
+              )}
+            </div>
             <span className="font-mono-num font-extrabold text-[#E87A3E] whitespace-nowrap">
               {score.toLocaleString()}
             </span>
@@ -1471,7 +1578,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                         : isHinted
                           ? `ring-[3px] ring-[#FDE047] bg-[#FFF4CC]/15 ${hintAnimClass}`
                           : ''
-                    }`}
+                    } ${streakSpawnKeys.has(k) ? 'animate-streak-spawn' : ''}`}
                   >
                     {cell.moss && (
                       <svg
@@ -1912,6 +2019,12 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               {t(lang, 'pause')}
             </h2>
 
+            {mode === 'campaign' && (save.winStreak ?? 0) > 0 && movesUsed > 0 && (
+              <div className="rounded-xl bg-[#FDE8E1] border-2 border-[#E85D4A] px-3 py-2 text-xs font-bold text-[#9A2E20] leading-snug">
+                {t(lang, 'winStreakQuitWarning')}
+              </div>
+            )}
+
             <button
               type="button"
               onClick={onToggleHighGraphics}
@@ -1934,7 +2047,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               </button>
               <button
                 type="button"
-                onClick={resetGame}
+                onClick={() => {
+                  const lostStreak = mode === 'campaign' && movesUsed > 0;
+                  if (lostStreak) onWinStreakReset?.();
+                  resetGame(lostStreak);
+                }}
                 className="cozy-btn w-full min-h-[46px] bg-[#E8C59E] text-[#4A2E1B] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#D5A876] cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" strokeWidth={2.5} />
@@ -1942,7 +2059,12 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onExitHome()}
+                onClick={() => {
+                  if (mode === 'campaign' && movesUsed > 0) {
+                    onWinStreakReset?.();
+                  }
+                  onExitHome();
+                }}
                 className="cozy-btn w-full min-h-[46px] bg-[#FFFDF5] text-[#4A2E1B] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#FFF4CC] cursor-pointer"
               >
                 <Home className="w-4 h-4" strokeWidth={2.5} />
@@ -2090,7 +2212,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                 <div className="space-y-2.5 pt-2">
                   <button
                     type="button"
-                    onClick={resetGame}
+                    onClick={() => resetGame(true)}
                     className="cozy-btn w-full min-h-[48px] bg-[#E87A3E] text-[#FFFDF5] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#D6692F] cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" strokeWidth={2.5} />
@@ -2139,7 +2261,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                 <div className="space-y-2.5 pt-2">
                   <button
                     type="button"
-                    onClick={resetGame}
+                    onClick={() => resetGame(true)}
                     className="cozy-btn w-full min-h-[48px] bg-[#E87A3E] text-[#FFFDF5] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#D6692F] cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" strokeWidth={2.5} />

@@ -540,9 +540,28 @@ class SoundEngine {
   public unlockAndStartMusic() {
     const ctx = this.initContext();
     if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
     if (this.musicEnabled && !this.isBgmRunning) {
       this.startBgm();
     }
+  }
+
+  public async tryAutoStartMusic(): Promise<boolean> {
+    const ctx = this.initContext();
+    if (!ctx) return false;
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        // Browser autoplay policy blocked resume until user gesture
+      }
+    }
+    if (this.musicEnabled && !this.isBgmRunning) {
+      this.startBgm();
+    }
+    return ctx.state === 'running';
   }
 
   private updateRainAmbience() {
