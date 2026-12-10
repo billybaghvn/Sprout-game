@@ -2,7 +2,9 @@ import React, {useRef, useState} from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  Coffee,
   Download,
+  ExternalLink,
   Music,
   Smartphone,
   Upload,
@@ -11,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import {motion} from 'motion/react';
+import {ENABLE_SUPPORT_CARD, GUMROAD_TIP_URL} from '../config/supportConfig';
 import {t} from '../data/i18n';
 import {PlayerSaveData} from '../types/game';
 import {soundEngine} from '../utils/audio';
@@ -380,6 +383,36 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
           {/* PWA Install on Android/iOS */}
           <PWAInstallButton language={lang} variant="full" />
+
+          {/* Support Sprout (100% English-Only) */}
+          {ENABLE_SUPPORT_CARD && (
+            <div className="rounded-2xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] p-4 space-y-3 shadow-[0_3px_0_#4A2E1B]">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#E87A3E] border-2 border-[#4A2E1B] flex items-center justify-center shrink-0 text-[#FFFDF5]">
+                  <Coffee className="w-5 h-5" strokeWidth={2.5} />
+                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <h3 className="font-display text-base font-bold text-[#4A2E1B] leading-snug">
+                    Buy Sprout a Coffee ☕
+                  </h3>
+                  <p className="text-xs font-medium text-[#755038] leading-relaxed">
+                    100% free &amp; ad-free. Your support helps me build more levels!
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playTap();
+                  window.open(GUMROAD_TIP_URL, '_blank', 'noopener,noreferrer');
+                }}
+                className="cozy-btn min-h-[44px] w-full inline-flex items-center justify-center gap-2 bg-[#E87A3E] text-[#FFFDF5] font-bold text-sm px-4 py-2.5 hover:bg-[#D6692F] cursor-pointer"
+              >
+                <span>Gumroad Tip Jar</span>
+                <ExternalLink className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              </button>
+            </div>
+          )}
         </div>
       </motion.div>
     </div>
