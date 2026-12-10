@@ -13,7 +13,11 @@ export const GemIcon: React.FC<GemIconProps> = React.memo(
     if (special === 'rainbow') {
       return (
         <div className={`relative ${className}`}>
-          <svg viewBox="0 0 64 64" className="w-full h-full" aria-hidden="true">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-0.5 rounded-full border-2 border-[#FFF8E7]/90 bg-[#FDE047]/20 animate-special-pulse"
+          />
+          <svg viewBox="0 0 64 64" className="relative z-10 w-full h-full" aria-hidden="true">
             {/* Flat 2D pinwheel candy star with #4A2E1B outline */}
             <circle cx="32" cy="32" r="24" fill="#FFF4CC" stroke="#4A2E1B" strokeWidth="3.5" />
             <path d="M32 8 A24 24 0 0 1 56 32 L32 32 Z" fill="#F06449" stroke="#4A2E1B" strokeWidth="2.5" />
@@ -124,33 +128,22 @@ export const GemIcon: React.FC<GemIconProps> = React.memo(
           );
 
         case 'blossom':
-          // Pink Candy Jar (Pink #F472B6 / #FBCFE8 glass jar with cork)
+          // Pink 5-Petal Blossom (Distinct scalloped flower silhouette)
           return (
             <>
-              <rect
-                x="15"
-                y="20"
-                width="34"
-                height="36"
-                rx="10"
-                fill="#FBCFE8"
-                stroke="#4A2E1B"
-                strokeWidth="3.2"
-              />
-              <rect
-                x="21"
-                y="10"
-                width="22"
-                height="11"
-                rx="4"
-                fill="#E8C59E"
-                stroke="#4A2E1B"
-                strokeWidth="3"
-              />
-              <rect x="20" y="25" width="5" height="22" rx="2.5" fill="#FFFDF5" />
-              <circle cx="31" cy="43" r="6" fill="#F472B6" stroke="#4A2E1B" strokeWidth="2.4" />
-              <circle cx="40" cy="36" r="5.5" fill="#EC4899" stroke="#4A2E1B" strokeWidth="2.4" />
-              <circle cx="29" cy="32" r="4.5" fill="#FDE047" stroke="#4A2E1B" strokeWidth="2.2" />
+              <circle cx="32" cy="15" r="10" fill="#F472B6" stroke="#4A2E1B" strokeWidth="3" />
+              <circle cx="48" cy="26" r="10" fill="#F472B6" stroke="#4A2E1B" strokeWidth="3" />
+              <circle cx="42" cy="45" r="10" fill="#EC4899" stroke="#4A2E1B" strokeWidth="3" />
+              <circle cx="22" cy="45" r="10" fill="#EC4899" stroke="#4A2E1B" strokeWidth="3" />
+              <circle cx="16" cy="26" r="10" fill="#F472B6" stroke="#4A2E1B" strokeWidth="3" />
+              {/* Inner petal fill to merge cleanly */}
+              <circle cx="32" cy="32" r="15" fill="#F472B6" />
+              <circle cx="32" cy="14" r="5" fill="#FBCFE8" />
+              <circle cx="47" cy="26" r="4.5" fill="#FBCFE8" />
+              <circle cx="17" cy="26" r="4.5" fill="#FBCFE8" />
+              {/* Sunny flower center */}
+              <circle cx="32" cy="32" r="9.5" fill="#FDE047" stroke="#4A2E1B" strokeWidth="2.8" />
+              <circle cx="29.5" cy="29.5" r="2.5" fill="#FFFDF5" />
             </>
           );
 
@@ -220,36 +213,52 @@ export const GemIcon: React.FC<GemIconProps> = React.memo(
 
     return (
       <div className={`relative ${className}`}>
-        <svg viewBox="0 0 64 64" className="w-full h-full" aria-hidden="true">
+        {special !== 'none' && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-0.5 rounded-full border-2 border-[#FFF8E7]/90 bg-[#FDE047]/20 animate-special-pulse"
+          />
+        )}
+        <svg viewBox="0 0 64 64" className="relative z-10 w-full h-full" aria-hidden="true">
           {renderShape()}
           {special === 'row' && (
             <g>
-              <rect
-                x="3"
-                y="26"
-                width="58"
-                height="12"
-                rx="6"
-                fill="#FFF8E7"
+              <circle cx="9" cy="32" r="8" fill="#FFF8E7" stroke="#4A2E1B" strokeWidth="2.4" />
+              <path
+                d="M4.5 32 L12.5 27.5 L12.5 36.5 Z"
+                fill="#E87A3E"
                 stroke="#4A2E1B"
-                strokeWidth="2.6"
+                strokeWidth="1.2"
+                strokeLinejoin="round"
               />
-              <path d="M10 32 L19 28 L19 36 Z M54 32 L45 28 L45 36 Z" fill="#E87A3E" />
+              <circle cx="55" cy="32" r="8" fill="#FFF8E7" stroke="#4A2E1B" strokeWidth="2.4" />
+              <path
+                d="M59.5 32 L51.5 27.5 L51.5 36.5 Z"
+                fill="#E87A3E"
+                stroke="#4A2E1B"
+                strokeWidth="1.2"
+                strokeLinejoin="round"
+              />
             </g>
           )}
           {special === 'col' && (
             <g>
-              <rect
-                x="26"
-                y="3"
-                width="12"
-                height="58"
-                rx="6"
-                fill="#FFF8E7"
+              <circle cx="32" cy="9" r="8" fill="#FFF8E7" stroke="#4A2E1B" strokeWidth="2.4" />
+              <path
+                d="M32 4.5 L27.5 12.5 L36.5 12.5 Z"
+                fill="#E87A3E"
                 stroke="#4A2E1B"
-                strokeWidth="2.6"
+                strokeWidth="1.2"
+                strokeLinejoin="round"
               />
-              <path d="M32 10 L28 19 L36 19 Z M32 54 L28 45 L36 45 Z" fill="#E87A3E" />
+              <circle cx="32" cy="55" r="8" fill="#FFF8E7" stroke="#4A2E1B" strokeWidth="2.4" />
+              <path
+                d="M32 59.5 L27.5 51.5 L36.5 51.5 Z"
+                fill="#E87A3E"
+                stroke="#4A2E1B"
+                strokeWidth="1.2"
+                strokeLinejoin="round"
+              />
             </g>
           )}
           {special === 'bomb' && (
@@ -257,14 +266,26 @@ export const GemIcon: React.FC<GemIconProps> = React.memo(
               <circle
                 cx="32"
                 cy="32"
-                r="27"
+                r="27.5"
+                fill="none"
+                stroke="#FFF8E7"
+                strokeWidth="5.2"
+                strokeDasharray="8 4"
+              />
+              <circle
+                cx="32"
+                cy="32"
+                r="27.5"
                 fill="none"
                 stroke="#4A2E1B"
-                strokeWidth="3.5"
-                strokeDasharray="7 4"
+                strokeWidth="3"
+                strokeDasharray="8 4"
               />
-              <circle cx="50" cy="14" r="6.5" fill="#E87A3E" stroke="#4A2E1B" strokeWidth="2.5" />
-              <circle cx="50" cy="14" r="2.2" fill="#FDE047" />
+              <circle cx="50" cy="14" r="7.5" fill="#E87A3E" stroke="#4A2E1B" strokeWidth="2.6" />
+              <polygon
+                points="50,7.5 51.8,12 56.5,12 52.8,14.8 54,19.5 50,16.8 46,19.5 47.2,14.8 43.5,12 48.2,12"
+                fill="#FDE047"
+              />
             </g>
           )}
         </svg>

@@ -2,11 +2,14 @@ import React, {useRef, useState} from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
   Coffee,
   Download,
   ExternalLink,
+  Moon,
   Music,
   Smartphone,
+  Sun,
   Upload,
   Volume2,
   VolumeX,
@@ -15,6 +18,7 @@ import {
 import {motion} from 'motion/react';
 import {ENABLE_SUPPORT_CARD, GUMROAD_TIP_URL} from '../config/supportConfig';
 import {t} from '../data/i18n';
+import {LEVELS} from '../data/levels';
 import {PlayerSaveData} from '../types/game';
 import {soundEngine} from '../utils/audio';
 import {
@@ -45,6 +49,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [statusMsg, setStatusMsg] = useState<{type: 'ok' | 'err'; text: string} | null>(null);
   const [pendingRestore, setPendingRestore] = useState<PlayerSaveData | null>(null);
+  const [backupExpanded, setBackupExpanded] = useState(false);
 
   const totalStars = getTotalStars(save);
   const clearedCount = Object.values(save.levels).filter((l) => l.completed).length;
@@ -103,10 +108,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         initial={{opacity: 0, y: 20}}
         animate={{opacity: 1, y: 0}}
         transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
-        className="w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-[24px] sm:rounded-[24px] bg-[#FFF8E7] border-[3px] border-[#4A2E1B] text-[#4A2E1B] shadow-[0_6px_0_#4A2E1B] pb-safe"
+        className="w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-[24px] sm:rounded-[24px] bg-[var(--cozy-modal-bg)] border-[3px] border-[var(--cozy-border)] text-[var(--cozy-ink)] shadow-[0_6px_0_var(--cozy-border)] pb-safe"
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-[#E8C59E] border-b-[3px] border-[#4A2E1B] px-6 py-4">
-          <h2 className="font-display text-xl font-bold text-[#4A2E1B]">{t(lang, 'accountModalTitle')}</h2>
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-[var(--cozy-modal-header)] border-b-[3px] border-[var(--cozy-border)] px-6 py-4">
+          <h2 className="font-display text-xl font-bold text-[var(--cozy-ink)]">{t(lang, 'accountModalTitle')}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -133,7 +138,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold pt-1">
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFF4CC] border-2 border-[#4A2E1B] leading-none">
                 <span>{t(lang, 'completedLevels')}:</span>
-                <span className="font-mono-num">{clearedCount}/12</span>
+                <span className="font-mono-num">
+                  {clearedCount}/{LEVELS.length}
+                </span>
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FDE8E1] border-2 border-[#4A2E1B] leading-none">
                 <span>{t(lang, 'starsCount')}:</span>
@@ -146,115 +153,50 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </div>
           </div>
 
-          {/* Local Save File Export / Import */}
-          <div className="space-y-3 pt-4 border-t-[2.5px] border-[#4A2E1B]/20">
-            <p className="text-sm font-medium text-[#755038] leading-relaxed">
-              {t(lang, 'accountModalDesc')}
-            </p>
-            <p className="text-xs font-semibold text-[#755038]">
-              {t(lang, 'lastExportLabel')}:{' '}
-              <span className="text-[#4A2E1B] font-bold">{formatDate(save.lastExportedAt)}</span>
-            </p>
-
-            {statusMsg && (
-              <div
-                className={`flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-bold border-2 border-[#4A2E1B] ${
-                  statusMsg.type === 'ok'
-                    ? 'bg-[#E4F5E1] text-[#245A27]'
-                    : 'bg-[#FDE8E1] text-[#9A2E20]'
-                }`}
-              >
-                {statusMsg.type === 'ok' ? (
-                  <CheckCircle2 className="w-5 h-5 shrink-0 text-[#4CAF50]" strokeWidth={2.5} />
+          {/* Theme, Audio, Haptics & High Graphics */}
+          <div className="space-y-3 pt-4 border-t-[2.5px] border-[var(--cozy-border)]/30">
+            {/* Daylight / Cozy Night Theme Switcher */}
+            <div className="rounded-2xl bg-[var(--cozy-card)] border-2 border-[var(--cozy-border)] p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 text-sm font-bold">
+                {(save.theme ?? 'light') === 'dark' ? (
+                  <Moon className="w-4 h-4 text-[var(--cozy-accent)] shrink-0" strokeWidth={2.5} />
                 ) : (
-                  <AlertCircle className="w-5 h-5 shrink-0 text-[#E85D4A]" strokeWidth={2.5} />
+                  <Sun className="w-4 h-4 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
                 )}
-                <span>{statusMsg.text}</span>
+                <span>{t(lang, 'themeLabel')}</span>
               </div>
-            )}
-
-            {pendingRestore ? (
-              <div className="rounded-2xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] p-4 space-y-3 shadow-[0_3px_0_#4A2E1B]">
-                <p className="font-bold text-sm text-[#4A2E1B]">{t(lang, 'importConfirmTitle')}</p>
-                <p className="text-xs font-medium text-[#755038]">{t(lang, 'importConfirmDesc')}</p>
-                <div className="text-xs font-mono-num font-bold text-[#4A2E1B] space-y-1">
-                  <div>
-                    {pendingRestore.playerName} · {t(lang, 'playLevel')} {getHighestCompletedLevel(pendingRestore)}
-                  </div>
-                  <div>
-                    {t(lang, 'starsCount')}: {getTotalStars(pendingRestore)} · {t(lang, 'treatsCount')}:{' '}
-                    {pendingRestore.treats}
-                  </div>
-                </div>
-                <div className="flex gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={confirmRestore}
-                    className="cozy-btn-sm flex-1 min-h-[44px] bg-[#E87A3E] text-[#FFFDF5] font-bold text-xs px-4 py-2 hover:bg-[#D6692F] cursor-pointer"
-                  >
-                    {t(lang, 'confirmRestoreBtn')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPendingRestore(null)}
-                    className="cozy-btn-sm min-h-[44px] bg-[#FFFDF5] text-[#4A2E1B] px-4 py-2 text-xs font-bold hover:bg-[#F5ECD3] cursor-pointer"
-                  >
-                    {t(lang, 'cancelBtn')}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={handleExport}
-                  className="cozy-btn min-h-[48px] inline-flex items-center justify-center gap-2 bg-[#E87A3E] text-[#FFFDF5] font-bold text-sm px-4 py-3 hover:bg-[#D6692F] cursor-pointer"
+                  onClick={() => {
+                    soundEngine.playTap();
+                    onUpdateSettings({theme: 'light'});
+                  }}
+                  className={`cozy-btn-sm min-h-[36px] px-3 inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer ${
+                    (save.theme ?? 'light') === 'light'
+                      ? 'bg-[#FDE047] text-[#4A2E1B]'
+                      : 'bg-[var(--cozy-modal-bg)] text-[var(--cozy-ink-soft)]'
+                  }`}
                 >
-                  <Download className="w-4 h-4 shrink-0" strokeWidth={2.6} />
-                  <span className="truncate">{t(lang, 'downloadSaveBtn')}</span>
+                  <Sun className="w-3.5 h-3.5" strokeWidth={2.5} />
+                  <span>{t(lang, 'themeDaylight')}</span>
                 </button>
-
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="cozy-btn min-h-[48px] inline-flex items-center justify-center gap-2 bg-[#E8C59E] text-[#4A2E1B] font-bold text-sm px-4 py-3 hover:bg-[#D5A876] cursor-pointer"
+                  onClick={() => {
+                    soundEngine.playTap();
+                    onUpdateSettings({theme: 'dark'});
+                  }}
+                  className={`cozy-btn-sm min-h-[36px] px-3 inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer ${
+                    save.theme === 'dark'
+                      ? 'bg-[#F5B963] text-[#241911]'
+                      : 'bg-[var(--cozy-modal-bg)] text-[var(--cozy-ink-soft)]'
+                  }`}
                 >
-                  <Upload className="w-4 h-4 shrink-0" strokeWidth={2.6} />
-                  <span className="truncate">{t(lang, 'importSaveBtn')}</span>
+                  <Moon className="w-3.5 h-3.5" strokeWidth={2.5} />
+                  <span>{t(lang, 'themeCozyNight')}</span>
                 </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".json,application/json"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
               </div>
-            )}
-          </div>
-
-          {/* Audio, Haptics & High Graphics */}
-          <div className="space-y-3 pt-4 border-t-[2.5px] border-[#4A2E1B]/20">
-
-            {/* High Graphics Toggle */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-bold min-w-0">
-                <span className="w-4 h-4 text-center text-[#E87A3E] font-bold shrink-0">✦</span>
-                <span className="whitespace-nowrap">{t(lang, 'highGraphicsLabel')}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => onUpdateSettings({highGraphics: !save.highGraphics})}
-                className={`cozy-btn-sm min-h-[40px] px-3 text-xs font-bold shrink-0 cursor-pointer ${
-                  save.highGraphics
-                    ? 'bg-[#E87A3E] text-[#FFFDF5]'
-                    : 'bg-[#E4F5E1] text-[#245A27]'
-                }`}
-              >
-                {save.highGraphics
-                  ? t(lang, 'highGraphicsOnDesc')
-                  : t(lang, 'highGraphicsOffDesc')}
-              </button>
             </div>
 
             {/* Compact Music (BGM): On/Off + Volume Slider + Open Music Box button */}
@@ -379,6 +321,27 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 {save.hapticsEnabled ? t(lang, 'onLabel') : t(lang, 'offLabel')}
               </button>
             </div>
+
+            {/* High Graphics Toggle */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold min-w-0">
+                <span className="w-4 h-4 text-center text-[#E87A3E] font-bold shrink-0">✦</span>
+                <span className="whitespace-nowrap">{t(lang, 'highGraphicsLabel')}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onUpdateSettings({highGraphics: !save.highGraphics})}
+                className={`cozy-btn-sm min-h-[40px] px-3 text-xs font-bold shrink-0 cursor-pointer ${
+                  save.highGraphics
+                    ? 'bg-[#E87A3E] text-[#FFFDF5]'
+                    : 'bg-[#E4F5E1] text-[#245A27]'
+                }`}
+              >
+                {save.highGraphics
+                  ? t(lang, 'highGraphicsOnDesc')
+                  : t(lang, 'highGraphicsOffDesc')}
+              </button>
+            </div>
           </div>
 
           {/* PWA Install on Android/iOS */}
@@ -413,6 +376,118 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               </button>
             </div>
           )}
+
+          {/* Local Save File Export / Import (Collapsible at bottom) */}
+          <div className="pt-4 border-t-[2.5px] border-[#4A2E1B]/20">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playTap();
+                setBackupExpanded((prev) => !prev);
+              }}
+              aria-expanded={backupExpanded || Boolean(pendingRestore) || Boolean(statusMsg)}
+              className="w-full min-h-[44px] flex items-center justify-between gap-3 rounded-2xl bg-[#FFFDF5] border-2 border-[#4A2E1B] px-4 py-2.5 text-left cursor-pointer hover:bg-[#FFF4CC]"
+            >
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-[#4A2E1B]">
+                  {t(lang, 'accountBackup')}
+                </div>
+                <div className="text-[11px] font-semibold text-[#755038] truncate">
+                  {t(lang, 'lastExportLabel')}: {formatDate(save.lastExportedAt)}
+                </div>
+              </div>
+              <ChevronDown
+                className={`w-4 h-4 shrink-0 text-[#4A2E1B] transition-transform duration-200 ${
+                  backupExpanded || pendingRestore || statusMsg ? 'rotate-180' : ''
+                }`}
+                strokeWidth={2.5}
+              />
+            </button>
+
+            {(backupExpanded || pendingRestore || statusMsg) && (
+              <div className="space-y-3 pt-3">
+                <p className="text-sm font-medium text-[#755038] leading-relaxed">
+                  {t(lang, 'accountModalDesc')}
+                </p>
+
+                {statusMsg && (
+                  <div
+                    className={`flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-bold border-2 border-[#4A2E1B] ${
+                      statusMsg.type === 'ok'
+                        ? 'bg-[#E4F5E1] text-[#245A27]'
+                        : 'bg-[#FDE8E1] text-[#9A2E20]'
+                    }`}
+                  >
+                    {statusMsg.type === 'ok' ? (
+                      <CheckCircle2 className="w-5 h-5 shrink-0 text-[#4CAF50]" strokeWidth={2.5} />
+                    ) : (
+                      <AlertCircle className="w-5 h-5 shrink-0 text-[#E85D4A]" strokeWidth={2.5} />
+                    )}
+                    <span>{statusMsg.text}</span>
+                  </div>
+                )}
+
+                {pendingRestore ? (
+                  <div className="rounded-2xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] p-4 space-y-3 shadow-[0_3px_0_#4A2E1B]">
+                    <p className="font-bold text-sm text-[#4A2E1B]">{t(lang, 'importConfirmTitle')}</p>
+                    <p className="text-xs font-medium text-[#755038]">{t(lang, 'importConfirmDesc')}</p>
+                    <div className="text-xs font-mono-num font-bold text-[#4A2E1B] space-y-1">
+                      <div>
+                        {pendingRestore.playerName} · {t(lang, 'playLevel')} {getHighestCompletedLevel(pendingRestore)}
+                      </div>
+                      <div>
+                        {t(lang, 'starsCount')}: {getTotalStars(pendingRestore)} · {t(lang, 'treatsCount')}:{' '}
+                        {pendingRestore.treats}
+                      </div>
+                    </div>
+                    <div className="flex gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={confirmRestore}
+                        className="cozy-btn-sm flex-1 min-h-[44px] bg-[#E87A3E] text-[#FFFDF5] font-bold text-xs px-4 py-2 hover:bg-[#D6692F] cursor-pointer"
+                      >
+                        {t(lang, 'confirmRestoreBtn')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingRestore(null)}
+                        className="cozy-btn-sm min-h-[44px] bg-[#FFFDF5] text-[#4A2E1B] px-4 py-2 text-xs font-bold hover:bg-[#F5ECD3] cursor-pointer"
+                      >
+                        {t(lang, 'cancelBtn')}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleExport}
+                      className="cozy-btn min-h-[48px] inline-flex items-center justify-center gap-2 bg-[#E87A3E] text-[#FFFDF5] font-bold text-sm px-4 py-3 hover:bg-[#D6692F] cursor-pointer"
+                    >
+                      <Download className="w-4 h-4 shrink-0" strokeWidth={2.6} />
+                      <span className="truncate">{t(lang, 'downloadSaveBtn')}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="cozy-btn min-h-[48px] inline-flex items-center justify-center gap-2 bg-[#E8C59E] text-[#4A2E1B] font-bold text-sm px-4 py-3 hover:bg-[#D5A876] cursor-pointer"
+                    >
+                      <Upload className="w-4 h-4 shrink-0" strokeWidth={2.6} />
+                      <span className="truncate">{t(lang, 'importSaveBtn')}</span>
+                    </button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".json,application/json"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </motion.div>
     </div>

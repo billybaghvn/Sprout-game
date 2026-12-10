@@ -192,14 +192,14 @@ export const ShopModal: React.FC<ShopModalProps> = ({
         initial={{opacity: 0, y: 20}}
         animate={{opacity: 1, y: 0}}
         transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
-        className="relative w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-[24px] sm:rounded-[24px] bg-[#FFF8E7] border-[3px] border-[#4A2E1B] text-[#4A2E1B] shadow-[0_6px_0_#4A2E1B] pb-safe"
+        className="relative w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-[24px] sm:rounded-[24px] bg-[var(--cozy-modal-bg)] border-[3px] border-[var(--cozy-border)] text-[var(--cozy-ink)] shadow-[0_6px_0_var(--cozy-border)] pb-safe"
       >
         {/* Header */}
-        <div className="sticky top-0 z-20 bg-[#E8C59E] border-b-[3px] border-[#4A2E1B] px-3 sm:px-6 py-3.5 sm:py-4 space-y-3">
+        <div className="sticky top-0 z-20 bg-[var(--cozy-modal-header)] border-b-[3px] border-[var(--cozy-border)] px-3 sm:px-6 py-3.5 sm:py-4 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="font-display text-xl font-bold truncate text-[#4A2E1B]">{t(lang, 'shopTitle')}</h2>
-              <p className="text-xs font-semibold text-[#4A2E1B]/80 mt-0.5">{t(lang, 'shopSubtitle')}</p>
+              <h2 className="font-display text-xl font-bold truncate text-[var(--cozy-ink)]">{t(lang, 'shopTitle')}</h2>
+              <p className="text-xs font-semibold text-[var(--cozy-ink-soft)] mt-0.5">{t(lang, 'shopSubtitle')}</p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <div className="min-h-[40px] px-3 rounded-xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] inline-flex items-center gap-1.5 font-mono-num text-sm font-bold text-[#4A2E1B]">

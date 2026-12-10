@@ -1,6 +1,8 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {App as CapacitorApp} from '@capacitor/app';
 import {Capacitor} from '@capacitor/core';
+import {AnimatePresence, motion} from 'motion/react';
+import sproutTitleImg from './assets/fox-states/fox_happy.svg';
 import {t} from './data/i18n';
 import {AccountModal} from './components/AccountModal';
 import {AchievementsModal} from './components/AchievementsModal';
@@ -116,6 +118,7 @@ export default function App() {
   const [showLoginStreakModal, setShowLoginStreakModal] = useState(false);
   const [showCozyModal, setShowCozyModal] = useState(false);
   const [showMusicBoxModal, setShowMusicBoxModal] = useState(false);
+  const [showTitleScreen, setShowTitleScreen] = useState(() => !isDemo);
   const [exitToastVisible, setExitToastVisible] = useState(false);
   const [pendingCoinBurst, setPendingCoinBurst] = useState<number | null>(null);
   const [rewardBursts, setRewardBursts] = useState<RewardBurst[]>([]);
@@ -157,6 +160,12 @@ export default function App() {
       hapticsEnabled: save.hapticsEnabled,
     });
     document.documentElement.lang = save.language;
+    const activeTheme = save.theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = activeTheme;
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', activeTheme === 'dark' ? '#1B1715' : '#FFF8E7');
+    }
     if (!isDemo) {
       persistSaveToLocalStorage(save);
     }
@@ -189,6 +198,10 @@ export default function App() {
   }, [exitToastVisible]);
 
   backActionRef.current = () => {
+    if (showTitleScreen) {
+      void CapacitorApp.exitApp().catch(() => {});
+      return;
+    }
     if (showMusicBoxModal) {
       setShowMusicBoxModal(false);
       return;
@@ -855,6 +868,12 @@ export default function App() {
     setScreen('playing');
   }, []);
 
+  const handleEnterFromTitle = useCallback(() => {
+    if (!showTitleScreen) return;
+    soundEngine.unlockAndStartMusic();
+    setShowTitleScreen(false);
+  }, [showTitleScreen]);
+
   return (
     <div className="min-h-[100dvh] w-full bg-[#FFF8E7] text-[#4A2E1B]">
       {screen === 'home' && (
@@ -1071,6 +1090,61 @@ export default function App() {
           {t(save.language, 'pressBackAgainToExit')}
         </div>
       )}
+
+      <AnimatePresence>
+        {showTitleScreen && (
+          <motion.div
+            key="title-screen"
+            role="button"
+            tabIndex={0}
+            aria-label={`${t(save.language, 'appName')} - ${t(save.language, 'tapToEnter')}`}
+            initial={{opacity: 1}}
+            exit={{opacity: 0, transition: {duration: 0.28, ease: 'easeOut'}}}
+            onClick={handleEnterFromTitle}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleEnterFromTitle();
+              }
+            }}
+            style={{willChange: 'opacity'}}
+            className="fixed inset-0 z-[200] flex flex-col items-center justify-between cozy-wall-bg text-[#4A2E1B] px-6 pt-[max(32px,env(safe-area-inset-top))] pb-[max(36px,env(safe-area-inset-bottom))] select-none cursor-pointer"
+          >
+            <div className="flex-1 flex flex-col items-center justify-center gap-5 text-center max-w-sm">
+              <motion.div
+                animate={{y: [0, -7, 0]}}
+                transition={{duration: 2.6, repeat: Infinity, ease: 'easeInOut'}}
+                style={{willChange: 'transform'}}
+                className="w-40 h-40 sm:w-48 sm:h-48 rounded-[32px] bg-[#FFFDF5] border-[3px] border-[#4A2E1B] shadow-[0_6px_0_#4A2E1B] flex items-center justify-center p-4"
+              >
+                <img
+                  src={sproutTitleImg}
+                  alt={t(save.language, 'appName')}
+                  className="w-full h-full object-contain pointer-events-none"
+                />
+              </motion.div>
+
+              <div className="space-y-1.5">
+                <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-[#4A2E1B]">
+                  {t(save.language, 'appName')}
+                </h1>
+                <p className="text-sm font-bold text-[#755038]">
+                  {t(save.language, 'appSubtitle')}
+                </p>
+              </div>
+            </div>
+
+            <motion.p
+              animate={{opacity: [1, 0.35, 1]}}
+              transition={{duration: 1.6, repeat: Infinity, ease: 'easeInOut'}}
+              style={{willChange: 'opacity'}}
+              className="font-display text-lg font-bold tracking-wide text-[#E87A3E] pb-4"
+            >
+              {t(save.language, 'tapToEnter')}
+            </motion.p>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

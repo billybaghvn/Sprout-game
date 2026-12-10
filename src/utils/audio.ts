@@ -922,24 +922,27 @@ class SoundEngine {
   }
 
   public playMatch(comboStep: number) {
-    const scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
-    const idx = Math.min(scale.length - 1, Math.max(0, comboStep - 1));
-    const base = scale[idx];
+    // +7% pitch escalation per cascade step, capped at step 11 (~1.97x) for pleasant listening
+    const step = Math.min(10, Math.max(0, comboStep - 1));
+    const pitchMult = Math.pow(1.07, step);
+    const base = 261.63 * pitchMult;
     this.playMarimbaNote(base, 0.15, 0.1, 0);
     this.playMarimbaNote(base * 1.5, 0.11, 0.05, 0.025);
     this.vibrate(comboStep >= 2 ? 25 : 12);
   }
 
-  public playSpecialCreate() {
-    this.playMarimbaNote(392.0, 0.12, 0.095, 0);
-    this.playMarimbaNote(493.88, 0.14, 0.095, 0.05);
-    this.playMarimbaNote(587.33, 0.18, 0.09, 0.1);
+  public playSpecialCreate(comboStep = 1) {
+    const pitchMult = Math.pow(1.06, Math.min(6, Math.max(0, comboStep - 1)));
+    this.playMarimbaNote(392.0 * pitchMult, 0.12, 0.095, 0);
+    this.playMarimbaNote(493.88 * pitchMult, 0.14, 0.095, 0.05);
+    this.playMarimbaNote(587.33 * pitchMult, 0.18, 0.09, 0.1);
     this.vibrate(25);
   }
 
-  public playBombBlast() {
-    this.playTone(145, 0.22, 'triangle', 0.14, 0, 58);
-    this.playTone(200, 0.14, 'sine', 0.1, 0.015, 86);
+  public playBombBlast(comboStep = 1) {
+    const pitchMult = Math.pow(1.06, Math.min(6, Math.max(0, comboStep - 1)));
+    this.playTone(145 * pitchMult, 0.22, 'triangle', 0.14, 0, 58 * pitchMult);
+    this.playTone(200 * pitchMult, 0.14, 'sine', 0.1, 0.015, 86 * pitchMult);
     this.vibrate(25);
   }
 
@@ -957,11 +960,16 @@ class SoundEngine {
     this.vibrate(12);
   }
 
-  public playBonusPop(stepIdx = 0) {
-    const notes = [293.66, 329.63, 392.0, 440.0, 523.25];
-    const note = notes[stepIdx % notes.length];
+  public playBonusPop(bonusStep = 0) {
+    // +7% rising pitch per Bonus Time pop, capped at 12 steps (~2.25x)
+    const step = Math.min(12, Math.max(0, bonusStep));
+    const pitchMult = Math.pow(1.07, step);
+    const note = 293.66 * pitchMult;
     this.playMarimbaNote(note, 0.1, 0.09, 0);
-    this.playTone(140, 0.13, 'sine', 0.09, 0, 72);
+    if (step >= 3) {
+      this.playMarimbaNote(note * 1.5, 0.08, 0.045, 0.018);
+    }
+    this.playTone(140 * Math.pow(1.04, Math.min(10, step)), 0.13, 'sine', 0.09, 0, 72);
     this.vibrate(14);
   }
 

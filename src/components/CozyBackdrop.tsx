@@ -40,17 +40,18 @@ export const CozyBackdrop: React.FC<CozyBackdropProps> = React.memo(
               aria-hidden="true"
             >
               {/* Pastel dusk sky */}
-              <rect width="800" height="900" fill="#EAE4FA" />
-              <rect x="0" y="0" width="800" height="320" fill="#DDD6FE" />
+              <rect width="800" height="900" fill="#EAE4FA" className="cb-sky" />
+              <rect x="0" y="0" width="800" height="320" fill="#DDD6FE" className="cb-sky-top" />
               {/* Flat crescent moon & clouds */}
               <circle cx="640" cy="145" r="46" fill="#FDE047" stroke="#4A2E1B" strokeWidth="5" />
-              <circle cx="658" cy="133" r="36" fill="#DDD6FE" />
+              <circle cx="658" cy="133" r="36" fill="#DDD6FE" className="cb-sky-top" />
               <path
                 d="M110 190 Q135 160 175 170 Q205 145 245 170 Q280 165 292 195 Z"
                 fill="#FFF8E7"
                 stroke="#4A2E1B"
                 strokeWidth="4.5"
                 strokeLinejoin="round"
+                className="cb-cloud"
               />
               {/* Back flat hill */}
               <path
@@ -58,6 +59,7 @@ export const CozyBackdrop: React.FC<CozyBackdropProps> = React.memo(
                 fill="#A7DF9E"
                 stroke="#4A2E1B"
                 strokeWidth="5"
+                className="cb-hill-back"
               />
               {/* Front meadow hill */}
               <path
@@ -65,9 +67,10 @@ export const CozyBackdrop: React.FC<CozyBackdropProps> = React.memo(
                 fill="#63C76A"
                 stroke="#4A2E1B"
                 strokeWidth="5"
+                className="cb-hill-front"
               />
               {/* Wooden fence posts */}
-              <rect x="0" y="810" width="800" height="90" fill="#E8C59E" stroke="#4A2E1B" strokeWidth="5" />
+              <rect x="0" y="810" width="800" height="90" fill="#E8C59E" stroke="#4A2E1B" strokeWidth="5" className="cb-wood" />
             </svg>
           );
 
@@ -79,8 +82,8 @@ export const CozyBackdrop: React.FC<CozyBackdropProps> = React.memo(
               className="w-full h-full"
               aria-hidden="true"
             >
-              <rect width="800" height="900" fill="#FFF3EF" />
-              <rect width="800" height="440" fill="#FDE8E1" />
+              <rect width="800" height="900" fill="#FFF3EF" className="cb-sky" />
+              <rect width="800" height="440" fill="#FDE8E1" className="cb-sky-top" />
               {/* Flat sun */}
               <circle cx="155" cy="150" r="52" fill="#FFF4CC" stroke="#4A2E1B" strokeWidth="5" />
               {/* Flat sakura canopy puffs */}
@@ -93,12 +96,14 @@ export const CozyBackdrop: React.FC<CozyBackdropProps> = React.memo(
                 fill="#BCEAD5"
                 stroke="#4A2E1B"
                 strokeWidth="5"
+                className="cb-hill-back"
               />
               <path
                 d="M-20 735 Q280 655 540 725 T820 700 L820 920 L-20 920 Z"
                 fill="#8FD9A8"
                 stroke="#4A2E1B"
                 strokeWidth="5"
+                className="cb-hill-front"
               />
             </svg>
           );
@@ -188,24 +193,24 @@ export const CozyBackdrop: React.FC<CozyBackdropProps> = React.memo(
               aria-hidden="true"
             >
               {/* Warm cream striped wallpaper */}
-              <rect width="800" height="900" fill="#FFF8E7" />
+              <rect width="800" height="900" fill="#FFF8E7" className="cb-wall" />
               {[0, 96, 192, 288, 384, 480, 576, 672, 768].map((x) => (
-                <rect key={x} x={x} y="0" width="48" height="650" fill="#F5ECD3" />
+                <rect key={x} x={x} y="0" width="48" height="650" fill="#F5ECD3" className="cb-wall-stripe" />
               ))}
               {/* Window looking out onto flat sky & green hill */}
               <g transform="translate(80, 120)">
-                <rect width="230" height="260" rx="20" fill="#E1F2FE" stroke="#4A2E1B" strokeWidth="6" />
-                <ellipse cx="80" cy="78" rx="34" ry="16" fill="#FFFDF5" />
-                <ellipse cx="104" cy="72" rx="24" ry="14" fill="#FFFDF5" />
-                <path d="M3 200 Q115 152 227 205 L227 257 L3 257 Z" fill="#8FD9A8" />
-                <path d="M3 222 Q115 186 227 224 L227 257 L3 257 Z" fill="#4CAF50" />
+                <rect width="230" height="260" rx="20" fill="#E1F2FE" stroke="#4A2E1B" strokeWidth="6" className="cb-sky" />
+                <ellipse cx="80" cy="78" rx="34" ry="16" fill="#FFFDF5" className="cb-cloud" />
+                <ellipse cx="104" cy="72" rx="24" ry="14" fill="#FFFDF5" className="cb-cloud" />
+                <path d="M3 200 Q115 152 227 205 L227 257 L3 257 Z" fill="#8FD9A8" className="cb-hill-back" />
+                <path d="M3 222 Q115 186 227 224 L227 257 L3 257 Z" fill="#4CAF50" className="cb-hill-front" />
                 <line x1="115" y1="0" x2="115" y2="260" stroke="#4A2E1B" strokeWidth="5" />
                 <line x1="0" y1="130" x2="230" y2="130" stroke="#4A2E1B" strokeWidth="5" />
-                <rect x="-12" y="252" width="254" height="22" rx="8" fill="#E8C59E" stroke="#4A2E1B" strokeWidth="5" />
+                <rect x="-12" y="252" width="254" height="22" rx="8" fill="#E8C59E" stroke="#4A2E1B" strokeWidth="5" className="cb-wood" />
               </g>
               {/* Wooden wainscoting floor */}
-              <rect y="650" width="800" height="250" fill="#E8C59E" stroke="#4A2E1B" strokeWidth="5" />
-              <rect y="636" width="800" height="20" fill="#D5A876" stroke="#4A2E1B" strokeWidth="5" />
+              <rect y="650" width="800" height="250" fill="#E8C59E" stroke="#4A2E1B" strokeWidth="5" className="cb-wood" />
+              <rect y="636" width="800" height="20" fill="#D5A876" stroke="#4A2E1B" strokeWidth="5" className="cb-wood" />
             </svg>
           );
 
@@ -217,7 +222,7 @@ export const CozyBackdrop: React.FC<CozyBackdropProps> = React.memo(
               className="w-full h-full"
               aria-hidden="true"
             >
-              <rect width="800" height="900" fill="#E1F2FE" />
+              <rect width="800" height="900" fill="#E1F2FE" className="cb-sky" />
               <circle cx="655" cy="125" r="48" fill="#FDE047" stroke="#4A2E1B" strokeWidth="5" />
               <path
                 d="M120 155 Q150 120 195 135 Q225 112 260 138 Q290 135 300 160 Z"
@@ -225,18 +230,21 @@ export const CozyBackdrop: React.FC<CozyBackdropProps> = React.memo(
                 stroke="#4A2E1B"
                 strokeWidth="4.5"
                 strokeLinejoin="round"
+                className="cb-cloud"
               />
               <path
                 d="M-20 520 Q220 430 460 510 T820 485 L820 920 L-20 920 Z"
                 fill="#A7DF9E"
                 stroke="#4A2E1B"
                 strokeWidth="5"
+                className="cb-hill-back"
               />
               <path
                 d="M-20 675 Q260 590 540 665 T820 640 L820 920 L-20 920 Z"
                 fill="#4CAF50"
                 stroke="#4A2E1B"
                 strokeWidth="5"
+                className="cb-hill-front"
               />
             </svg>
           );
@@ -251,9 +259,9 @@ export const CozyBackdrop: React.FC<CozyBackdropProps> = React.memo(
               aria-hidden="true"
             >
               {/* Warm cream striped wall */}
-              <rect width="800" height="900" fill="#FFF8E7" />
+              <rect width="800" height="900" fill="#FFF8E7" className="cb-wall" />
               {[0, 96, 192, 288, 384, 480, 576, 672, 768].map((x) => (
-                <rect key={x} x={x} y="0" width="48" height="660" fill="#F5ECD3" />
+                <rect key={x} x={x} y="0" width="48" height="660" fill="#F5ECD3" className="cb-wall-stripe" />
               ))}
               {/* Pastel hill horizon */}
               <path

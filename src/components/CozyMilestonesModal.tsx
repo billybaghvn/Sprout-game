@@ -46,14 +46,14 @@ export const CozyMilestonesModal: React.FC<CozyMilestonesModalProps> = ({
         initial={{opacity: 0, y: 20}}
         animate={{opacity: 1, y: 0}}
         transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
-        className="w-full sm:max-w-lg max-h-[88dvh] overflow-y-auto rounded-t-[24px] sm:rounded-[24px] bg-[#FFF8E7] border-[3px] border-[#4A2E1B] text-[#4A2E1B] shadow-[0_6px_0_#4A2E1B] pb-safe"
+        className="w-full sm:max-w-lg max-h-[88dvh] overflow-y-auto rounded-t-[24px] sm:rounded-[24px] bg-[var(--cozy-modal-bg)] border-[3px] border-[var(--cozy-border)] text-[var(--cozy-ink)] shadow-[0_6px_0_var(--cozy-border)] pb-safe"
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-[#E8C59E] border-b-[3px] border-[#4A2E1B] px-5 py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-[var(--cozy-modal-header)] border-b-[3px] border-[var(--cozy-border)] px-5 py-4">
           <div className="min-w-0">
-            <h2 className="font-display text-xl font-bold text-[#4A2E1B]">
+            <h2 className="font-display text-xl font-bold text-[var(--cozy-ink)]">
               {t(language, 'cozyMilestonesTitle')}
             </h2>
-            <p className="text-xs font-semibold text-[#4A2E1B]/80 mt-0.5 leading-snug">
+            <p className="text-xs font-semibold text-[var(--cozy-ink-soft)] mt-0.5 leading-snug">
               {t(language, 'cozyMilestonesSub')}
             </p>
           </div>
@@ -109,11 +109,11 @@ export const CozyMilestonesModal: React.FC<CozyMilestonesModalProps> = ({
                   }`}
                 >
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-mono-num text-xs font-extrabold px-2 py-0.5 rounded-lg bg-[#FFF8E7] border-2 border-[#4A2E1B] text-[#E87A3E] shrink-0">
                         {m.points} Cozy
                       </span>
-                      <span className="text-sm font-bold text-[#4A2E1B] truncate">
+                      <span className="text-sm font-bold text-[#4A2E1B] leading-tight">
                         {m.title[language]}
                       </span>
                     </div>

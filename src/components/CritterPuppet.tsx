@@ -502,7 +502,7 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
             alt="Sprout"
             draggable={false}
             className={`w-full h-full object-contain pointer-events-none ${
-              locked ? 'brightness-[0.22] saturate-0 opacity-75' : ''
+              locked ? 'critter-locked-silhouette' : ''
             }`}
           />
           {renderAccessoryOverlay()}
@@ -512,7 +512,7 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
         <motion.svg
           viewBox="0 0 160 160"
           className={`w-full h-full overflow-visible gpu-layer ${
-            locked ? 'brightness-[0.22] saturate-0 opacity-75' : ''
+            locked ? 'critter-locked-silhouette' : ''
           }`}
           animate={getBodyAnimate()}
         >

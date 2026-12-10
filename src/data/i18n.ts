@@ -200,9 +200,18 @@ const EN_TRANSLATIONS = {
     boosterPaw: 'Paw Tap',
     boosterCross: 'Cross Swipe',
     boosterShuffle: 'Shuffle',
+    boosterPawShort: 'Pop',
+    boosterCrossShort: 'Cross',
+    boosterShuffleShort: 'Shuffle',
     boosterFree: 'Free',
     boosterTapHint: 'Tap any tile on the board to trigger!',
     sproutBonusTime: 'Sprout Bonus Time!',
+    praiseNice: 'Nice!',
+    praisePurrfect: 'Purrfect!',
+    castSkillLabel: 'CAST!',
+    themeLabel: 'Appearance',
+    themeDaylight: 'Daylight',
+    themeCozyNight: 'Cozy Night',
     sproutBonusSub: 'Turning leftover moves into bonus blasts...',
     boosterRewarded: '+1 Free Booster!',
     // Wave 2: Wardrobe, Acorn Chest, 7-Day Streak, Cozy Room
@@ -258,6 +267,7 @@ const EN_TRANSLATIONS = {
     bestRecordLabel: 'Best Record',
     milestoneChestLabel: 'Milestone Chest',
     tapToSkip: 'Tap anywhere to skip',
+    tapToEnter: 'Tap to Enter',
     pressBackAgainToExit: 'Press back again to exit',
 } as const;
 

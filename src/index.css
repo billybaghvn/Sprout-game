@@ -1,7 +1,10 @@
 @import "tailwindcss";
 
-:root {
-  /* Sprout Cozy 2D Palette (Zero #000000) */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Sprout Cozy 2D Daylight Palette (Zero #000000) */
   --cozy-cream: #FFF8E7;
   --cozy-cream-stripe: #F5ECD3;
   --cozy-card: #FFFDF5;
@@ -10,6 +13,8 @@
   --cozy-card-peach: #FDE8E1;
   --cozy-card-sky: #E1F2FE;
 
+  --cozy-modal-bg: #FFF8E7;
+  --cozy-modal-header: #E8C59E;
   --cozy-wood: #E8C59E;
   --cozy-wood-deep: #D5A876;
   --cozy-fox: #E87A3E;
@@ -18,19 +23,198 @@
   --cozy-sprout-hover: #3F9A43;
   --cozy-ink: #4A2E1B;
   --cozy-ink-soft: #755038;
+  --cozy-border: #4A2E1B;
+  --cozy-title-outline: #4A2E1B;
+  --cozy-accent: #E87A3E;
   --cozy-danger: #E85D4A;
 
+  --cozy-board-bg: #244236;
+  --cozy-board-cell-even: rgba(255, 255, 255, 0.06);
+  --cozy-board-cell-odd: rgba(255, 255, 255, 0.025);
+
+  /* Loft, Backdrop & Level Map Tokens (Light Mode) */
+  --loft-wall-a: rgba(255, 248, 231, 0.75);
+  --loft-wall-b: rgba(245, 236, 211, 0.88);
+  --loft-baseboard: #D5A876;
+  --loft-floor-base: #E5B985;
+  --loft-floor-a: #E8C190;
+  --loft-floor-b: #DFB27D;
+  --loft-floor-c: #E5B985;
+  --loft-floor-grain: rgba(74, 46, 27, 0.22);
+
+  --backdrop-sky: #EAE4FA;
+  --backdrop-sky-top: #DDD6FE;
+  --backdrop-hill-back: #A7DF9E;
+  --backdrop-hill-front: #63C76A;
+  --backdrop-wood: #E8C59E;
+
+  --level-path-stripe: #F2E4C6;
+  --level-path-dash: #4A2E1B;
+  --level-locked-bg: #EAE0C8;
+  --level-locked-text: #755038;
+  --level-locked-border: rgba(74, 46, 27, 0.45);
+
   /* Borders, Radii & Hard Tactile Shadows */
-  --border-cozy: 3px solid var(--cozy-ink);
-  --border-cozy-thin: 2.5px solid var(--cozy-ink);
-  --shadow-card: 0 4px 0 var(--cozy-ink);
-  --shadow-btn: 0 4px 0 var(--cozy-ink);
-  --shadow-btn-sm: 0 3px 0 var(--cozy-ink);
+  --border-cozy: 3px solid var(--cozy-border);
+  --border-cozy-thin: 2.5px solid var(--cozy-border);
+  --shadow-card: 0 4px 0 var(--cozy-border);
+  --shadow-btn: 0 4px 0 var(--cozy-border);
+  --shadow-btn-sm: 0 3px 0 var(--cozy-border);
 
   /* Typography */
   --font-display: "Fredoka", "Nunito", system-ui, sans-serif;
   --font-sans: "Nunito", "Fredoka", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Cozy Night Palette */
+  --cozy-cream: #1B1715;
+  --cozy-cream-stripe: #221D1A;
+  --cozy-card: #28221E;
+  --cozy-card-butter: #362E25;
+  --cozy-card-mint: #233329;
+  --cozy-card-peach: #3B2824;
+  --cozy-card-sky: #222F3A;
+
+  --cozy-modal-bg: #28221E;
+  --cozy-modal-header: #332B26;
+  --cozy-wood: #332B26;
+  --cozy-wood-deep: #241F1B;
+  --cozy-fox: #F5B963;
+  --cozy-fox-hover: #E5A54D;
+  --cozy-sprout: #5BB960;
+  --cozy-sprout-hover: #4CA651;
+  --cozy-ink: #F6EFE4;
+  --cozy-ink-soft: #C2B5A5;
+  --cozy-border: #4A3F37;
+  --cozy-title-outline: #1B1715;
+  --cozy-accent: #F5B963;
+  --cozy-danger: #F07160;
+
+  --cozy-board-bg: #1D2620;
+  --cozy-board-cell-even: #243028;
+  --cozy-board-cell-odd: #1D2620;
+
+  /* Loft, Backdrop & Level Map Tokens (Cozy Night) */
+  --loft-wall-a: #2C241E;
+  --loft-wall-b: #261F1A;
+  --loft-baseboard: #2D2118;
+  --loft-floor-base: #433123;
+  --loft-floor-a: #4A3728;
+  --loft-floor-b: #3D2D20;
+  --loft-floor-c: #433123;
+  --loft-floor-grain: rgba(20, 14, 10, 0.45);
+
+  --backdrop-sky: #1A2230;
+  --backdrop-sky-top: #141B26;
+  --backdrop-hill-back: #1E2E26;
+  --backdrop-hill-front: #18251F;
+  --backdrop-wood: #2D221B;
+
+  --level-path-stripe: #3E352E;
+  --level-path-dash: #635549;
+  --level-locked-bg: #4D4238;
+  --level-locked-text: #DFD4C4;
+  --level-locked-border: #635549;
+
+  --shadow-card: 0 4px 0 #120F0D;
+  --shadow-btn: 0 4px 0 #120F0D;
+  --shadow-btn-sm: 0 3px 0 #120F0D;
+}
+
+/* Cozy Night Surface & Contrast Overrides for Legacy Hardcoded Tailwind Hexes */
+[data-theme="dark"] .bg-\[\#FFF8E7\],
+[data-theme="dark"] .bg-\[\#FFF8E7\]\/95 {
+  background-color: var(--cozy-cream);
+}
+[data-theme="dark"] .bg-\[\#FFFDF5\],
+[data-theme="dark"] .bg-\[\#FFFDF5\]\/95 {
+  background-color: var(--cozy-card);
+}
+[data-theme="dark"] .bg-\[\#E8C59E\] {
+  background-color: var(--cozy-modal-header);
+}
+[data-theme="dark"] .bg-\[\#FFF4CC\],
+[data-theme="dark"] .bg-\[\#FFF4CC\]\/95 {
+  background-color: var(--cozy-card-butter);
+}
+[data-theme="dark"] .bg-\[\#E4F5E1\],
+[data-theme="dark"] .bg-\[\#E4F5E1\]\/95 {
+  background-color: var(--cozy-card-mint);
+}
+[data-theme="dark"] .bg-\[\#FDE8E1\] {
+  background-color: var(--cozy-card-peach);
+}
+[data-theme="dark"] .bg-\[\#E1F2FE\] {
+  background-color: var(--cozy-card-sky);
+}
+[data-theme="dark"] .bg-\[\#F5ECD3\] {
+  background-color: #2E2722;
+}
+[data-theme="dark"] .text-\[\#4A2E1B\] {
+  color: var(--cozy-ink);
+}
+[data-theme="dark"] .text-\[\#4A2E1B\]\/80,
+[data-theme="dark"] .text-\[\#755038\] {
+  color: var(--cozy-ink-soft);
+}
+[data-theme="dark"] .border-\[\#4A2E1B\] {
+  border-color: var(--cozy-border);
+}
+[data-theme="dark"] .shadow-\[0_3px_0_\#4A2E1B\] {
+  box-shadow: 0 3px 0 #120F0D;
+}
+[data-theme="dark"] .shadow-\[0_4px_0_\#4A2E1B\] {
+  box-shadow: 0 4px 0 #120F0D;
+}
+[data-theme="dark"] .shadow-\[0_6px_0_\#4A2E1B\] {
+  box-shadow: 0 6px 0 #120F0D;
+}
+[data-theme="dark"] .text-\[\#245A27\] {
+  color: #86EFAC;
+}
+[data-theme="dark"] .text-\[\#9A2E20\] {
+  color: #FCA5A5;
+}
+[data-theme="dark"] .text-\[\#E87A3E\] {
+  color: var(--cozy-accent);
+}
+/* Keep bright yellow/white CTA badges readable with dark ink in Cozy Night */
+[data-theme="dark"] .bg-\[\#FDE047\],
+[data-theme="dark"] .bg-\[\#F5B963\] {
+  color: #241911;
+}
+[data-theme="dark"] .bg-\[\#E87A3E\] {
+  color: #FFFDF5;
+}
+
+/* Cozy Night Backdrop SVG Palette */
+[data-theme="dark"] .cb-sky {
+  fill: var(--backdrop-sky);
+}
+[data-theme="dark"] .cb-sky-top {
+  fill: var(--backdrop-sky-top);
+}
+[data-theme="dark"] .cb-hill-back {
+  fill: var(--backdrop-hill-back);
+}
+[data-theme="dark"] .cb-hill-front {
+  fill: var(--backdrop-hill-front);
+}
+[data-theme="dark"] .cb-wood {
+  fill: var(--backdrop-wood);
+}
+[data-theme="dark"] .cb-wall {
+  fill: #261F1A;
+}
+[data-theme="dark"] .cb-wall-stripe {
+  fill: #2C241E;
+}
+[data-theme="dark"] .cb-cloud {
+  fill: #2A3446;
 }
 
 @layer base {
@@ -85,34 +269,34 @@
 .cozy-card {
   background-color: var(--cozy-card);
   color: var(--cozy-ink);
-  border: 3px solid var(--cozy-ink);
+  border: 3px solid var(--cozy-border);
   border-radius: 20px;
-  box-shadow: 0 4px 0 var(--cozy-ink);
+  box-shadow: var(--shadow-card);
 }
 
 .cozy-card-wood {
   background-color: var(--cozy-wood);
   color: var(--cozy-ink);
-  border: 3px solid var(--cozy-ink);
+  border: 3px solid var(--cozy-border);
   border-radius: 20px;
-  box-shadow: 0 4px 0 var(--cozy-ink);
+  box-shadow: var(--shadow-card);
 }
 
 .cozy-btn {
-  border: 2.5px solid var(--cozy-ink);
+  border: 2.5px solid var(--cozy-border);
   border-radius: 14px;
-  box-shadow: 0 4px 0 var(--cozy-ink);
+  box-shadow: var(--shadow-btn);
   transition: transform 90ms ease, box-shadow 90ms ease, background-color 140ms ease;
 }
 
 .cozy-btn:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 5px 0 var(--cozy-ink);
+  box-shadow: 0 5px 0 var(--cozy-border);
 }
 
 .cozy-btn:active:not(:disabled) {
   transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--cozy-ink);
+  box-shadow: 0 1px 0 var(--cozy-border);
 }
 
 .cozy-btn:focus-visible {
@@ -121,15 +305,15 @@
 }
 
 .cozy-btn-sm {
-  border: 2.5px solid var(--cozy-ink);
+  border: 2.5px solid var(--cozy-border);
   border-radius: 12px;
-  box-shadow: 0 3px 0 var(--cozy-ink);
+  box-shadow: var(--shadow-btn-sm);
   transition: transform 90ms ease, box-shadow 90ms ease, background-color 140ms ease;
 }
 
 .cozy-btn-sm:active:not(:disabled) {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--cozy-ink);
+  box-shadow: 0 1px 0 var(--cozy-border);
 }
 
 .cozy-title-stroke {
@@ -138,23 +322,33 @@
   paint-order: stroke fill;
   -webkit-text-stroke: 0;
   text-shadow:
-    -1.75px -1.75px 0 var(--cozy-ink),
-     0px    -1.75px 0 var(--cozy-ink),
-     1.75px -1.75px 0 var(--cozy-ink),
-     1.75px  0px    0 var(--cozy-ink),
-     1.75px  1.75px 0 var(--cozy-ink),
-     0px     1.75px 0 var(--cozy-ink),
-    -1.75px  1.75px 0 var(--cozy-ink),
-    -1.75px  0px    0 var(--cozy-ink),
-    -0.9px  -1.75px 0 var(--cozy-ink),
-     0.9px  -1.75px 0 var(--cozy-ink),
-     1.75px -0.9px  0 var(--cozy-ink),
-     1.75px  0.9px  0 var(--cozy-ink),
-     0.9px   1.75px 0 var(--cozy-ink),
-    -0.9px   1.75px 0 var(--cozy-ink),
-    -1.75px  0.9px  0 var(--cozy-ink),
-    -1.75px -0.9px  0 var(--cozy-ink),
-     0px     2.75px 0 var(--cozy-ink);
+    -1.75px -1.75px 0 var(--cozy-title-outline),
+     0px    -1.75px 0 var(--cozy-title-outline),
+     1.75px -1.75px 0 var(--cozy-title-outline),
+     1.75px  0px    0 var(--cozy-title-outline),
+     1.75px  1.75px 0 var(--cozy-title-outline),
+     0px     1.75px 0 var(--cozy-title-outline),
+    -1.75px  1.75px 0 var(--cozy-title-outline),
+    -1.75px  0px    0 var(--cozy-title-outline),
+    -0.9px  -1.75px 0 var(--cozy-title-outline),
+     0.9px  -1.75px 0 var(--cozy-title-outline),
+     1.75px -0.9px  0 var(--cozy-title-outline),
+     1.75px  0.9px  0 var(--cozy-title-outline),
+     0.9px   1.75px 0 var(--cozy-title-outline),
+    -0.9px   1.75px 0 var(--cozy-title-outline),
+    -1.75px  0.9px  0 var(--cozy-title-outline),
+    -1.75px -0.9px  0 var(--cozy-title-outline),
+     0px     2.75px 0 var(--cozy-title-outline);
+}
+
+.critter-locked-silhouette {
+  filter: brightness(0.22) saturate(0);
+  opacity: 0.75;
+}
+
+[data-theme="dark"] .critter-locked-silhouette {
+  filter: brightness(0) invert(0.32) sepia(0.15);
+  opacity: 0.88;
 }
 
 @keyframes floatSlow {
@@ -213,17 +407,14 @@
   100% {
     transform: translate3d(0, 0, 0);
   }
-  20% {
-    transform: translate3d(-3px, 2px, 0);
+  25% {
+    transform: translate3d(-2px, 2px, 0);
   }
-  40% {
-    transform: translate3d(3px, -2px, 0);
+  50% {
+    transform: translate3d(2px, -2px, 0);
   }
-  60% {
-    transform: translate3d(-2px, -2px, 0);
-  }
-  80% {
-    transform: translate3d(2px, 2px, 0);
+  75% {
+    transform: translate3d(-2px, -1px, 0);
   }
 }
 
@@ -233,7 +424,69 @@
     transform: translateZ(0) scale(1);
   }
   50% {
+    transform: translateZ(0) scale(1.08);
+  }
+}
+
+@keyframes specialPulse {
+  0%,
+  100% {
+    transform: translateZ(0) scale(0.95);
+    opacity: 0.45;
+  }
+  50% {
     transform: translateZ(0) scale(1.06);
+    opacity: 0.95;
+  }
+}
+
+@keyframes skillReadyPulse {
+  0%,
+  100% {
+    transform: translateZ(0) scale(1);
+  }
+  50% {
+    transform: translateZ(0) scale(1.1);
+  }
+}
+
+@keyframes hintNudgeRight {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4px, 0, 0) scale(1.08);
+  }
+}
+
+@keyframes hintNudgeLeft {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-4px, 0, 0) scale(1.08);
+  }
+}
+
+@keyframes hintNudgeDown {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, 4px, 0) scale(1.08);
+  }
+}
+
+@keyframes hintNudgeUp {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0) scale(1.08);
   }
 }
 
@@ -264,12 +517,42 @@
 }
 
 .animate-board-shake {
-  animation: boardShake 220ms ease-out;
+  animation: boardShake 120ms ease-out;
   will-change: transform;
 }
 
 .animate-hint-pulse {
-  animation: hintPulse 1.1s ease-in-out infinite;
+  animation: hintPulse 1s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-special-pulse {
+  animation: specialPulse 1.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-skill-ready {
+  animation: skillReadyPulse 0.9s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-hint-nudge-right {
+  animation: hintNudgeRight 1s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-hint-nudge-left {
+  animation: hintNudgeLeft 1s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-hint-nudge-down {
+  animation: hintNudgeDown 1s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-hint-nudge-up {
+  animation: hintNudgeUp 1s ease-in-out infinite;
   will-change: transform;
 }
 
@@ -370,6 +653,12 @@
   .animate-firefly,
   .animate-board-shake,
   .animate-hint-pulse,
+  .animate-special-pulse,
+  .animate-skill-ready,
+  .animate-hint-nudge-right,
+  .animate-hint-nudge-left,
+  .animate-hint-nudge-down,
+  .animate-hint-nudge-up,
   .animate-moves-warn,
   .animate-sunburst,
   .animate-vinyl-spin,

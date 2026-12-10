@@ -311,11 +311,11 @@ export const LevelSelectScreen: React.FC<LevelSelectScreenProps> = ({
               className="absolute inset-0 w-full h-full pointer-events-none"
               aria-hidden="true"
             >
-              {/* Soft beige path stripe */}
+              {/* Soft beige / muted sand path stripe */}
               <path
                 d={MAIN_PATH_D}
                 fill="none"
-                stroke="#F2E4C6"
+                stroke="var(--level-path-stripe)"
                 strokeWidth="42"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -328,7 +328,7 @@ export const LevelSelectScreen: React.FC<LevelSelectScreenProps> = ({
                   y1={ch.anchorY}
                   x2={ch.x}
                   y2={ch.y}
-                  stroke="#4A2E1B"
+                  stroke="var(--level-path-dash)"
                   strokeWidth="3.5"
                   strokeDasharray="6 6"
                   strokeLinecap="round"
@@ -338,7 +338,7 @@ export const LevelSelectScreen: React.FC<LevelSelectScreenProps> = ({
               <path
                 d={MAIN_PATH_D}
                 fill="none"
-                stroke="#4A2E1B"
+                stroke="var(--level-path-dash)"
                 strokeWidth="4"
                 strokeDasharray="10 9"
                 strokeLinecap="round"
@@ -442,12 +442,12 @@ export const LevelSelectScreen: React.FC<LevelSelectScreenProps> = ({
                           ? 'w-[66px] h-[66px] bg-[#E4F5E1] text-[#4A2E1B] border-[3px] border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] hover:bg-[#D4F0CF] cursor-pointer active:translate-y-0.5'
                           : unlocked
                             ? 'w-[66px] h-[66px] bg-[#FFF4CC] text-[#4A2E1B] border-[3px] border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] cursor-pointer'
-                            : 'w-[62px] h-[62px] bg-[#EAE0C8] text-[#755038] border-[2.5px] border-[#4A2E1B]/45 cursor-not-allowed'
+                            : 'w-[62px] h-[62px] bg-[var(--level-locked-bg)] text-[var(--level-locked-text)] border-[2.5px] border-[var(--level-locked-border)] cursor-not-allowed'
                     }`}
                   >
                     {!unlocked ? (
                       <>
-                        <Lock className="w-4 h-4 text-[#755038] mb-0.5" strokeWidth={2.5} />
+                        <Lock className="w-4 h-4 text-current mb-0.5" strokeWidth={2.5} />
                         <span className="font-mono-num text-xs font-extrabold leading-none">
                           {String(lvl.id).padStart(2, '0')}
                         </span>

@@ -16,6 +16,25 @@
 
 ## [Unreleased]
 
+### Added
+- **Daylight / Cozy Night Theme System (`index.html`, `styles.xml`, `storage.ts`, `index.css`, `App.tsx`, `AccountModal.tsx`, `i18n.ts`):** Added an explicit `Daylight` / `Cozy Night` switcher in `AccountModal` persisted in `lumigrove_player_save_v1` (`theme?: 'light' | 'dark'`), pre-mount `data-theme` hydration in `index.html`, `android:forceDarkAllowed="false"` in `android/app/src/main/res/values/styles.xml`, and a warm Cozy Night CSS variable palette (`#1B1715` app bg, `#28221E` surfaces, `#332B26` modal headers, `#F6EFE4` text, `#F5B963` accent) plus `#1D2620`/`#243028` Match-3 board cells.
+- **Tap to Enter Title Screen (`src/App.tsx`, `src/data/i18n.ts`):** Added a full-screen 60fps (`transform`/`opacity`) Title Screen with Sprout's avatar, `Sprout's Loft` title, and pulsing `Tap to Enter` prompt (via `EN_TRANSLATIONS.tapToEnter`), unlocking `AudioContext`/BGM on tap and handling Android hardware Back via `App.exitApp()`.
+
+### Improved
+- **Cozy Night Contrast, Loft Night Scene & Match-3 Polish (`index.css`, `MiniMusicPlayer.tsx`, `LoftRoomScene.tsx`, `CozyBackdrop.tsx`, `LevelSelectScreen.tsx`, `CritterPuppet.tsx`, `Match3Screen.tsx`):**
+  - Fixed `.cozy-title-stroke`, `.cozy-btn`, `.cozy-btn-sm`, `MiniMusicPlayer`, and Loft floating buttons in `[data-theme="dark"]` using `--cozy-title-outline` (`#1B1715`), `--cozy-border` (`#4A3F37`), and `/95` surface overrides so the `Sprout's Loft` logo, track names, and HUD buttons are crisp in Cozy Night.
+  - Added Cozy Night wall/floor tones (`#2C241E` / `#261F1A` wall, `#4A3728` / `#3D2D20` wood floor) and a starry night window (`#1A2438`) in `LoftRoomScene`, plus night sky/hill palettes (`#1A2230`, `#1E2E26`, `#18251F`) in `CozyBackdrop` for Match-3.
+  - Updated `LevelSelectScreen` zig-zag path/locked nodes (`#3E352E` / `#4D4238` with `#DFD4C4` numbers) and Sanctuary locked critter silhouettes (`.critter-locked-silhouette`) for clear Cozy Night contrast.
+  - Fixed Match-3 tutorial banner overlap via `AnimatePresence mode="wait"` (auto-hidden on Bonus Time/end), moved `Nice!`/`Purrfect!` above the top board border, and updated the `Grove Cleared!` Victory modal to use theme surface/text tokens.
+- **Modal Header Tokens & Match-3 Polish (`ShopModal.tsx`, `CozyMilestonesModal.tsx`, `GemTile.tsx`, `Match3Screen.tsx`):** Replaced hardcoded cream modal headers with CSS theme variables, pushed Special Tile `row`/`col` striper arrows to the outer edges so gem faces stay clear, auto-hid tutorial tips during *Sprout Bonus Time!* or level end, and added collision-offsetting to simultaneous floating score popups.
+- **60fps Match-3 Game Feel, Silhouettes & Thumb Ergonomics (`Match3Screen.tsx`, `GemTile.tsx`, `audio.ts`, `index.css`, `i18n.ts`):**
+  - Redesigned the pink `blossom` gem SVG into a 5-petal flower silhouette so it is immediately distinct from the yellow `amber` honey pot, boosted Moss tile contrast with bright `#BEF264` corner brackets and `#1B5E3A` backing, and added GPU-only (`transform`/`opacity`) pulsing rings and bolder 2-way arrows to Special Tiles.
+  - Added `+7%` per-step pitch escalation (capped cleanly) to `playMatch(comboStep)` and `playBonusPop(bonusStep)` in `audio.ts`, plus a 35ms micro hit-stop and 120ms `±2px` `translate3d` board shake on Match-4+, Special Tiles, and companion skills.
+  - Overhauled *Sprout Bonus Time!* by removing the center-of-board banner, moving the status pill to the top HUD, and accelerating blast intervals toward the finale; moved `Nice!` / `Purrfect!` callouts to the top edge of the board with a high-contrast dark-ink pill.
+  - Added `env(safe-area-inset-bottom)` bottom thumb clearance, 1-word Booster labels (`Pop`, `Cross`, `Shuffle` via `EN_TRANSLATIONS`), a pulsing `CAST!` halo on the companion skill button, directional swap-axis hint nudges, and a gliding hand/arrow indicator on the first tutorial move.
+- **Warm Cream Launch Background (`index.html`, `capacitor.config.ts`):** Added inline `#FFF8E7` background styling to `html`, `body`, and `#root` in `index.html` and set `backgroundColor: '#FFF8E7'` in `capacitor.config.ts` to eliminate black WebView flashes on startup.
+- **Cozy Milestones & Account Modal Layout (`AccountModal.tsx`, `CozyMilestonesModal.tsx`):** Replaced the hardcoded `/12` level total in `AccountModal` with dynamic `LEVELS.length`, fixed `Warm Welcome` title truncation in `CozyMilestonesModal` with wrapping `leading-tight` typography, and reordered `AccountModal` to place player info and Audio/Haptics controls at the top while collapsing `.json` Backup/Restore into a bottom section.
+
 ---
 
 ## [0.9.1] — 2026-12-10

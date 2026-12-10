@@ -86,43 +86,52 @@ function pickInitialActorConfigs(
 
 interface LoftRoomBackdropProps {
   winTheme: {sky: string; hillBack: string; hillFront: string; isNight?: boolean; wallTint?: string};
+  isDark: boolean;
   isDecorating: boolean;
   draggingZone: DecorZone | null;
   lang: Language;
 }
 
 const LoftRoomBackdrop: React.FC<LoftRoomBackdropProps> = React.memo(
-  ({winTheme, isDecorating, draggingZone, lang}) => (
-    <>
-      {/* 1. UPPER 42%: WARM STRIPED WALL + BUILT-IN SUNNY WINDOW */}
+  ({winTheme, isDark, isDecorating, draggingZone, lang}) => {
+    const showNightWindow = isDark || Boolean(winTheme.isNight);
+    const skyFill = isDark ? '#1A2438' : winTheme.sky;
+    const hillBackFill = isDark ? '#1E2E26' : winTheme.hillBack;
+    const hillFrontFill = isDark ? '#18251F' : winTheme.hillFront;
+
+    return (
+      <>
+      {/* 1. UPPER 42%: WARM STRIPED WALL + BUILT-IN SUNNY/NIGHT WINDOW */}
       <div
         className="absolute inset-x-0 top-0 h-[42%] overflow-hidden"
         style={{
-          backgroundColor: winTheme.wallTint ?? '#FFF8E7',
+          backgroundColor: isDark ? '#261F1A' : winTheme.wallTint ?? '#FFF8E7',
           backgroundImage:
-            'repeating-linear-gradient(90deg, rgba(255,248,231,0.75) 0px, rgba(255,248,231,0.75) 26px, rgba(245,236,211,0.88) 26px, rgba(245,236,211,0.88) 52px)',
+            'repeating-linear-gradient(90deg, var(--loft-wall-a) 0px, var(--loft-wall-a) 26px, var(--loft-wall-b) 26px, var(--loft-wall-b) 52px)',
         }}
       >
         {/* Built-in Vector Window */}
         <div className="absolute left-[18%] sm:left-[22%] top-[14%] w-[108px] h-[94px] sm:w-[132px] sm:h-[112px] pointer-events-none">
           <svg viewBox="0 0 140 124" className="w-full h-full overflow-visible" aria-hidden="true">
-            <polygon points="16,104 124,104 172,225 46,225" fill="#FFFDF5" opacity="0.22" />
+            <polygon points="16,104 124,104 172,225 46,225" fill="#FFFDF5" opacity={isDark ? 0.06 : 0.22} />
             <rect
               x="8"
               y="6"
               width="124"
               height="98"
               rx="12"
-              fill={winTheme.sky}
+              fill={skyFill}
               stroke="#4A2E1B"
               strokeWidth="4.5"
             />
-            {winTheme.isNight ? (
+            {showNightWindow ? (
               <>
                 <circle cx="96" cy="30" r="13" fill="#FDE047" stroke="#4A2E1B" strokeWidth="2.5" />
-                <circle cx="102" cy="26" r="10" fill={winTheme.sky} />
-                <circle cx="38" cy="28" r="2.2" fill="#FFFDF5" />
+                <circle cx="102" cy="26" r="10" fill={skyFill} />
+                <circle cx="34" cy="26" r="2.2" fill="#FFFDF5" />
                 <circle cx="56" cy="20" r="1.8" fill="#FDE047" />
+                <circle cx="46" cy="40" r="1.6" fill="#FFFDF5" />
+                <circle cx="114" cy="44" r="1.7" fill="#FDE047" />
               </>
             ) : (
               <>
@@ -136,8 +145,8 @@ const LoftRoomBackdrop: React.FC<LoftRoomBackdropProps> = React.memo(
                 />
               </>
             )}
-            <path d="M10 78 Q55 58 95 76 T130 72 L130 102 L10 102 Z" fill={winTheme.hillBack} />
-            <path d="M10 86 Q62 72 130 85 L130 102 L10 102 Z" fill={winTheme.hillFront} />
+            <path d="M10 78 Q55 58 95 76 T130 72 L130 102 L10 102 Z" fill={hillBackFill} />
+            <path d="M10 86 Q62 72 130 85 L130 102 L10 102 Z" fill={hillFrontFill} />
             <line x1="70" y1="6" x2="70" y2="104" stroke="#4A2E1B" strokeWidth="4" />
             <line x1="8" y1="54" x2="132" y2="54" stroke="#4A2E1B" strokeWidth="4" />
             <rect
@@ -146,7 +155,7 @@ const LoftRoomBackdrop: React.FC<LoftRoomBackdropProps> = React.memo(
               width="138"
               height="14"
               rx="5"
-              fill="#E8C59E"
+              fill={isDark ? '#5C4433' : '#E8C59E'}
               stroke="#4A2E1B"
               strokeWidth="4"
             />
@@ -164,29 +173,32 @@ const LoftRoomBackdrop: React.FC<LoftRoomBackdropProps> = React.memo(
       </div>
 
       {/* WALL-FLOOR BASEBOARD MOLDING (#4A2E1B + Wood Trim) */}
-      <div className="absolute inset-x-0 top-[42%] -translate-y-1/2 h-3.5 bg-[#D5A876] border-y-[3px] border-[#4A2E1B] z-10 pointer-events-none" />
+      <div
+        className="absolute inset-x-0 top-[42%] -translate-y-1/2 h-3.5 border-y-[3px] border-[#4A2E1B] z-10 pointer-events-none"
+        style={{backgroundColor: 'var(--loft-baseboard)'}}
+      />
 
-      {/* 2. LOWER 58%: FULL-WIDTH WARM HONEY WOOD FLOOR */}
+      {/* 2. LOWER 58%: FULL-WIDTH WARM HONEY / COZY NIGHT WOOD FLOOR */}
       <div
         className="absolute inset-x-0 top-[42%] bottom-0 overflow-hidden"
         style={{
-          backgroundColor: '#E5B985',
+          backgroundColor: 'var(--loft-floor-base)',
           backgroundImage: `
             repeating-linear-gradient(
               180deg,
-              #E8C190 0px,
-              #E8C190 27px,
-              #DFB27D 27px,
-              #DFB27D 54px,
-              #E5B985 54px,
-              #E5B985 81px
+              var(--loft-floor-a) 0px,
+              var(--loft-floor-a) 27px,
+              var(--loft-floor-b) 27px,
+              var(--loft-floor-b) 54px,
+              var(--loft-floor-c) 54px,
+              var(--loft-floor-c) 81px
             ),
             repeating-linear-gradient(
               180deg,
               transparent 0px,
               transparent 25.5px,
-              rgba(74, 46, 27, 0.22) 25.5px,
-              rgba(74, 46, 27, 0.22) 27px
+              var(--loft-floor-grain) 25.5px,
+              var(--loft-floor-grain) 27px
             )
           `,
         }}
@@ -219,7 +231,8 @@ const LoftRoomBackdrop: React.FC<LoftRoomBackdropProps> = React.memo(
         )}
       </div>
     </>
-  )
+    );
+  }
 );
 
 LoftRoomBackdrop.displayName = 'LoftRoomBackdrop';
@@ -515,6 +528,7 @@ export const LoftRoomScene: React.FC<LoftRoomSceneProps> = ({
     >
       <LoftRoomBackdrop
         winTheme={winTheme}
+        isDark={save.theme === 'dark'}
         isDecorating={isDecorating}
         draggingZone={draggingZone}
         lang={lang}

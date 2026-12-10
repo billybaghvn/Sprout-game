@@ -203,6 +203,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   );
   const [matchedFlashKeys, setMatchedFlashKeys] = useState<Set<string>>(new Set());
   const [hintKeys, setHintKeys] = useState<Set<string>>(new Set());
+  const [hintPair, setHintPair] = useState<[[number, number], [number, number]] | null>(null);
   const [vfxBurst, setVfxBurst] = useState<BoardVfxBurst | null>(null);
   const [skillBanner, setSkillBanner] = useState<SkillCastBanner | null>(null);
   const [comboBanner, setComboBanner] = useState<string | null>(null);
@@ -322,14 +323,26 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         sumR += r;
         sumC += c;
       });
-      const avgR = sumR / keys.size;
-      const avgC = sumC / keys.size;
+      let rowPos = sumR / keys.size;
+      let colPos = sumC / keys.size;
       floatIdRef.current += 1;
       const fid = floatIdRef.current;
-      setFloatingScores((prev) => [
-        ...prev.slice(-8),
-        {id: fid, row: avgR, col: avgC, text: `+${points}`, isBig},
-      ]);
+      setFloatingScores((prev) => {
+        const hasNearby = prev.some(
+          (item) => Math.abs(item.row - rowPos) < 0.9 && Math.abs(item.col - colPos) < 1.35
+        );
+        if (hasNearby) {
+          rowPos = rowPos > 1.2 ? rowPos - 0.6 : rowPos + 0.6;
+          colPos = Math.min(
+            BOARD_SIZE - 0.6,
+            Math.max(0.6, colPos + (prev.length % 2 === 0 ? -0.45 : 0.45))
+          );
+        }
+        return [
+          ...prev.slice(-8),
+          {id: fid, row: rowPos, col: colPos, text: `+${points}`, isBig},
+        ];
+      });
       window.setTimeout(() => {
         setFloatingScores((prev) => prev.filter((item) => item.id !== fid));
       }, 720);
@@ -410,6 +423,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     setSkillCharge(initCharge);
     setMatchedFlashKeys(new Set());
     setHintKeys(new Set());
+    setHintPair(null);
     setVfxBurst(null);
     setSkillBanner(null);
     setComboBanner(null);
@@ -450,6 +464,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   useEffect(() => {
     if (isBusy || isPaused || endState) {
       setHintKeys(new Set());
+      setHintPair(null);
       return;
     }
 
@@ -457,6 +472,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       const planted = getTutorialInitialPair(level.tutorialKind);
       const move = planted ?? findValidMove(board);
       if (move) {
+        setHintPair(move);
         setHintKeys(new Set([cellKey(move[0][0], move[0][1]), cellKey(move[1][0], move[1][1])]));
       }
       return;
@@ -465,6 +481,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     const timer = window.setTimeout(() => {
       const move = findValidMove(board);
       if (move) {
+        setHintPair(move);
         setHintKeys(new Set([cellKey(move[0][0], move[0][1]), cellKey(move[1][0], move[1][1])]));
       }
     }, 4500);
@@ -652,26 +669,34 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           triggerSpecialVfx(expanded.detonatedSpecials);
         }
 
-        if (expanded.hadBombOrRainbow) {
-          soundEngine.playBombBlast();
+        if (expanded.hadBombOrRainbow || expanded.triggeredSpecialCount > 0) {
+          soundEngine.playBombBlast(comboStep);
           setCritterReaction('happy');
           if (highGfx) {
+            await delay(35);
+            if (runIdRef.current !== myRunId) return;
             setBoardShaking(true);
-            window.setTimeout(() => setBoardShaking(false), 250);
+            window.setTimeout(() => setBoardShaking(false), 130);
           }
         } else if (analysis.specialSpawns.length > 0) {
-          soundEngine.playSpecialCreate();
+          soundEngine.playSpecialCreate(comboStep);
           setCritterReaction('happy');
+          if (highGfx) {
+            await delay(35);
+            if (runIdRef.current !== myRunId) return;
+            setBoardShaking(true);
+            window.setTimeout(() => setBoardShaking(false), 130);
+          }
         } else {
           soundEngine.playMatch(comboStep);
           if (comboStep >= 3 && highGfx) {
             setBoardShaking(true);
-            window.setTimeout(() => setBoardShaking(false), 220);
+            window.setTimeout(() => setBoardShaking(false), 130);
           }
         }
 
         if (comboStep >= 2) {
-          const stickerWord = comboStep === 2 ? 'Nice!' : 'Purrfect!';
+          const stickerWord = comboStep === 2 ? t(lang, 'praiseNice') : t(lang, 'praisePurrfect');
           setComboBanner(`${stickerWord} ×${comboStep}`);
           setCritterReaction('happy');
         }
@@ -758,16 +783,18 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             soundEngine.playBonusPop(bonusStepIdx);
             if (highGfx) {
               setBoardShaking(true);
-              window.setTimeout(() => setBoardShaking(false), 180);
+              window.setTimeout(() => setBoardShaking(false), 125);
             }
 
-            await delay(160);
+            const flashWait = Math.max(70, 155 - bonusStepIdx * 12);
+            const fallWait = Math.max(55, 115 - bonusStepIdx * 9);
+            await delay(flashWait);
             if (runIdRef.current !== myRunId) return;
             setMatchedFlashKeys(new Set());
             currentBoard = applyGravityAndRefill(currentBoard, burstKeys, [], activeGemTypes);
             setBoard(currentBoard);
             if (!skipBonusRef.current) {
-              await delay(120);
+              await delay(fallWait);
             }
           }
 
@@ -939,7 +966,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       color: companion.primaryColor,
     });
     setBoardShaking(true);
-    window.setTimeout(() => setBoardShaking(false), 320);
+    window.setTimeout(() => setBoardShaking(false), 140);
 
     await delay(highGfx ? 420 : 220);
     if (runIdRef.current !== myRunId) return;
@@ -1130,7 +1157,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   }, [critterReaction, endState, movesLeft, skillReady]);
 
   const getTutorialInstruction = (): string | null => {
-    if (mode !== 'campaign' || !level.isTutorial) return null;
+    if (mode !== 'campaign' || !level.isTutorial || bonusTimeActive || endState) return null;
     if (skillReady) return t(lang, 'tutorialSkillTip');
     if (level.tutorialKind === 'specials') {
       return movesUsed === 0 ? t(lang, 'tutorialSpecialsStep1') : t(lang, 'tutorialSpecialsStep2');
@@ -1256,9 +1283,16 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         </button>
       </header>
 
-      {/* Thin Star Progress Bar (No Quests button) */}
+      {/* Thin Star Progress Bar OR Compact Bonus Time HUD Pill */}
       <div className="relative z-20 shrink-0 w-full max-w-lg mx-auto px-3 pb-1.5">
-        {mode === 'campaign' ? (
+        {bonusTimeActive ? (
+          <div className="w-full flex items-center justify-center">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE047] text-[#4A2E1B] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-3.5 py-0.5 font-display text-xs font-extrabold tracking-wide animate-hint-pulse">
+              <Sparkles className="w-3.5 h-3.5 text-[#E87A3E]" strokeWidth={2.6} />
+              <span>{t(lang, 'sproutBonusTime')}</span>
+            </div>
+          </div>
+        ) : mode === 'campaign' ? (
           (() => {
             const maxStar = level.starThresholds[2] || 1;
             const fillPct = Math.min(100, Math.max(0, (score / maxStar) * 100));
@@ -1307,19 +1341,20 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       {/* Main Playfield (~75% Screen Area Dedicated to 7x7 Board) */}
       <main
         className="relative z-10 flex-1 min-h-0 w-full max-w-lg mx-auto px-2 sm:px-4 flex flex-col items-center justify-between"
-        style={{paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 12px))'}}
+        style={{paddingBottom: 'calc(18px + env(safe-area-inset-bottom, 14px))'}}
       >
         {/* Board Stage Wrapper */}
         <section className="relative flex-1 min-h-0 w-full flex flex-col items-center justify-between pt-1">
-          {/* Compact Contextual Floating Tip (Tutorial / Booster Arm / Status — zero fixed spacer!) */}
-          <AnimatePresence>
-            {(activeBooster || statusToast || tutorialTip) && (
+          {/* Compact Contextual Floating Tip (Tutorial / Booster Arm / Status — single item, hidden during Bonus Time / End) */}
+          <AnimatePresence mode="wait">
+            {!(bonusTimeActive || endState) && (activeBooster || statusToast || tutorialTip) && (
               <motion.div
-                key={activeBooster ? 'booster' : statusToast ?? tutorialTip ?? 'tip'}
+                key={activeBooster ? 'booster' : statusToast ? 'toast' : 'tutorial'}
                 initial={{opacity: 0, y: -6}}
                 animate={{opacity: 1, y: 0}}
                 exit={{opacity: 0, y: -4}}
-                className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-[440px] flex justify-center"
+                transition={{duration: 0.14}}
+                className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-[440px] flex justify-center"
               >
                 {activeBooster ? (
                   <div className="rounded-xl bg-[#FFF4CC] text-[#4A2E1B] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-3 py-1 text-xs font-bold text-center">
@@ -1340,8 +1375,26 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
           {/* Centered 7x7 Board Area (~75% Mobile Screen Area) */}
           <div className="flex-1 min-h-0 w-full flex items-center justify-center">
-            <div
-              className={`relative w-full max-w-[min(96vw,480px)] sm:max-w-[496px] aspect-square rounded-[24px] bg-[#244236] border-[3px] border-[#4A2E1B] p-1.5 sm:p-2.5 shadow-[0_6px_0_#4A2E1B] touch-none overflow-hidden ${
+            <div className="relative w-full max-w-[min(96vw,480px)] sm:max-w-[496px]">
+              {/* Above-Board High-Contrast Combo Praise Callout (never overlaps row 1 gems) */}
+              <div className="absolute -top-4 left-1/2 -translate-x-1/2 pointer-events-none z-40 flex items-center justify-center">
+                <AnimatePresence mode="wait">
+                  {comboBanner ? (
+                    <motion.div
+                      key={comboBanner}
+                      initial={{opacity: 0, scale: 0.65, y: 4}}
+                      animate={{opacity: 1, scale: [1.14, 0.96, 1], y: 0}}
+                      exit={{opacity: 0, scale: 0.85, y: -4}}
+                      transition={{duration: 0.28, ease: 'easeOut'}}
+                      className="font-display text-base sm:text-lg font-extrabold bg-[#4A2E1B] text-[#FFFDF5] border-[2.5px] border-[#FDE047] shadow-[0_3px_0_#1B1715] px-4 py-0.5 rounded-full tracking-wide whitespace-nowrap"
+                    >
+                      {comboBanner}
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
+              </div>
+              <div
+                className={`relative w-full aspect-square rounded-[24px] bg-[var(--cozy-board-bg)] border-[3px] border-[#4A2E1B] p-1.5 sm:p-2.5 shadow-[0_6px_0_#4A2E1B] touch-none overflow-hidden ${
                 boardShaking ? 'animate-board-shake' : ''
               } ${activeBooster ? 'ring-4 ring-[#FDE047]' : ''}`}
             >
@@ -1362,6 +1415,21 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                 const isFlashing = matchedFlashKeys.has(k);
                 const isHinted = hintKeys.has(k);
                 const isCheckerEven = (cell.row + cell.col) % 2 === 0;
+
+                let hintAnimClass = 'animate-hint-pulse';
+                if (isHinted && hintPair) {
+                  const [a, b] = hintPair;
+                  const isA = a[0] === cell.row && a[1] === cell.col;
+                  const isB = b[0] === cell.row && b[1] === cell.col;
+                  if (isA || isB) {
+                    const dr = isA ? b[0] - a[0] : a[0] - b[0];
+                    const dc = isA ? b[1] - a[1] : a[1] - b[1];
+                    if (dc > 0) hintAnimClass = 'animate-hint-nudge-right';
+                    else if (dc < 0) hintAnimClass = 'animate-hint-nudge-left';
+                    else if (dr > 0) hintAnimClass = 'animate-hint-nudge-down';
+                    else if (dr < 0) hintAnimClass = 'animate-hint-nudge-up';
+                  }
+                }
 
                 return (
                   <motion.button
@@ -1393,18 +1461,40 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                     aria-label={`${GEM_NAMES[cell.gem][lang]} ${cell.row + 1},${cell.col + 1}`}
                     className={`relative w-full h-full min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center p-1 sm:p-1.5 transition-colors cursor-pointer touch-none ${
                       cell.moss
-                        ? 'bg-[#4CAF50]/35 ring-2 ring-inset ring-[#86EFAC]/80'
+                        ? 'bg-[#1B5E3A] ring-[2.5px] ring-inset ring-[#BEF264] shadow-[inset_0_0_0_2px_rgba(254,240,138,0.4)]'
                         : isCheckerEven
-                          ? 'bg-white/[0.06]'
-                          : 'bg-white/[0.025]'
+                          ? 'bg-[var(--cozy-board-cell-even)]'
+                          : 'bg-[var(--cozy-board-cell-odd)]'
                     } ${
                       isSelected
                         ? 'ring-[3px] ring-[#FDE047] bg-[#FFF4CC]/25'
                         : isHinted
-                          ? 'ring-[3px] ring-[#86EFAC] animate-hint-pulse'
+                          ? `ring-[3px] ring-[#FDE047] bg-[#FFF4CC]/15 ${hintAnimClass}`
                           : ''
                     }`}
                   >
+                    {cell.moss && (
+                      <svg
+                        viewBox="0 0 32 32"
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 w-full h-full"
+                      >
+                        <path
+                          d="M3 10 L3 4 Q3 3 4 3 L10 3"
+                          fill="none"
+                          stroke="#BEF264"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d="M29 22 L29 28 Q29 29 28 29 L22 29"
+                          fill="none"
+                          stroke="#BEF264"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    )}
                     <GemIcon
                       gem={cell.gem}
                       special={cell.special}
@@ -1537,33 +1627,40 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               </AnimatePresence>
             </div>
 
-            {/* Center-of-Board Combo & Bonus Time Callouts */}
-            <div className="absolute inset-0 pointer-events-none z-30 flex items-center justify-center">
-              <AnimatePresence mode="wait">
-                {bonusTimeActive ? (
+            {/* Tutorial First-Move Gliding Hand/Arrow Hint (transform/opacity only) */}
+            {mode === 'campaign' &&
+              level.isTutorial &&
+              movesUsed === 0 &&
+              hintPair &&
+              !isBusy &&
+              !isPaused &&
+              !endState && (() => {
+                const [fromCell, toCell] = hintPair;
+                const startTop = `${((fromCell[0] + 0.55) / BOARD_SIZE) * 100}%`;
+                const startLeft = `${((fromCell[1] + 0.55) / BOARD_SIZE) * 100}%`;
+                const dx = (toCell[1] - fromCell[1]) * 38;
+                const dy = (toCell[0] - fromCell[0]) * 38;
+                return (
                   <motion.div
-                    key="bonus-time-center"
-                    initial={{opacity: 0, scale: 0.8}}
-                    animate={{opacity: 1, scale: 1.05}}
-                    exit={{opacity: 0, scale: 0.9}}
-                    className="font-display text-lg sm:text-xl font-extrabold bg-[#FDE047] text-[#4A2E1B] border-[3px] border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] px-5 py-1.5 rounded-full"
+                    aria-hidden="true"
+                    style={{top: startTop, left: startLeft}}
+                    initial={{x: 0, y: 0, opacity: 0.95}}
+                    animate={{
+                      x: [0, dx, 0],
+                      y: [0, dy, 0],
+                      opacity: [0.95, 1, 0.75],
+                    }}
+                    transition={{duration: 1.25, repeat: Infinity, ease: 'easeInOut'}}
+                    className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2"
                   >
-                    {t(lang, 'sproutBonusTime')}
+                    <div className="w-9 h-9 rounded-full bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] flex items-center justify-center">
+                      <svg viewBox="0 0 24 24" className="w-5 h-5 text-[#E87A3E]" fill="currentColor">
+                        <path d="M9 11.24V7.5a2.5 2.5 0 0 1 5 0v3.74c1.21-.81 2-2.18 2-3.74C16 5.01 13.99 3 11.5 3S7 5.01 7 7.5c0 1.56.79 2.93 2 3.74zm9.84 4.63l-4.54-2.26c-.17-.07-.35-.11-.54-.11H13v-6c0-.83-.67-1.5-1.5-1.5S10 6.67 10 7.5v10.74l-3.43-.72c-.08-.01-.15-.03-.24-.03-.31 0-.59.13-.79.33l-.79.8 4.94 4.94c.27.27.65.44 1.06.44h6.79c.75 0 1.33-.55 1.44-1.28l.75-5.27c.01-.07.02-.14.02-.2 0-.62-.38-1.16-.91-1.38z" />
+                      </svg>
+                    </div>
                   </motion.div>
-                ) : comboBanner ? (
-                  <motion.div
-                    key={comboBanner}
-                    initial={{opacity: 0, scale: 0.45, rotate: -8}}
-                    animate={{opacity: 1, scale: [1.22, 0.95, 1.06, 1], rotate: [-5, 4, -2]}}
-                    exit={{opacity: 0, scale: 0.85}}
-                    transition={{duration: 0.34, ease: 'easeOut'}}
-                    className="font-display text-xl sm:text-2xl font-extrabold bg-[#FDE047] text-[#4A2E1B] border-[3px] border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] px-5 py-1 rounded-2xl tracking-wide"
-                  >
-                    {comboBanner}
-                  </motion.div>
-                ) : null}
-              </AnimatePresence>
-            </div>
+                );
+              })()}
 
             {/* Companion Skill Cast Cinematic Overlay */}
             <AnimatePresence>
@@ -1603,10 +1700,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               )}
             </AnimatePresence>
             </div>
+            </div>
           </div>
 
           {/* Bottom Thumb Bar: Icon Boosters + Circular Sprout Skill Button (Hidden in Bonus Time) */}
-          <div className="shrink-0 w-full max-w-[min(96vw,480px)] sm:max-w-[496px] pt-1">
+          <div className="shrink-0 w-full max-w-[min(96vw,480px)] sm:max-w-[496px] pt-1.5 pb-1">
             {bonusTimeActive ? (
               <button
                 type="button"
@@ -1619,25 +1717,28 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               </button>
             ) : (
               <div className="flex items-center justify-between gap-2.5 px-1">
-                {/* 3 Minimalist Rounded Icon Boosters */}
+                {/* 3 Minimalist Rounded Icon Boosters with 1-word labels */}
                 <div className="flex items-center gap-2.5">
                   {(
                     [
                       {
                         type: 'paw' as BoosterType,
                         label: t(lang, 'boosterPaw'),
+                        shortLabel: t(lang, 'boosterPawShort'),
                         icon: Sparkles,
                         cost: BOOSTER_COSTS.paw,
                       },
                       {
                         type: 'cross' as BoosterType,
                         label: t(lang, 'boosterCross'),
+                        shortLabel: t(lang, 'boosterCrossShort'),
                         icon: Crosshair,
                         cost: BOOSTER_COSTS.cross,
                       },
                       {
                         type: 'shuffle' as BoosterType,
                         label: t(lang, 'boosterShuffle'),
+                        shortLabel: t(lang, 'boosterShuffleShort'),
                         icon: Shuffle,
                         cost: BOOSTER_COSTS.shuffle,
                       },
@@ -1656,13 +1757,16 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                         title={b.label}
                         disabled={isBusy || isPaused || Boolean(endState) || !canAfford}
                         onClick={() => handleBoosterClick(b.type)}
-                        className={`relative cozy-btn-sm w-[54px] h-[54px] rounded-2xl flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                        className={`relative cozy-btn-sm min-w-[56px] h-[56px] px-1.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                           isArmed
                             ? 'bg-[#FDE047] text-[#4A2E1B] ring-3 ring-[#E87A3E]'
                             : 'bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC]'
                         }`}
                       >
-                        <Icon className="w-6 h-6 text-[#E87A3E]" strokeWidth={2.6} />
+                        <Icon className="w-5 h-5 text-[#E87A3E]" strokeWidth={2.6} />
+                        <span className="font-display text-[10px] font-extrabold leading-none tracking-tight text-[#4A2E1B]">
+                          {b.shortLabel}
+                        </span>
                         <span
                           className={`absolute -top-2 -right-2 min-w-[22px] h-[20px] px-1 rounded-full border-2 border-[#4A2E1B] font-mono-num text-[10px] font-extrabold flex items-center justify-center leading-none ${
                             freeCount > 0
@@ -1687,10 +1791,16 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                   disabled={!skillReady || isBusy}
                   className={`relative w-[64px] h-[64px] rounded-full flex items-center justify-center shrink-0 transition-transform ${
                     skillReady
-                      ? 'animate-hint-pulse cursor-pointer ring-4 ring-[#FDE047] shadow-[0_4px_0_#4A2E1B]'
+                      ? 'animate-skill-ready cursor-pointer ring-4 ring-[#FDE047] shadow-[0_4px_0_#4A2E1B]'
                       : 'cursor-default'
                   }`}
                 >
+                  {skillReady && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-1.5 rounded-full border-[3px] border-[#FDE047] bg-[#FDE047]/20 animate-special-pulse"
+                    />
+                  )}
                   <svg
                     viewBox="0 0 64 64"
                     className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
@@ -1734,7 +1844,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                         : 'bg-[#FFFDF5] text-[#4A2E1B]'
                     }`}
                   >
-                    {skillReady ? 'CAST!' : `${skillPct}%`}
+                    {skillReady ? t(lang, 'castSkillLabel') : `${skillPct}%`}
                   </span>
                 </button>
               </div>
@@ -1880,7 +1990,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             initial={{opacity: 0, scale: 0.92, y: 12}}
             animate={{opacity: 1, scale: 1, y: 0}}
             transition={{duration: 0.2}}
-            className="relative z-10 cozy-card w-full max-w-sm bg-[#FFF8E7] p-6 text-center space-y-4"
+            className="relative z-10 cozy-card w-full max-w-sm bg-[var(--cozy-modal-bg)] border-[3px] border-[var(--cozy-border)] text-[var(--cozy-ink)] p-6 text-center space-y-4"
           >
             {endState.type === 'victory' && (
               <>
@@ -1894,16 +2004,16 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                       className={`w-9 h-9 ${
                         s <= endState.stars
                           ? 'fill-[#FDE047] text-[#4A2E1B]'
-                          : 'text-[#4A2E1B]/20'
+                          : 'text-[var(--cozy-ink)]/20'
                       }`}
                       strokeWidth={2.2}
                     />
                   ))}
                 </div>
-                <h2 className="font-display text-2xl font-bold text-[#4A2E1B]">
+                <h2 className="font-display text-2xl font-bold text-[var(--cozy-ink)]">
                   {t(lang, 'victoryTitle')}
                 </h2>
-                <div className="font-mono-num text-3xl font-bold text-[#E87A3E]">
+                <div className="font-mono-num text-3xl font-bold text-[var(--cozy-accent)]">
                   {endState.finalScore.toLocaleString()}
                 </div>
                 <div className="flex items-center justify-center gap-3 text-sm font-mono-num font-bold">

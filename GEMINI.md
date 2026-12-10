@@ -32,4 +32,5 @@
 
 - **Changelog:** Record all feature additions, UX improvements, and bug fixes under `## [Unreleased]` in `RELEASE_LOG.md`.
 - **Version Bumping:** Only bump versions via `scripts/bump-version.mjs` (e.g., `npm run bump -- <major.minor.patch>`, which updates `package.json`, `android/app/build.gradle` `versionName`/`versionCode`, and `RELEASE_LOG.md` together) instead of editing version numbers by hand.
+- **APK Builds via GitHub Actions:** Do **NOT** run local Gradle APK builds (`./gradlew assembleDebug` / `assembleRelease`) — JDK and Android SDK are not installed on this machine. After updating the game, verify `npx tsc --noEmit` and `npm run build:capacitor`, then commit and push to GitHub (`origin main`) so GitHub Actions builds the APK automatically.
 - **Quota & Build Verification:** Only read the exact files specified in the prompt (avoid unnecessary directory scans) and verify that the TypeScript/Vite build passes with zero errors after any code edit.

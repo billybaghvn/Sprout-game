@@ -105,6 +105,8 @@ export type GameScreen = 'home' | 'levels' | 'playing' | 'sanctuary';
 
 export type PlayMode = 'campaign' | 'endless';
 
+export type ThemeMode = 'light' | 'dark';
+
 export type TutorialKind = 'match3' | 'specials' | 'moss';
 
 export interface BoardCell {
@@ -257,6 +259,7 @@ export interface PlayerSaveData {
   lastExportedAt: string | null;
   hasSeenTutorialBackupWarning: boolean;
   language: Language;
+  theme?: ThemeMode;
   soundEnabled: boolean;
   musicEnabled: boolean;
   musicVolume: number;

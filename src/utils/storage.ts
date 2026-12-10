@@ -111,6 +111,7 @@ export function createInitialSaveData(): PlayerSaveData {
     lastExportedAt: null,
     hasSeenTutorialBackupWarning: false,
     language: 'en',
+    theme: 'light',
     soundEnabled: true,
     musicEnabled: true,
     musicVolume: 0.55,
@@ -341,6 +342,7 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
     ...raw,
     version: SAVE_VERSION,
     language: 'en',
+    theme: raw.theme === 'dark' ? 'dark' : 'light',
     soundEnabled: raw.soundEnabled !== false,
     musicEnabled: raw.musicEnabled !== false,
     musicVolume:
