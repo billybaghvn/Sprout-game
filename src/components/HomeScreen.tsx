@@ -20,6 +20,7 @@ import {
   calculateCozyScore,
   COZY_GOAL,
   DECOR_ITEMS,
+  getActiveLoftWish,
   getDecorItemById,
 } from '../data/decorItems';
 import {t} from '../data/i18n';
@@ -44,6 +45,8 @@ interface HomeScreenProps {
   onOpenLevels: () => void;
   onOpenQuests: () => void;
   onOpenShop: () => void;
+  onOpenShopForDecor?: (decorId: DecorItemId) => void;
+  wishCelebrationSeq?: number;
   onOpenChest: () => void;
   onOpenAccount: () => void;
   onOpenCozyMilestones: () => void;
@@ -71,6 +74,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenLevels,
   onOpenQuests,
   onOpenShop,
+  onOpenShopForDecor,
+  wishCelebrationSeq = 0,
   onOpenChest,
   onOpenAccount,
   onOpenCozyMilestones,
@@ -91,7 +96,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [selectedDecorId, setSelectedDecorId] = useState<DecorItemId | null>(null);
   const [decorFilter, setDecorFilter] = useState<'all' | DecorZone>('all');
   const [decorToast, setDecorToast] = useState<string | null>(null);
+  const [wishToast, setWishToast] = useState<string | null>(null);
+  const [showWishHearts, setShowWishHearts] = useState(false);
+  const prevWishSeqRef = useRef(wishCelebrationSeq);
   const [hasSeenLv1UnlockHint, setHasSeenLv1UnlockHint] = useState(false);
+
+  const activeWish = useMemo(() => getActiveLoftWish(save), [save]);
 
   const clearedCount = useMemo(
     () => Object.values(save.levels).filter((l) => l.completed).length,
@@ -157,6 +167,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     const timer = window.setTimeout(() => setDecorToast(null), 2200);
     return () => window.clearTimeout(timer);
   }, [decorToast]);
+
+  useEffect(() => {
+    if (wishCelebrationSeq <= prevWishSeqRef.current) return;
+    prevWishSeqRef.current = wishCelebrationSeq;
+    setShowWishHearts(true);
+    setWishToast(t(lang, 'wishFulfilledToast'));
+    const heartTimer = window.setTimeout(() => setShowWishHearts(false), 1250);
+    const toastTimer = window.setTimeout(() => setWishToast(null), 2600);
+    return () => {
+      window.clearTimeout(heartTimer);
+      window.clearTimeout(toastTimer);
+    };
+  }, [lang, wishCelebrationSeq]);
 
   const sortedDecorList = useMemo(() => {
     return DECOR_ITEMS.filter((d) => decorFilter === 'all' || d.zone === decorFilter).sort(
@@ -376,6 +399,96 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             )}
           </div>
         )}
+
+        {/* Interactive Critter Wishlist Pill (above Cozy Lanterns, clear of window & Play CTA) */}
+        {!isDecorating && activeWish && (() => {
+          const wishItem = activeWish.item;
+          const wishOwned = save.ownedDecor.includes(activeWish.itemId);
+          const wishMissing = Math.max(0, wishItem.price - save.dewCoins);
+          const isReadyToBuy = !wishOwned && wishMissing === 0;
+
+          const pillBg = wishOwned
+            ? 'bg-[var(--cozy-card-sky)]'
+            : isReadyToBuy
+              ? 'bg-[var(--cozy-card-butter)]'
+              : 'bg-[var(--cozy-modal-bg)]/95';
+
+          const handleWishClick = () => {
+            soundEngine.playTap();
+            setHasSeenLv1UnlockHint(true);
+            if (wishOwned) {
+              setSpeech(null);
+              setDecorFilter('all');
+              setSelectedDecorId(activeWish.itemId);
+              setIsDecorating(true);
+            } else if (isReadyToBuy) {
+              if (onOpenShopForDecor) {
+                onOpenShopForDecor(activeWish.itemId);
+              } else {
+                onOpenShop();
+              }
+            } else {
+              onPlayNextLevel(nextLevelId);
+            }
+          };
+
+          const label = wishOwned
+            ? `${t(lang, 'wishPlacePrefix')} ${wishItem.name[lang]} ${t(lang, 'wishPlaceSuffix')}`
+            : isReadyToBuy
+              ? `${wishItem.name[lang]} · ${t(lang, 'wishReadyToBuy')}`
+              : `${t(lang, 'wishWantsPrefix')} ${wishItem.name[lang]} · ${wishMissing} ${t(lang, 'wishMoreCoins')}`;
+
+          return (
+            <button
+              type="button"
+              data-testid="critter-wishlist-pill"
+              onClick={handleWishClick}
+              className={`absolute bottom-11 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-24px)] inline-flex items-center gap-1.5 rounded-full ${pillBg} border-2 border-[var(--cozy-border)] shadow-[0_2px_0_var(--cozy-border)] px-3 py-1 text-[11px] font-extrabold text-[var(--cozy-ink)] hover:brightness-95 active:scale-[0.98] transition-transform cursor-pointer`}
+            >
+              <Heart
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  wishOwned || isReadyToBuy
+                    ? 'fill-[#E85D4A] text-[var(--cozy-border)]'
+                    : 'fill-[#F48B82] text-[var(--cozy-border)]'
+                }`}
+                strokeWidth={2.2}
+              />
+              <span className="truncate leading-tight">{label}</span>
+            </button>
+          );
+        })()}
+
+        {/* Wish Fulfilled Floating Hearts (GPU transform + opacity only) */}
+        {showWishHearts && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 bottom-[28%] -translate-x-1/2 z-40 flex items-center gap-3"
+          >
+            {[0, 1, 2].map((idx) => (
+              <Heart
+                key={idx}
+                className="w-6 h-6 fill-[#E85D4A] text-[#4A2E1B] animate-wish-heart"
+                style={{animationDelay: `${idx * 110}ms`}}
+                strokeWidth={2.2}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Wish Fulfilled Reward Toast */}
+        <AnimatePresence>
+          {wishToast && (
+            <motion.div
+              initial={{opacity: 0, y: 8}}
+              animate={{opacity: 1, y: 0}}
+              exit={{opacity: 0}}
+              className="pointer-events-none absolute top-14 sm:top-3 left-1/2 -translate-x-1/2 z-50 rounded-xl bg-[var(--cozy-card-mint)] border-[2.5px] border-[var(--cozy-border)] shadow-[0_3px_0_var(--cozy-border)] px-3.5 py-1.5 text-xs font-extrabold text-[var(--cozy-ink)] whitespace-nowrap inline-flex items-center gap-1.5"
+            >
+              <Heart className="w-3.5 h-3.5 fill-[#E85D4A] text-[var(--cozy-border)]" strokeWidth={2.2} />
+              <span>{wishToast}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Cozy Lanterns (Win Streak) Pill anchored above the Play CTA */}
         {!isDecorating && (

@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {
   Check,
@@ -40,6 +40,7 @@ interface ShopModalProps {
   onBuyAccessory: (accId: AccessoryId, price: number) => boolean;
   onEquipAccessory: (accId: AccessoryId) => void;
   onBuyDecor: (decorId: DecorItemId, price: number) => boolean;
+  highlightDecorId?: DecorItemId | null;
   onUpdateBgTuning: (patch: {backgroundDim?: number; showAmbientParticles?: boolean}) => void;
   onEquipCompanion: (id: CritterId) => void;
   onHatchEgg: (egg: EggItem) => {
@@ -128,6 +129,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   onBuyAccessory,
   onEquipAccessory,
   onBuyDecor,
+  highlightDecorId,
   onUpdateBgTuning,
   onEquipCompanion,
   onHatchEgg,
@@ -136,6 +138,19 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   const [tab, setTab] = useState<'decor' | 'backgrounds' | 'wardrobe' | 'eggs'>('decor');
   const [toast, setToast] = useState<string | null>(null);
   const [ceremony, setCeremony] = useState<HatchCeremonyState | null>(null);
+  const decorCardRefs = useRef<Partial<Record<DecorItemId, HTMLDivElement | null>>>({});
+
+  useEffect(() => {
+    if (!highlightDecorId) return;
+    setTab('decor');
+    const timer = window.setTimeout(() => {
+      decorCardRefs.current[highlightDecorId]?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [highlightDecorId]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -290,11 +305,19 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             {DECOR_ITEMS.map((item) => {
               const owned = save.ownedDecor.includes(item.id);
               const placed = save.placedDecor.some((p) => p.id === item.id);
+              const isHighlighted = highlightDecorId === item.id;
 
               return (
                 <div
                   key={item.id}
-                  className="rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] p-3 flex flex-col justify-between gap-2.5"
+                  ref={(el) => {
+                    decorCardRefs.current[item.id] = el;
+                  }}
+                  className={`rounded-2xl border-[2.5px] border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] p-3 flex flex-col justify-between gap-2.5 ${
+                    isHighlighted
+                      ? 'bg-[#FFF4CC] ring-3 ring-[#E87A3E]'
+                      : 'bg-[#FFFDF5]'
+                  }`}
                 >
                   <div className="flex flex-col items-center text-center gap-1.5">
                     <div className="w-16 h-16 rounded-2xl bg-[#FFF8E7] border-2 border-[#4A2E1B] flex items-center justify-center p-2">

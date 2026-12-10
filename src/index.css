@@ -669,6 +669,26 @@
   will-change: transform, opacity;
 }
 
+@keyframes wishHeartFloat {
+  0% {
+    transform: translate3d(0, 10px, 0) scale(0.5);
+    opacity: 0;
+  }
+  20% {
+    transform: translate3d(0, -4px, 0) scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, -46px, 0) scale(0.95);
+    opacity: 0;
+  }
+}
+
+.animate-wish-heart {
+  animation: wishHeartFloat 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
 .cozy-modal-backdrop {
   background-color: rgba(45, 28, 16, 0.55);
 }
@@ -700,7 +720,8 @@
   .animate-note-bob,
   .animate-eq-bar,
   .animate-play-pulse,
-  .animate-streak-spawn {
+  .animate-streak-spawn,
+  .animate-wish-heart {
     animation: none !important;
   }
 }

@@ -301,6 +301,7 @@ export interface PlayerSaveData {
   ownedDecor: DecorItemId[];
   placedDecor: PlacedDecorItem[];
   claimedCozyMilestones: number[];
+  completedWishIds?: string[];
 }
 
 export interface SignedSaveEnvelope {

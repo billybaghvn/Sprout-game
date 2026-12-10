@@ -282,6 +282,16 @@ const EN_TRANSLATIONS = {
     cozyLanternsLabel: 'Cozy Lanterns',
     cozyLanternsBonusToast: 'Cozy Lanterns: Special Tiles ready!',
     winStreakQuitWarning: 'Leaving now will extinguish your Cozy Lanterns streak!',
+    // Step 3B: Critter Wishlist
+    wishWantsPrefix: 'Wants',
+    wishMoreCoins: 'more coins',
+    wishReadyToBuy: 'Ready to buy!',
+    wishPlacePrefix: 'Place',
+    wishPlaceSuffix: 'in your loft!',
+    wishFulfilledToast: 'Wish fulfilled! +1 Booster',
+    wishMatchReady: 'Ready in Loft!',
+    wishMatchMorePrefix: 'Need',
+    wishMatchMoreSuffix: 'more for',
 } as const;
 
 export const TRANSLATIONS = {

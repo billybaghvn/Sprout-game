@@ -153,6 +153,7 @@ export function createInitialSaveData(): PlayerSaveData {
     ownedDecor: [...STARTER_OWNED_DECOR],
     placedDecor: STARTER_PLACED_DECOR.map((item) => ({...item})),
     claimedCozyMilestones: [],
+    completedWishIds: [],
   };
 }
 
@@ -412,6 +413,9 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
     placedDecor,
     claimedCozyMilestones: Array.isArray(raw.claimedCozyMilestones)
       ? raw.claimedCozyMilestones.filter((n): n is number => typeof n === 'number')
+      : [],
+    completedWishIds: Array.isArray(raw.completedWishIds)
+      ? raw.completedWishIds.filter((id): id is string => typeof id === 'string')
       : [],
   };
 

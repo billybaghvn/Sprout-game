@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {getCritterById} from '../data/creatures';
+import {getActiveLoftWish} from '../data/decorItems';
 import {GEM_NAMES, t} from '../data/i18n';
 import {getLevelById} from '../data/levels';
 import {computeActiveBuffs, getBackgroundById} from '../data/shopAndAchievements';
@@ -2147,6 +2148,34 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                   </span>
                 </div>
 
+                {mode === 'campaign' && (() => {
+                  const activeWish = getActiveLoftWish(save);
+                  if (!activeWish) return null;
+                  const wishOwned = save.ownedDecor.includes(activeWish.itemId);
+                  const wishMissing = Math.max(0, activeWish.item.price - save.dewCoins);
+                  const isReady = wishOwned || wishMissing === 0;
+                  return (
+                    <div
+                      data-testid="victory-wish-progress"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--cozy-card-butter)] border-2 border-[var(--cozy-border)] px-3 py-1 text-xs font-bold text-[var(--cozy-ink)] max-w-full"
+                    >
+                      <Heart
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          isReady
+                            ? 'fill-[#E85D4A] text-[var(--cozy-border)]'
+                            : 'fill-[#F48B82] text-[var(--cozy-border)]'
+                        }`}
+                        strokeWidth={2.2}
+                      />
+                      <span className="truncate">
+                        {isReady
+                          ? `${activeWish.item.name[lang]} · ${t(lang, 'wishMatchReady')}`
+                          : `${t(lang, 'wishMatchMorePrefix')} ${wishMissing} ${t(lang, 'wishMatchMoreSuffix')} ${activeWish.item.name[lang]}`}
+                      </span>
+                    </div>
+                  );
+                })()}
+
                 {endState.newlyUnlocked.length > 0 && (
                   <div className="rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] p-3.5 space-y-2">
                     <p className="text-xs font-bold text-[#E87A3E]">
@@ -2258,6 +2287,34 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                     <Coins className="w-4 h-4 text-[#E87A3E]" strokeWidth={2.5} />+{endState.coinsEarned}
                   </span>
                 </div>
+
+                {mode === 'campaign' && (() => {
+                  const activeWish = getActiveLoftWish(save);
+                  if (!activeWish) return null;
+                  const wishOwned = save.ownedDecor.includes(activeWish.itemId);
+                  const wishMissing = Math.max(0, activeWish.item.price - save.dewCoins);
+                  const isReady = wishOwned || wishMissing === 0;
+                  return (
+                    <div
+                      data-testid="victory-wish-progress"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--cozy-card-butter)] border-2 border-[var(--cozy-border)] px-3 py-1 text-xs font-bold text-[var(--cozy-ink)] max-w-full"
+                    >
+                      <Heart
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          isReady
+                            ? 'fill-[#E85D4A] text-[var(--cozy-border)]'
+                            : 'fill-[#F48B82] text-[var(--cozy-border)]'
+                        }`}
+                        strokeWidth={2.2}
+                      />
+                      <span className="truncate">
+                        {isReady
+                          ? `${activeWish.item.name[lang]} · ${t(lang, 'wishMatchReady')}`
+                          : `${t(lang, 'wishMatchMorePrefix')} ${wishMissing} ${t(lang, 'wishMatchMoreSuffix')} ${activeWish.item.name[lang]}`}
+                      </span>
+                    </div>
+                  );
+                })()}
                 <div className="space-y-2.5 pt-2">
                   <button
                     type="button"

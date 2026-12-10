@@ -29,6 +29,7 @@ interface LevelSelectScreenProps {
   onSelectLevel: (levelId: number) => void;
   onPlayEndless: () => void;
   onOpenChest?: () => void;
+  onRegisterBackHandler?: (handler: (() => boolean) | null) => void;
 }
 
 const PATH_W = 360;
@@ -170,6 +171,7 @@ export const LevelSelectScreen: React.FC<LevelSelectScreenProps> = ({
   onSelectLevel,
   onPlayEndless,
   onOpenChest,
+  onRegisterBackHandler,
 }) => {
   const lang = save.language;
   const highestCleared = getHighestCompletedLevel(save);
@@ -196,6 +198,19 @@ export const LevelSelectScreen: React.FC<LevelSelectScreenProps> = ({
     const timer = window.setTimeout(() => setChestToast(null), 2400);
     return () => window.clearTimeout(timer);
   }, [chestToast]);
+
+  useEffect(() => {
+    if (!onRegisterBackHandler) return;
+    onRegisterBackHandler(() => {
+      if (previewLevelId !== null) {
+        soundEngine.playTap();
+        setPreviewLevelId(null);
+        return true;
+      }
+      return false;
+    });
+    return () => onRegisterBackHandler(null);
+  }, [onRegisterBackHandler, previewLevelId]);
 
   const previewLevel = useMemo(
     () => (previewLevelId ? getLevelById(previewLevelId) : null),

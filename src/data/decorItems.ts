@@ -1,4 +1,4 @@
-import {DecorItemDef, DecorItemId, PlacedDecorItem} from '../types/game';
+import {BoosterType, DecorItemDef, DecorItemId, PlacedDecorItem, PlayerSaveData} from '../types/game';
 
 export const COZY_GOAL = 300;
 
@@ -151,6 +151,41 @@ export const DECOR_ITEMS: DecorItemDef[] = [
     defaultY: 66,
   },
 ];
+
+export interface LoftWishDef {
+  id: string;
+  itemId: DecorItemId;
+  rewardBooster: BoosterType;
+}
+
+export const LOFT_WISHES: LoftWishDef[] = [
+  {id: 'wish_acorn_bowl', itemId: 'acorn_bowl', rewardBooster: 'paw'},
+  {id: 'wish_cardboard_box', itemId: 'cardboard_box', rewardBooster: 'cross'},
+  {id: 'wish_bunting_flags', itemId: 'bunting_flags', rewardBooster: 'shuffle'},
+  {id: 'wish_sprout_plant', itemId: 'sprout_plant', rewardBooster: 'paw'},
+  {id: 'wish_wood_clock', itemId: 'wood_clock', rewardBooster: 'cross'},
+  {id: 'wish_wall_shelf', itemId: 'wall_shelf', rewardBooster: 'shuffle'},
+  {id: 'wish_fairy_lights', itemId: 'fairy_lights', rewardBooster: 'paw'},
+  {id: 'wish_mini_table', itemId: 'mini_table', rewardBooster: 'cross'},
+  {id: 'wish_floor_lamp', itemId: 'floor_lamp', rewardBooster: 'shuffle'},
+];
+
+export interface ActiveLoftWish extends LoftWishDef {
+  item: DecorItemDef;
+}
+
+export function getActiveLoftWish(save: PlayerSaveData): ActiveLoftWish | null {
+  const clearedCount = Object.values(save.levels).filter((l) => l.completed).length;
+  if (clearedCount < 1) return null;
+  const completedSet = new Set(save.completedWishIds ?? []);
+  const placedSet = new Set(save.placedDecor.map((p) => p.id));
+  for (const wish of LOFT_WISHES) {
+    if (!completedSet.has(wish.id) && !placedSet.has(wish.itemId)) {
+      return {...wish, item: getDecorItemById(wish.itemId)};
+    }
+  }
+  return null;
+}
 
 export const STARTER_OWNED_DECOR: DecorItemId[] = [
   'fox_portrait',

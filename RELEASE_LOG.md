@@ -16,7 +16,15 @@
 
 ## [Unreleased]
 
+---
+
+## [0.9.2] — 2026-12-10
 ### Added
+- **Critter Wishlist Loop (`src/types/game.ts`, `src/utils/storage.ts`, `src/data/decorItems.ts`, `src/data/i18n.ts`, `src/App.tsx`, `src/components/HomeScreen.tsx`, `src/components/ShopModal.tsx`, `src/components/Match3Screen.tsx`, `src/index.css`):**
+  - Added optional `completedWishIds?: string[]` to `lumigrove_player_save_v1` (defaulting to `[]` for legacy saves) and defined `LOFT_WISHES` (9 purchasable Loft decor items sorted by Dew Coin price ascending, 50–140 coins) with `getActiveLoftWish(save)` skipping already-placed items and activating once `clearedCount >= 1`.
+  - Added an interactive theme-aware Critter Wishlist pill on the Loft (`HomeScreen`) showing coins needed (tap launches next level), `Ready to buy!` (tap opens `ShopModal` scrolled and highlighted to that item, dismissible via Android Back), or `Place [Item] in your loft!` (tap opens Decorate mode with that item selected).
+  - Placing the active wish item records `completedWishIds`, awards `+1` Booster (`paw`/`cross`/`shuffle`) in `save.boosters`, plays `playCritterChirp('levelUp')`, animates GPU-only (`transform`/`opacity`) floating hearts, and shows a `Wish fulfilled! +1 Booster` toast.
+  - Added a compact wishlist progress line inside the `Grove Cleared!` victory card in `Match3Screen` showing either remaining Dew Coins needed or `Ready in Loft!`.
 - **10-Second FTUE Onboarding, Progressive Loft Disclosure & Cozy Lanterns Win Streak (`src/types/game.ts`, `src/utils/storage.ts`, `src/data/i18n.ts`, `src/App.tsx`, `src/components/HomeScreen.tsx`, `src/components/MiniMusicPlayer.tsx`, `src/components/Match3Screen.tsx`, `src/index.css`):**
   - Added safe optional save fields `hasCompletedOnboarding?: boolean` (defaults to `true` for existing saves with progress, `false` for brand-new players) and `winStreak?: number` (defaults to `0`) in `lumigrove_player_save_v1`.
   - Added a 2-step FTUE Onboarding modal after Auto-Splash for new players (waving Sprout fox, player name input with `Skip`, and `Play Level 1` / `Explore Loft` CTAs, respecting `env(safe-area-inset-*)` and Android hardware Back skip).

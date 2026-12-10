@@ -19,7 +19,12 @@ import {OfflineIndicator} from './components/PWAInstallButton';
 import {SanctuaryScreen} from './components/SanctuaryScreen';
 import {ShopModal} from './components/ShopModal';
 import {getBondLevelFromXp} from './data/creatures';
-import {calculateCozyScore, clampDecorCoords, getDecorItemById} from './data/decorItems';
+import {
+  calculateCozyScore,
+  clampDecorCoords,
+  getActiveLoftWish,
+  getDecorItemById,
+} from './data/decorItems';
 import {ACHIEVEMENTS} from './data/shopAndAchievements';
 import {
   AccessoryId,
@@ -116,6 +121,8 @@ export default function App() {
   const [showQuestsModal, setShowQuestsModal] = useState(false);
   const [showAchievementsModal, setShowAchievementsModal] = useState(false);
   const [showShopModal, setShowShopModal] = useState(false);
+  const [shopHighlightDecorId, setShopHighlightDecorId] = useState<DecorItemId | null>(null);
+  const [wishCelebrationSeq, setWishCelebrationSeq] = useState(0);
   const [showChestModal, setShowChestModal] = useState(false);
   const [showLoginStreakModal, setShowLoginStreakModal] = useState(false);
   const [showCozyModal, setShowCozyModal] = useState(false);
@@ -133,6 +140,7 @@ export default function App() {
   const burstIdRef = useRef(0);
   const lastBackPressRef = useRef(0);
   const match3BackHandlerRef = useRef<(() => boolean) | null>(null);
+  const levelSelectBackHandlerRef = useRef<(() => boolean) | null>(null);
   const backActionRef = useRef<() => void>(() => {});
 
   const triggerRewardBurst = useCallback(
@@ -265,6 +273,7 @@ export default function App() {
     }
     if (showShopModal) {
       setShowShopModal(false);
+      setShopHighlightDecorId(null);
       return;
     }
     if (showChestModal) {
@@ -281,6 +290,9 @@ export default function App() {
     }
     if (screen === 'playing') {
       match3BackHandlerRef.current?.();
+      return;
+    }
+    if (screen === 'levels' && levelSelectBackHandlerRef.current?.()) {
       return;
     }
     if (screen === 'levels' || screen === 'sanctuary') {
@@ -370,16 +382,44 @@ export default function App() {
     (decorId: DecorItemId) => {
       const def = getDecorItemById(decorId);
       const clamped = clampDecorCoords(decorId, def.defaultX, def.defaultY);
+      const activeWish = getActiveLoftWish(save);
+      const willFulfillWish =
+        Boolean(activeWish && activeWish.itemId === decorId) &&
+        !save.placedDecor.some((p) => p.id === decorId) &&
+        (save.ownedDecor.includes(decorId) || save.dewCoins >= def.price);
+
       updateSave((prev) => {
         if (!prev.ownedDecor.includes(decorId)) return prev;
         if (prev.placedDecor.some((p) => p.id === decorId)) return prev;
+        const nextPlaced = [...prev.placedDecor, {id: decorId, x: clamped.x, y: clamped.y}];
+        const wishNow = getActiveLoftWish(prev);
+        if (wishNow && wishNow.itemId === decorId) {
+          const prevCompleted = prev.completedWishIds ?? [];
+          const nextCompleted = prevCompleted.includes(wishNow.id)
+            ? prevCompleted
+            : [...prevCompleted, wishNow.id];
+          return {
+            ...prev,
+            placedDecor: nextPlaced,
+            completedWishIds: nextCompleted,
+            boosters: {
+              ...prev.boosters,
+              [wishNow.rewardBooster]: (prev.boosters[wishNow.rewardBooster] ?? 0) + 1,
+            },
+          };
+        }
         return {
           ...prev,
-          placedDecor: [...prev.placedDecor, {id: decorId, x: clamped.x, y: clamped.y}],
+          placedDecor: nextPlaced,
         };
       });
+
+      if (willFulfillWish) {
+        soundEngine.playCritterChirp('levelUp');
+        setWishCelebrationSeq((s) => s + 1);
+      }
     },
-    [updateSave]
+    [save, updateSave]
   );
 
   const handleMoveDecor = useCallback(
@@ -984,8 +1024,15 @@ export default function App() {
           }}
           onOpenShop={() => {
             soundEngine.playTap();
+            setShopHighlightDecorId(null);
             setShowShopModal(true);
           }}
+          onOpenShopForDecor={(decorId) => {
+            soundEngine.playTap();
+            setShopHighlightDecorId(decorId);
+            setShowShopModal(true);
+          }}
+          wishCelebrationSeq={wishCelebrationSeq}
           onOpenChest={() => {
             soundEngine.playTap();
             setShowChestModal(true);
@@ -1032,6 +1079,7 @@ export default function App() {
           }}
           onOpenShop={() => {
             soundEngine.playTap();
+            setShopHighlightDecorId(null);
             setShowShopModal(true);
           }}
           onPetCritter={handlePetCritter}
@@ -1052,6 +1100,9 @@ export default function App() {
           onOpenChest={() => {
             soundEngine.playTap();
             setShowChestModal(true);
+          }}
+          onRegisterBackHandler={(fn) => {
+            levelSelectBackHandlerRef.current = fn;
           }}
         />
       )}
@@ -1110,12 +1161,16 @@ export default function App() {
       {showShopModal && (
         <ShopModal
           save={save}
-          onClose={() => setShowShopModal(false)}
+          onClose={() => {
+            setShowShopModal(false);
+            setShopHighlightDecorId(null);
+          }}
           onBuyBackground={handleBuyBackground}
           onEquipBackground={handleEquipBackground}
           onBuyAccessory={handleBuyAccessory}
           onEquipAccessory={handleEquipAccessory}
           onBuyDecor={handleBuyDecor}
+          highlightDecorId={shopHighlightDecorId}
           onUpdateBgTuning={(patch) => updateSave((prev) => ({...prev, ...patch}))}
           onEquipCompanion={handleSelectHomeCompanion}
           onHatchEgg={handleHatchEgg}
