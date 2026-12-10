@@ -60,7 +60,7 @@ const NODE_POINTS: NodePoint[] = LEVELS.map((lvl, idx) => {
   return {levelId: lvl.id, x, y, side};
 });
 
-const MILESTONE_CHESTS: ChestNode[] = [5, 10]
+const MILESTONE_CHESTS: ChestNode[] = [5, 10, 15, 20]
   .map((lvlId) => {
     const pt = NODE_POINTS.find((n) => n.levelId === lvlId);
     if (!pt) return null;
@@ -84,17 +84,15 @@ const MAIN_PATH_D = NODE_POINTS.reduce((acc, pt, idx) => {
 
 type MarginPropKind = 'pot' | 'sprout' | 'pebbles';
 
-const MARGIN_PROPS: Array<{kind: MarginPropKind; xPct: number; yPx: number}> = [
-  {kind: 'pot', xPct: 86, yPx: PATH_H - 96},
-  {kind: 'pebbles', xPct: 14, yPx: PATH_H - 220},
-  {kind: 'sprout', xPct: 88, yPx: PATH_H - 350},
-  {kind: 'pot', xPct: 12, yPx: PATH_H - 510},
-  {kind: 'pebbles', xPct: 85, yPx: PATH_H - 670},
-  {kind: 'sprout', xPct: 13, yPx: PATH_H - 830},
-  {kind: 'pot', xPct: 87, yPx: PATH_H - 990},
-  {kind: 'pebbles', xPct: 15, yPx: PATH_H - 1140},
-  {kind: 'sprout', xPct: 86, yPx: 110},
-];
+const MARGIN_KINDS: MarginPropKind[] = ['pot', 'pebbles', 'sprout'];
+const MARGIN_PROPS: Array<{kind: MarginPropKind; xPct: number; yPx: number}> = Array.from(
+  {length: Math.max(1, Math.floor((PATH_H - 180) / 160) + 1)},
+  (_, idx) => ({
+    kind: MARGIN_KINDS[idx % MARGIN_KINDS.length],
+    xPct: idx % 2 === 0 ? 86 : 13,
+    yPx: Math.max(96, PATH_H - 96 - idx * 160),
+  })
+);
 
 const MarginDecorSvg: React.FC<{kind: MarginPropKind}> = React.memo(({kind}) => {
   if (kind === 'pot') {
@@ -358,7 +356,7 @@ export const LevelSelectScreen: React.FC<LevelSelectScreenProps> = ({
               </div>
             ))}
 
-            {/* Milestone Chests at Level 5 and Level 10 */}
+            {/* Milestone Chests at Levels 5, 10, 15, 20 */}
             {MILESTONE_CHESTS.map((ch) => {
               const chestCleared = Boolean(save.levels[ch.levelId]?.completed);
               return (
@@ -386,7 +384,7 @@ export const LevelSelectScreen: React.FC<LevelSelectScreenProps> = ({
               );
             })}
 
-            {/* Level Nodes (01 -> 12 bottom-to-top) */}
+            {/* Level Nodes (01 -> N bottom-to-top) */}
             {NODE_POINTS.map((pt) => {
               const lvl = getLevelById(pt.levelId);
               const prog = save.levels[lvl.id];

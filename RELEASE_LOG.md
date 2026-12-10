@@ -16,7 +16,14 @@
 
 ## [Unreleased]
 
+---
+
+## [0.9.1] — 2026-12-10
+### Added
+- **10 New Campaign Levels (Levels 13–22, Sawtooth Pacing):** Extended `src/data/levels.ts` with two 5-level sawtooth clusters (2 fast-paced -> 1 standard -> 1 challenge -> 1 four-color combo burst) featuring 18–28 moves, `1.0 : 1.45 : 1.9` star threshold scaling, pure English titles/subtitles, and milestone chests at Levels 15 and 20 on `LevelSelectScreen`.
+
 ### Improved
+- **Dynamic Level Map Margin Props:** Updated `LevelSelectScreen.tsx` to generate margin decor props dynamically across `PATH_H` alongside the dynamic `LEVELS.length` zig-zag SVG path and scroll height.
 - **English-Only `i18n.ts` Standardization:** Replaced remaining legacy `TRANSLATIONS.vi` / `GEM_NAMES` Vietnamese entries and `Sprout Match` title references with `EN_TRANSLATIONS` so all translation keys resolve to pure English `Sprout's Loft` copy.
 - **Mobile UI/UX & Capacitor Verification:** Verified the vertical zig-zag stepping-stone `LevelSelectScreen`, compact Match-3 HUD (~75% board focus with circular Sprout `%` skill button and icon-only bottom boosters), `16px` instant-swipe board threshold, `44x44px` minimum hitboxes, flat `rgba(45, 28, 16, 0.55)` modal scrims, `env(safe-area-inset-*)` padding, and `@capacitor/app` back-button/BGM lifecycle handling.
 
