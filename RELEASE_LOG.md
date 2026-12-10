@@ -16,7 +16,9 @@
 
 ## [Unreleased]
 
-- *No unreleased changes yet. Record new features and fixes here before running `npm run bump`.*
+### Improved
+- **English-Only `i18n.ts` Standardization:** Replaced remaining legacy `TRANSLATIONS.vi` / `GEM_NAMES` Vietnamese entries and `Sprout Match` title references with `EN_TRANSLATIONS` so all translation keys resolve to pure English `Sprout's Loft` copy.
+- **Mobile UI/UX & Capacitor Verification:** Verified the vertical zig-zag stepping-stone `LevelSelectScreen`, compact Match-3 HUD (~75% board focus with circular Sprout `%` skill button and icon-only bottom boosters), `16px` instant-swipe board threshold, `44x44px` minimum hitboxes, flat `rgba(45, 28, 16, 0.55)` modal scrims, `env(safe-area-inset-*)` padding, and `@capacitor/app` back-button/BGM lifecycle handling.
 
 ---
 
