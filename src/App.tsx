@@ -188,6 +188,10 @@ export default function App() {
   }, [save, isDemo]);
 
   useEffect(() => {
+    soundEngine.setGameplayDuck(screen === 'playing');
+  }, [screen]);
+
+  useEffect(() => {
     soundEngine.setOnTrackAutoChange((nextTrack) => {
       setSave((prev) => (prev.bgmTrack === nextTrack ? prev : {...prev, bgmTrack: nextTrack}));
     });

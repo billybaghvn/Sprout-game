@@ -55,7 +55,8 @@ export const MiniMusicPlayer: React.FC<MiniMusicPlayerProps> = React.memo(
         <button
           type="button"
           onClick={() => {
-            soundEngine.playTap();
+            if (isOpen) soundEngine.playTap();
+            else soundEngine.playSheetOpen();
             onToggleOpen();
           }}
           aria-expanded={isOpen}
@@ -98,7 +99,7 @@ export const MiniMusicPlayer: React.FC<MiniMusicPlayerProps> = React.memo(
                 <button
                   type="button"
                   onClick={() => {
-                    soundEngine.playTap();
+                    soundEngine.playSheetOpen();
                     onClose();
                     onOpenMusicBox();
                   }}

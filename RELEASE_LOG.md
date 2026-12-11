@@ -18,6 +18,20 @@
 
 ---
 
+## [0.9.3] — 2026-12-11
+### Added
+- **Acoustic Remaster BGM Suite & Warm Tactile SFX (`public/audio/bgm/`, `public/audio/sfx/`, `animation-2d/scripts/compose-bgm.mjs`, `animation-2d/scripts/build-signature-sfx.mjs`):**
+  - Added `--target game-music-box` in `animation-2d/scripts/compose-bgm.mjs` to remaster all 5 original `Sprout's Music Box` compositions (100% preserving original melodies, chord progressions, BPMs, and 3/4 waltz meter) using physical-shaping acoustic instruments (Felt Piano, Wooden Marimba/Kalimba, Nylon Guitar, Pizzicato, Warm Upright Bass with 120–280 Hz harmonics), seeded micro-timing/velocity humanization, 0.62s warm room reverb with seamless tail-wrapping, deep-filtered rain (`lowpass <= 1800 Hz`, `-27 dB`) on `rainy-window.mp3`, and FFmpeg `-18 LUFS` / `112k` MP3 mastering (`~2.75 MB` total).
+  - Added `--target game` (with `--only` filtering) in `animation-2d/scripts/build-signature-sfx.mjs` and generated 8 warm, `-17 dBFS` active-RMS tactile MP3 SFX (`sfx-ui-tap.mp3`, `sfx-sheet-open.mp3`, `sfx-tile-swap.mp3`, `sfx-tile-invalid.mp3`, `sfx-match-pop.mp3`, `sfx-special-trigger.mp3`, plus warmed wooden marimba/kalimba/felt-piano `sfx-level-win.mp3` and `sfx-level-fail.mp3`).
+
+### Improved
+- **Web Audio MP3 Engine, Soft Gameplay Ducking & Zero-Latency SFX (`src/utils/audio.ts`, `src/App.tsx`, `src/components/MiniMusicPlayer.tsx`, `src/components/LevelSelectScreen.tsx`):**
+  - Upgraded `SoundEngine` to decode and play the 5 BGM MP3s via `AudioBufferSourceNode` using `${import.meta.env.BASE_URL}audio/bgm/<slug>.mp3` for Capacitor APK & Web compatibility, preserving all `Sprout's Music Box` features (Play/Pause, track switching, real-time seek bar & duration, Shuffle, Repeat One, Auto-Next Track, and volume slider).
+  - Added `setGameplayDuck(active: boolean)` with a smooth `350ms` gain ramp (`0.8x` on `Match3Screen`, `1.0x` outside) without forcing track changes.
+  - Preloaded and decoded all 8 SFX into `AudioBuffer` for zero-latency playback with pentatonic `playbackRate` combo scaling (`[1.0, 1.122, 1.26, 1.414, 1.498]`) on `playMatch` and safe synth fallbacks before decode; wired `playSheetOpen()` to Bottom Sheet and Music Box triggers while preserving Capacitor `appStateChange` / `visibilitychange` Auto-Pause & resume.
+
+---
+
 ## [0.9.21] — 2026-12-11
 ### Fixed
 - **Audio Catch-up Burst on App Switch (`src/utils/audio.ts`):** Reset `nextStepTime = ctx.currentTime + 0.05` inside `startBgm()` whenever `nextStepTime < ctx.currentTime - 0.15`, cancelled the scheduler interval and ramped bus gains to `0` (`0.02s`) before `ctx.suspend()` on `appStateChange`/`visibilitychange`, and waited for `ctx.resume()` to resolve before restarting BGM on foreground return.

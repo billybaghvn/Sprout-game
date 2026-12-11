@@ -442,10 +442,11 @@ export const LevelSelectScreen: React.FC<LevelSelectScreenProps> = ({
                     type="button"
                     disabled={!unlocked}
                     onClick={() => {
-                      soundEngine.playTap();
                       if (completed) {
+                        soundEngine.playSheetOpen();
                         setPreviewLevelId(lvl.id);
                       } else {
+                        soundEngine.playTap();
                         onSelectLevel(lvl.id);
                       }
                     }}
