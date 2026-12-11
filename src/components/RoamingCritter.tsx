@@ -239,10 +239,10 @@ export const RoamingCritter: React.FC<RoamingCritterProps> = React.memo(
               transition={{duration: 0.85, ease: 'easeOut'}}
               transformTemplate={GPU_TRANSFORM_TEMPLATE}
               style={{willChange: 'transform, opacity'}}
-              className="absolute -top-6 left-1/2 -translate-x-1/2 inline-flex items-center gap-0.5 rounded-full bg-[#FDE8E1] border-2 border-[#4A2E1B] px-2 py-0.5 text-[11px] font-mono-num font-extrabold text-[#E85D4A] whitespace-nowrap pointer-events-none z-30 shadow-[0_2px_0_#4A2E1B]"
+              className="bond-pop-pill absolute -top-6 left-1/2 -translate-x-1/2 inline-flex items-center gap-0.5 rounded-full px-2.5 py-0.5 text-[11px] font-mono-num font-extrabold whitespace-nowrap pointer-events-none z-30"
             >
               <span>♥</span>
-              <span>+bond</span>
+              <span>+1 bond!</span>
             </motion.div>
           ))}
         </AnimatePresence>

@@ -362,6 +362,7 @@ class SoundEngine {
     if (this.isBgmRunning) {
       this.wasBgmRunningBeforePause = true;
     }
+    // Cancel scheduler timer/interval first so no extra notes queue during transition
     this.stopBgm();
 
     if (this.ctx) {
@@ -369,12 +370,12 @@ class SoundEngine {
       if (this.sfxGain) {
         this.sfxGain.gain.cancelScheduledValues(now);
         this.sfxGain.gain.setValueAtTime(this.sfxGain.gain.value, now);
-        this.sfxGain.gain.linearRampToValueAtTime(0, now + 0.035);
+        this.sfxGain.gain.linearRampToValueAtTime(0, now + 0.02);
       }
       if (this.bgmGain) {
         this.bgmGain.gain.cancelScheduledValues(now);
         this.bgmGain.gain.setValueAtTime(this.bgmGain.gain.value, now);
-        this.bgmGain.gain.linearRampToValueAtTime(0, now + 0.035);
+        this.bgmGain.gain.linearRampToValueAtTime(0, now + 0.02);
       }
       if (this.ctx.state === 'running') {
         this.ctx.suspend().catch(() => {});
@@ -390,27 +391,39 @@ class SoundEngine {
     const isAllMuted = !this.soundEnabled && !this.musicEnabled;
     if (isAllMuted) return;
 
-    const now = this.ctx.currentTime;
-    if (this.sfxGain) {
-      this.sfxGain.gain.cancelScheduledValues(now);
-      this.sfxGain.gain.setTargetAtTime(this.soundEnabled ? this.sfxVolume : 0, now, 0.03);
-    }
-    if (this.bgmGain) {
-      this.bgmGain.gain.cancelScheduledValues(now);
-      this.bgmGain.gain.setTargetAtTime(
-        this.musicEnabled ? this.musicVolume * 0.45 : 0,
-        now,
-        0.06
-      );
-    }
+    const resumeBgmAndGains = () => {
+      if (!this.ctx || !this.isAppActive) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+
+      const now = this.ctx.currentTime;
+      if (this.sfxGain) {
+        this.sfxGain.gain.cancelScheduledValues(now);
+        this.sfxGain.gain.setTargetAtTime(this.soundEnabled ? this.sfxVolume : 0, now, 0.03);
+      }
+      if (this.bgmGain) {
+        this.bgmGain.gain.cancelScheduledValues(now);
+        this.bgmGain.gain.setTargetAtTime(
+          this.musicEnabled ? this.musicVolume * 0.45 : 0,
+          now,
+          0.06
+        );
+      }
+
+      if (this.musicEnabled && this.wasBgmRunningBeforePause && !this.isBgmRunning) {
+        this.wasBgmRunningBeforePause = false;
+        this.startBgm();
+      }
+    };
 
     if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
-
-    if (this.musicEnabled && this.wasBgmRunningBeforePause && !this.isBgmRunning) {
-      this.wasBgmRunningBeforePause = false;
-      this.startBgm();
+      this.ctx
+        .resume()
+        .then(() => {
+          resumeBgmAndGains();
+        })
+        .catch(() => {});
+    } else {
+      resumeBgmAndGains();
     }
   }
 
@@ -619,6 +632,10 @@ class SoundEngine {
     this.bgmTimer = window.setInterval(() => {
       if (!this.ctx || !this.isBgmRunning || !this.musicEnabled) return;
       if (this.ctx.state === 'suspended') return;
+      // Prevent rapid catch-up note bursts after background pause or JS timer throttling
+      if (this.nextStepTime < this.ctx.currentTime - 0.15) {
+        this.nextStepTime = this.ctx.currentTime + 0.05;
+      }
       const lookahead = 0.32;
       while (this.nextStepTime < this.ctx.currentTime + lookahead) {
         const pattern = this.getActivePattern();
@@ -950,8 +967,46 @@ class SoundEngine {
     this.vibrate(comboStep >= 2 ? 25 : 12);
   }
 
+  private playWarmThump(
+    startFreq = 135,
+    endFreq = 46,
+    duration = 0.14,
+    volume = 0.16,
+    type: 'sine' | 'triangle' = 'triangle',
+    delay = 0
+  ) {
+    const audio = this.ensureSfxBus();
+    if (!audio) return;
+    const {ctx, destination} = audio;
+
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(32, endFreq), now + duration);
+
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(320, now);
+    lp.Q.setValueAtTime(0.8, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+    osc.connect(lp);
+    lp.connect(gain);
+    gain.connect(destination);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.025);
+  }
+
   public playSpecialCreate(comboStep = 1) {
     const pitchMult = Math.pow(1.06, Math.min(6, Math.max(0, comboStep - 1)));
+    this.playWarmThump(150 * pitchMult, 58, 0.13, 0.12, 'sine');
     this.playMarimbaNote(392.0 * pitchMult, 0.12, 0.095, 0);
     this.playMarimbaNote(493.88 * pitchMult, 0.14, 0.095, 0.05);
     this.playMarimbaNote(587.33 * pitchMult, 0.18, 0.09, 0.1);
@@ -960,17 +1015,35 @@ class SoundEngine {
 
   public playBombBlast(comboStep = 1) {
     const pitchMult = Math.pow(1.06, Math.min(6, Math.max(0, comboStep - 1)));
+    // Warm low-pass sub/pop layer (~140ms) for distinct Special/Bomb/Skill punch
+    this.playWarmThump(140 * pitchMult, 44, 0.145, 0.2, 'triangle');
     this.playTone(145 * pitchMult, 0.22, 'triangle', 0.14, 0, 58 * pitchMult);
     this.playTone(200 * pitchMult, 0.14, 'sine', 0.1, 0.015, 86 * pitchMult);
     this.vibrate(25);
   }
 
   public playRainbowBurst() {
+    this.playWarmThump(130, 48, 0.15, 0.18, 'sine');
     const notes = [329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
     notes.forEach((n, i) => {
       this.playMarimbaNote(n, 0.18, 0.085, i * 0.042);
     });
     this.vibrate([20, 20, 35]);
+  }
+
+  public playStarChime(starLevel: 1 | 2 | 3) {
+    if (starLevel === 1) {
+      this.playMarimbaNote(523.25, 0.11, 0.085, 0);
+      this.playMarimbaNote(659.25, 0.16, 0.09, 0.055);
+    } else if (starLevel === 2) {
+      this.playMarimbaNote(587.33, 0.11, 0.085, 0);
+      this.playMarimbaNote(783.99, 0.17, 0.095, 0.055);
+    } else {
+      this.playMarimbaNote(659.25, 0.1, 0.085, 0);
+      this.playMarimbaNote(783.99, 0.11, 0.09, 0.05);
+      this.playMarimbaNote(1046.5, 0.2, 0.095, 0.1);
+    }
+    this.vibrate(14);
   }
 
   public playCoinGain() {

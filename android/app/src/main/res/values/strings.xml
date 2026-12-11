@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Sprout Match</string>
-    <string name="title_activity_main">Sprout Match</string>
+    <string name="app_name">Sprout\'s Loft</string>
+    <string name="title_activity_main">Sprout\'s Loft</string>
     <string name="package_name">com.sproutstudio.match3</string>
     <string name="custom_url_scheme">com.sproutstudio.match3</string>
 </resources>

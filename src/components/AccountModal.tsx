@@ -1,13 +1,16 @@
 import React, {useRef, useState} from 'react';
+import {Capacitor} from '@capacitor/core';
 import {
   AlertCircle,
   CheckCircle2,
   ChevronDown,
+  ClipboardCopy,
   Coffee,
   Download,
   ExternalLink,
   Moon,
   Music,
+  Share2,
   Smartphone,
   Sun,
   Upload,
@@ -23,10 +26,75 @@ import {PlayerSaveData} from '../types/game';
 import {soundEngine} from '../utils/audio';
 import {
   getHighestCompletedLevel,
+  getTodayKey,
   getTotalStars,
   parseAndValidateBackupFile,
 } from '../utils/storage';
 import {PWAInstallButton} from './PWAInstallButton';
+
+function computeBackupChecksum(payload: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < payload.length; i++) {
+    hash ^= payload.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+function buildSignedBackupPayload(save: PlayerSaveData): {
+  exportedAt: string;
+  fileName: string;
+  jsonText: string;
+} {
+  const exportedAt = new Date().toISOString();
+  const updatedSave: PlayerSaveData = {
+    ...save,
+    lastExportedAt: exportedAt,
+    lastSavedAt: exportedAt,
+  };
+  const envelope = {
+    app: 'SproutMatch',
+    schemaVersion: save.version,
+    exportedAt,
+    checksum: computeBackupChecksum(JSON.stringify(updatedSave)),
+    data: updatedSave,
+  };
+  const dateTag = getTodayKey().replace(/-/g, '');
+  return {
+    exportedAt,
+    fileName: `sprouts-loft-account-${dateTag}.json`,
+    jsonText: JSON.stringify(envelope, null, 2),
+  };
+}
+
+async function copyTextWithFallback(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall back to execCommand below for restricted WebViews
+    }
+  }
+  if (typeof document === 'undefined') return false;
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.left = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
 
 interface AccountModalProps {
   save: PlayerSaveData;
@@ -50,6 +118,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [statusMsg, setStatusMsg] = useState<{type: 'ok' | 'err'; text: string} | null>(null);
   const [pendingRestore, setPendingRestore] = useState<PlayerSaveData | null>(null);
   const [backupExpanded, setBackupExpanded] = useState(false);
+  const [pastedBackupCode, setPastedBackupCode] = useState('');
+
+  const isNativeOrAndroidWebView =
+    Capacitor.isNativePlatform() ||
+    (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent));
 
   const totalStars = getTotalStars(save);
   const clearedCount = Object.values(save.levels).filter((l) => l.completed).length;
@@ -67,9 +140,67 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     }
   };
 
-  const handleExport = () => {
-    onExportBackup();
-    setStatusMsg({type: 'ok', text: t(lang, 'backupAlertSavedToast')});
+  const handleCopyBackupCode = async () => {
+    const {exportedAt, jsonText} = buildSignedBackupPayload(save);
+    const copied = await copyTextWithFallback(jsonText);
+    if (copied) {
+      soundEngine.playSpecialCreate();
+      onUpdateSettings({lastExportedAt: exportedAt});
+      setStatusMsg({type: 'ok', text: t(lang, 'backupCopiedToast')});
+    } else {
+      setStatusMsg({type: 'err', text: t(lang, 'backupCopyFailedError')});
+    }
+  };
+
+  const handleExport = async () => {
+    if (!isNativeOrAndroidWebView) {
+      onExportBackup();
+      setStatusMsg({type: 'ok', text: t(lang, 'backupAlertSavedToast')});
+      return;
+    }
+
+    const {exportedAt, fileName, jsonText} = buildSignedBackupPayload(save);
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        const jsonFile = new File([jsonText], fileName, {type: 'application/json'});
+        const canShareFile =
+          typeof navigator.canShare === 'function' && navigator.canShare({files: [jsonFile]});
+        if (canShareFile) {
+          await navigator.share({
+            files: [jsonFile],
+            title: "Sprout's Loft Account Backup",
+          });
+          soundEngine.playSpecialCreate();
+          onUpdateSettings({lastExportedAt: exportedAt});
+          setStatusMsg({type: 'ok', text: t(lang, 'backupSharedToast')});
+          return;
+        }
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return;
+        }
+        // Fall through to clipboard backup if Web Share fails
+      }
+    }
+
+    await handleCopyBackupCode();
+  };
+
+  const handlePasteRestore = () => {
+    const trimmed = pastedBackupCode.trim();
+    if (!trimmed) {
+      setStatusMsg({type: 'err', text: t(lang, 'importInvalidError')});
+      return;
+    }
+    const result = parseAndValidateBackupFile(trimmed);
+    if (!result.valid || !result.data) {
+      setStatusMsg({type: 'err', text: t(lang, 'importInvalidError')});
+      setPendingRestore(null);
+    } else {
+      soundEngine.playTap();
+      setStatusMsg(null);
+      setPendingRestore(result.data);
+    }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -458,31 +589,68 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleExport}
-                      className="cozy-btn min-h-[48px] inline-flex items-center justify-center gap-2 bg-[#E87A3E] text-[#FFFDF5] font-bold text-sm px-4 py-3 hover:bg-[#D6692F] cursor-pointer"
-                    >
-                      <Download className="w-4 h-4 shrink-0" strokeWidth={2.6} />
-                      <span className="truncate">{t(lang, 'downloadSaveBtn')}</span>
-                    </button>
+                  <div className="space-y-3 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => void handleExport()}
+                        className="cozy-btn min-h-[48px] inline-flex items-center justify-center gap-2 bg-[#E87A3E] text-[#FFFDF5] font-bold text-sm px-4 py-3 hover:bg-[#D6692F] cursor-pointer"
+                      >
+                        {isNativeOrAndroidWebView ? (
+                          <Share2 className="w-4 h-4 shrink-0" strokeWidth={2.6} />
+                        ) : (
+                          <Download className="w-4 h-4 shrink-0" strokeWidth={2.6} />
+                        )}
+                        <span className="truncate">{t(lang, 'downloadSaveBtn')}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="cozy-btn min-h-[48px] inline-flex items-center justify-center gap-2 bg-[#E8C59E] text-[#4A2E1B] font-bold text-sm px-4 py-3 hover:bg-[#D5A876] cursor-pointer"
+                      >
+                        <Upload className="w-4 h-4 shrink-0" strokeWidth={2.6} />
+                        <span className="truncate">{t(lang, 'importSaveBtn')}</span>
+                      </button>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".json,application/json"
+                        onChange={handleFileChange}
+                        className="hidden"
+                      />
+                    </div>
 
                     <button
                       type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="cozy-btn min-h-[48px] inline-flex items-center justify-center gap-2 bg-[#E8C59E] text-[#4A2E1B] font-bold text-sm px-4 py-3 hover:bg-[#D5A876] cursor-pointer"
+                      onClick={() => void handleCopyBackupCode()}
+                      className="cozy-btn-sm w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#FFF4CC] text-[#4A2E1B] font-bold text-xs px-4 py-2 hover:bg-[#FCE9A6] cursor-pointer"
                     >
-                      <Upload className="w-4 h-4 shrink-0" strokeWidth={2.6} />
-                      <span className="truncate">{t(lang, 'importSaveBtn')}</span>
+                      <ClipboardCopy className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+                      <span>{t(lang, 'copyBackupCodeBtn')}</span>
                     </button>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".json,application/json"
-                      onChange={handleFileChange}
-                      className="hidden"
-                    />
+
+                    {/* Paste JSON Backup Code Restore */}
+                    <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#4A2E1B] p-3 space-y-2">
+                      <label className="block text-xs font-bold text-[#755038]">
+                        {t(lang, 'pasteRestoreTitle')}
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={pastedBackupCode}
+                        onChange={(e) => setPastedBackupCode(e.target.value)}
+                        placeholder={t(lang, 'pasteRestorePlaceholder')}
+                        className="w-full rounded-xl bg-[#FFF8E7] border-2 border-[#4A2E1B]/45 px-3 py-2 text-xs font-mono-num text-[#4A2E1B] focus:outline-none focus:border-[#E87A3E]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handlePasteRestore}
+                        className="cozy-btn-sm w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#E4F5E1] text-[#245A27] font-bold text-xs px-4 py-2 hover:bg-[#D0ECCB] cursor-pointer"
+                      >
+                        <Upload className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
+                        <span>{t(lang, 'pasteRestoreBtn')}</span>
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

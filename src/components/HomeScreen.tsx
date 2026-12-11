@@ -545,7 +545,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               animate={{opacity: 1, y: 0, scale: 1}}
               exit={{opacity: 0, y: -6, scale: 0.94}}
               transition={{duration: 0.16}}
-              className="pointer-events-none absolute top-14 sm:top-3 left-1/2 -translate-x-1/2 z-40 max-w-[74%] sm:max-w-[52%] rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] text-[#4A2E1B] px-3.5 py-1.5 text-xs sm:text-sm font-bold text-center"
+              className="pointer-events-none absolute top-[35%] sm:top-[33%] left-1/2 -translate-x-1/2 z-40 max-w-[76%] sm:max-w-[54%] rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] text-[#4A2E1B] px-3.5 py-1.5 text-xs sm:text-sm font-bold text-center"
             >
               {speech}
             </motion.div>

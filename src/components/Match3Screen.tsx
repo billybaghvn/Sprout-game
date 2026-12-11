@@ -262,6 +262,8 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   saveWinStreakRef.current = save.winStreak ?? 0;
   const [boardShaking, setBoardShaking] = useState(false);
   const [floatingScores, setFloatingScores] = useState<FloatingScore[]>([]);
+  const reachedStarsRef = useRef(0);
+  const [bouncingStarIdx, setBouncingStarIdx] = useState<number | null>(null);
   const [flyingTokens, setFlyingTokens] = useState<FlyingObjectiveToken[]>([]);
   const [activeBooster, setActiveBooster] = useState<'paw' | 'cross' | null>(null);
   const [bonusTimeActive, setBonusTimeActive] = useState(false);
@@ -366,32 +368,51 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   );
 
   const spawnFloatingScore = useCallback(
-    (keys: Set<string>, points: number, isBig = false) => {
+    (keys: Set<string>, points: number, isBig = false, anchor?: {row: number; col: number}) => {
       if (keys.size === 0 || points <= 0) return;
-      let sumR = 0;
-      let sumC = 0;
-      keys.forEach((k) => {
-        const [r, c] = parseKey(k);
-        sumR += r;
-        sumC += c;
-      });
-      let rowPos = sumR / keys.size;
-      let colPos = sumC / keys.size;
+      let rowPos: number;
+      let colPos: number;
+      if (anchor) {
+        rowPos = anchor.row;
+        colPos = anchor.col;
+      } else {
+        let sumR = 0;
+        let sumC = 0;
+        keys.forEach((k) => {
+          const [r, c] = parseKey(k);
+          sumR += r;
+          sumC += c;
+        });
+        rowPos = sumR / keys.size;
+        colPos = sumC / keys.size;
+      }
       floatIdRef.current += 1;
       const fid = floatIdRef.current;
       setFloatingScores((prev) => {
-        const hasNearby = prev.some(
-          (item) => Math.abs(item.row - rowPos) < 0.9 && Math.abs(item.col - colPos) < 1.35
-        );
-        if (hasNearby) {
-          rowPos = rowPos > 1.2 ? rowPos - 0.6 : rowPos + 0.6;
-          colPos = Math.min(
-            BOARD_SIZE - 0.6,
-            Math.max(0.6, colPos + (prev.length % 2 === 0 ? -0.45 : 0.45))
-          );
+        const collides = (r: number, c: number) =>
+          prev.some((item) => Math.abs(item.row - r) < 1.15 && Math.abs(item.col - c) < 1.65);
+
+        if (collides(rowPos, colPos)) {
+          const offsets: Array<[number, number]> = [
+            [-0.85, -0.75],
+            [-0.85, 0.75],
+            [0.85, -0.75],
+            [0.85, 0.75],
+            [-1.25, 0],
+            [1.25, 0],
+          ];
+          for (const [dr, dc] of offsets) {
+            const candR = Math.min(BOARD_SIZE - 0.6, Math.max(0.6, rowPos + dr));
+            const candC = Math.min(BOARD_SIZE - 0.7, Math.max(0.7, colPos + dc));
+            if (!collides(candR, candC)) {
+              rowPos = candR;
+              colPos = candC;
+              break;
+            }
+          }
         }
         return [
-          ...prev.slice(-8),
+          ...prev.slice(-6),
           {id: fid, row: rowPos, col: colPos, text: `+${points}`, isBig},
         ];
       });
@@ -496,6 +517,8 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       setStatusToast(null);
     }
     setFloatingScores([]);
+    reachedStarsRef.current = 0;
+    setBouncingStarIdx(null);
     setFlyingTokens([]);
     setActiveBooster(null);
     setBonusTimeActive(false);
@@ -506,6 +529,27 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   useEffect(() => {
     resetGame();
   }, [levelId, mode, resetGame]);
+
+  useEffect(() => {
+    if (mode !== 'campaign') return;
+    const currentStars =
+      score >= level.starThresholds[2]
+        ? 3
+        : score >= level.starThresholds[1]
+          ? 2
+          : score >= level.starThresholds[0]
+            ? 1
+            : 0;
+    if (currentStars > reachedStarsRef.current) {
+      reachedStarsRef.current = currentStars;
+      soundEngine.playStarChime(currentStars as 1 | 2 | 3);
+      setBouncingStarIdx(currentStars - 1);
+      const timer = window.setTimeout(() => {
+        setBouncingStarIdx((prev) => (prev === currentStars - 1 ? null : prev));
+      }, 360);
+      return () => window.clearTimeout(timer);
+    }
+  }, [score, mode, level.starThresholds]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -845,7 +889,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             setScore(stateRef.current.score);
 
             setMatchedFlashKeys(burstKeys);
-            spawnFloatingScore(burstKeys, bonusPts, true);
+            spawnFloatingScore(burstKeys, bonusPts, true, {row: r, col: c});
             triggerSpecialVfx([{row: r, col: c, special: blastKind, gem: currentBoard[r][c].gem}]);
             soundEngine.playBonusPop(bonusStepIdx);
             if (highGfx) {
@@ -1393,14 +1437,15 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
       {/* Thin Star Progress Bar OR Compact Bonus Time HUD Pill */}
       <div className="relative z-20 shrink-0 w-full max-w-lg mx-auto px-3 pb-1.5">
-        {bonusTimeActive ? (
-          <div className="w-full flex items-center justify-center">
+        {bonusTimeActive && (
+          <div className="w-full flex items-center justify-center mb-1">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE047] text-[#4A2E1B] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-3.5 py-0.5 font-display text-xs font-extrabold tracking-wide animate-hint-pulse">
               <Sparkles className="w-3.5 h-3.5 text-[#E87A3E]" strokeWidth={2.6} />
               <span>{t(lang, 'sproutBonusTime')}</span>
             </div>
           </div>
-        ) : mode === 'campaign' ? (
+        )}
+        {mode === 'campaign' ? (
           (() => {
             const maxStar = level.starThresholds[2] || 1;
             const fillPct = Math.min(100, Math.max(0, (score / maxStar) * 100));
@@ -1416,18 +1461,22 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                   />
                 </div>
                 {level.starThresholds.map((th, i) => {
-                  const posPct = Math.min(97, Math.max(10, (th / maxStar) * 100));
+                  const posPct = i === 2 ? 98.5 : Math.min(96, Math.max(6, (th / maxStar) * 100));
                   const reached = score >= th;
+                  const isBouncing = bouncingStarIdx === i;
                   return (
                     <div
                       key={i}
-                      style={{left: `${posPct}%`}}
-                      className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                      style={{
+                        left: `${posPct}%`,
+                        transform: `translate3d(-50%, -50%, 0) scale(${isBouncing ? 1.45 : reached ? 1.12 : 1})`,
+                      }}
+                      className="absolute top-1/2 pointer-events-none transition-transform duration-200 ease-out"
                     >
                       <Star
-                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                        className={`w-3.5 h-3.5 ${
                           reached
-                            ? 'fill-[#FDE047] text-[#4A2E1B] scale-110'
+                            ? 'fill-[#FDE047] text-[#4A2E1B]'
                             : 'fill-[#FFFDF5] text-[#4A2E1B]/55'
                         }`}
                         strokeWidth={2.2}
@@ -1438,12 +1487,12 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               </div>
             );
           })()
-        ) : (
+        ) : !bonusTimeActive ? (
           <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#755038]">
             <Star className="w-3.5 h-3.5 fill-[#FDE047] text-[#4A2E1B] shrink-0" strokeWidth={2.2} />
             <span className="truncate">{t(lang, 'endlessSubtitle')}</span>
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Main Playfield (~75% Screen Area Dedicated to 7x7 Board) */}
@@ -1607,7 +1656,9 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                       gem={cell.gem}
                       special={cell.special}
                       highGraphics={highGfx}
-                      className="w-full h-full"
+                      className={`w-full h-full ${
+                        cell.gem === 'acorn' ? 'gem-acorn-cell' : ''
+                      } ${cell.special !== 'none' ? 'gem-special-cell' : ''}`}
                     />
                   </motion.button>
                 );

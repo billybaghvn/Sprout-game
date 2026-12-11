@@ -18,6 +18,17 @@
 
 ---
 
+## [0.9.21] — 2026-12-11
+### Fixed
+- **Audio Catch-up Burst on App Switch (`src/utils/audio.ts`):** Reset `nextStepTime = ctx.currentTime + 0.05` inside `startBgm()` whenever `nextStepTime < ctx.currentTime - 0.15`, cancelled the scheduler interval and ramped bus gains to `0` (`0.02s`) before `ctx.suspend()` on `appStateChange`/`visibilitychange`, and waited for `ctx.resume()` to resolve before restarting BGM on foreground return.
+- **Android APK Backup & Multitasking App Name (`src/components/AccountModal.tsx`, `src/data/i18n.ts`, `android/app/src/main/res/values/strings.xml`):** Updated `app_name` and `title_activity_main` to `Sprout's Loft`; replaced fake download success toasts on Android/Capacitor WebView with native `navigator.share` (file share when supported) or clipboard copy (`Copy Backup Code` with textarea fallback) plus honest status feedback and an inline **Paste JSON Backup Code** restore flow validated through `parseAndValidateBackupFile`.
+
+### Improved
+- **Star Thresholds & Meter Payoff (`src/data/levels.ts`, `src/components/Match3Screen.tsx`, `src/utils/audio.ts`):** Rebalanced `starThresholds` across Levels 1–22 (~35% / ~68% / 100%, scaling 4,500–6,500 for Lv 1–5, 9,000–11,500 for Lv 6–10, and 12,000–15,500 for Lv 11+) so 3-star finishes peak during *Sprout Bonus Time!* Kept the star progress bar visible during Bonus Time, positioned star markers at true threshold ratios with `transform: scale` pop animations, and added `playStarChime(1 | 2 | 3)`.
+- **SFX Punch, Cozy Night Contrast & Loft UX (`src/utils/audio.ts`, `src/components/Match3Screen.tsx`, `src/components/HomeScreen.tsx`, `src/components/RoamingCritter.tsx`, `src/index.css`):** Added a ~140ms low-pass warm thump layer to `playBombBlast`, `playSpecialCreate`, and `playRainbowBurst`; boosted Cozy Night Acorn and Special Tile contrast; anchored Bonus Time floating score popups to blast coordinates with collision staggering; lowered the Loft pet speech bubble below the night window; and added a high-contrast `.bond-pop-pill` (`+1 bond!`) readable on wood floors in both Daylight and Cozy Night.
+
+---
+
 ## [0.9.2] — 2026-12-10
 ### Added
 - **Critter Wishlist Loop (`src/types/game.ts`, `src/utils/storage.ts`, `src/data/decorItems.ts`, `src/data/i18n.ts`, `src/App.tsx`, `src/components/HomeScreen.tsx`, `src/components/ShopModal.tsx`, `src/components/Match3Screen.tsx`, `src/index.css`):**

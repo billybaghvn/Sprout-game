@@ -693,6 +693,36 @@
   background-color: rgba(45, 28, 16, 0.55);
 }
 
+/* Cozy Night Match-3 Gem & Special Tile Contrast */
+[data-theme="dark"] .gem-acorn-cell {
+  filter: brightness(1.16) drop-shadow(0 0 2px rgba(255, 244, 204, 0.42));
+}
+
+[data-theme="dark"] .gem-special-cell > div {
+  border-color: #FFF8E7;
+  background-color: rgba(253, 224, 71, 0.28);
+  box-shadow: 0 0 10px rgba(253, 224, 71, 0.45);
+}
+
+[data-theme="dark"] .gem-special-cell svg {
+  filter: drop-shadow(0 0 2.5px rgba(255, 248, 231, 0.55));
+}
+
+/* High-contrast +1 bond! pill on Loft wood floor (Daylight & Cozy Night) */
+.bond-pop-pill {
+  background-color: #FFFDF5;
+  color: #C83E2B;
+  border: 2.5px solid #4A2E1B;
+  box-shadow: 0 2px 0 #4A2E1B;
+}
+
+[data-theme="dark"] .bond-pop-pill {
+  background-color: #FFF8E7;
+  color: #B93222;
+  border-color: #1B1715;
+  box-shadow: 0 2px 0 #120F0D;
+}
+
 .pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
