@@ -1,6 +1,6 @@
 import {App as CapacitorApp} from '@capacitor/app';
 import {Capacitor} from '@capacitor/core';
-import {BgmTrackId} from '../types/game';
+import {BgmTrackId, GemType} from '../types/game';
 
 export const BGM_TRACK_ORDER: BgmTrackId[] = [
   'music_box_nap',
@@ -41,7 +41,12 @@ const SFX_FILENAMES: Record<SfxKey, string> = {
   level_fail: 'sfx-level-fail.mp3',
 };
 
-const PENTATONIC_COMBO_RATES = [1.0, 1.122, 1.26, 1.414, 1.498];
+// C-Major Pentatonic ascending scale frequencies across 2 octaves (C5 to E6)
+const PENTATONIC_FREQS = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+const PENTATONIC_COMBO_RATES = [1.0, 1.122, 1.26, 1.414, 1.498, 1.682, 1.888, 2.0];
+
+// Warm Pentatonic bassline pattern frequencies (C2, G2, A2, F2, E2, G2, C2, D2 ~65Hz - 110Hz)
+const BASSLINE_NOTE_FREQS = [65.41, 98.0, 110.0, 87.31, 82.41, 98.0, 65.41, 73.42];
 
 function resolveAudioAssetUrl(relativePath: string): string {
   const base = import.meta.env.BASE_URL ?? '/';
@@ -55,6 +60,7 @@ class SoundEngine {
   private sfxGain: GainNode | null = null;
   private bgmDuckGain: GainNode | null = null;
   private bgmGain: GainNode | null = null;
+  private bassGain: GainNode | null = null;
 
   public soundEnabled = true;
   public musicEnabled = true;
@@ -73,6 +79,12 @@ class SoundEngine {
   private wasBgmRunningBeforePause = false;
   private lifecycleBound = false;
   private sproutTapIdx = 0;
+  private lastTargetHitTime = 0;
+
+  // Warm Bassline Scheduler state
+  private bassTimerId: number | null = null;
+  private nextBassNoteTime = 0;
+  private bassNoteIdx = 0;
 
   // Autoplay-policy gate: on the Web, `AudioContext` must not be created or
   // resumed before the first real user gesture, otherwise Chrome logs
@@ -200,6 +212,7 @@ class SoundEngine {
       this.pausedOffsetSec = this.getCurrentTrackElapsedSeconds();
     }
     this.stopBgmSourceOnly();
+    this.stopBasslineScheduler();
 
     if (this.ctx) {
       const now = this.ctx.currentTime;
@@ -212,6 +225,11 @@ class SoundEngine {
         this.bgmGain.gain.cancelScheduledValues(now);
         this.bgmGain.gain.setValueAtTime(this.bgmGain.gain.value, now);
         this.bgmGain.gain.linearRampToValueAtTime(0, now + 0.02);
+      }
+      if (this.bassGain) {
+        this.bassGain.gain.cancelScheduledValues(now);
+        this.bassGain.gain.setValueAtTime(this.bassGain.gain.value, now);
+        this.bassGain.gain.linearRampToValueAtTime(0, now + 0.02);
       }
       if (this.ctx.state === 'running') {
         this.ctx.suspend().catch(() => {});
@@ -240,6 +258,14 @@ class SoundEngine {
         this.bgmGain.gain.cancelScheduledValues(now);
         this.bgmGain.gain.setTargetAtTime(
           this.musicEnabled ? this.musicVolume * 0.65 : 0,
+          now,
+          0.06
+        );
+      }
+      if (this.bassGain) {
+        this.bassGain.gain.cancelScheduledValues(now);
+        this.bassGain.gain.setTargetAtTime(
+          this.musicEnabled ? this.musicVolume * 0.18 : 0,
           now,
           0.06
         );
@@ -305,6 +331,14 @@ class SoundEngine {
       );
       this.bgmDuckGain.connect(this.bgmGain);
       this.bgmGain.connect(this.ctx.destination);
+
+      // Bassline sub-bus: warm lowpass triangle/sine bassline under BGM
+      this.bassGain = this.ctx.createGain();
+      this.bassGain.gain.setValueAtTime(
+        this.musicEnabled ? this.musicVolume * 0.18 : 0,
+        this.ctx.currentTime
+      );
+      this.bassGain.connect(this.bgmDuckGain);
 
       this.preloadSfxBuffers();
     }
@@ -454,6 +488,13 @@ class SoundEngine {
           0.08
         );
       }
+      if (this.bassGain) {
+        this.bassGain.gain.setTargetAtTime(
+          this.musicEnabled ? this.musicVolume * 0.18 : 0,
+          now,
+          0.08
+        );
+      }
     }
 
     if (!this.musicEnabled && this.isBgmRunning) {
@@ -531,6 +572,7 @@ class SoundEngine {
 
     this.isBgmRunning = true;
     this.startTrackPlayback(this.bgmTrack, offsetSec);
+    this.startBasslineScheduler();
   }
 
   private startTrackPlayback(trackId: BgmTrackId, offsetSec = 0) {
@@ -582,6 +624,78 @@ class SoundEngine {
     });
   }
 
+  /**
+   * Warm Pentatonic Bassline Scheduler:
+   * Adds a subtle warm bassline (low-passed triangle oscillator at ~65Hz - 110Hz)
+   * running in sync with Web Audio time. Automatically cancels and stops on app background/mute.
+   */
+  private startBasslineScheduler() {
+    this.stopBasslineScheduler();
+    if (!this.ctx || !this.musicEnabled || !this.isBgmRunning) return;
+
+    // Reset scheduled nextBassNoteTime with anti-catchup guard
+    const now = this.ctx.currentTime;
+    this.nextBassNoteTime = now + 0.08;
+    this.bassNoteIdx = 0;
+
+    this.bassTimerId = window.setInterval(() => {
+      if (!this.ctx || !this.musicEnabled || !this.isBgmRunning || !this.bassGain) {
+        this.stopBasslineScheduler();
+        return;
+      }
+
+      const curTime = this.ctx.currentTime;
+      // Anti-catchup burst guard: if backgrounding caused timing drift > 0.15s, reset
+      if (this.nextBassNoteTime < curTime - 0.15) {
+        this.nextBassNoteTime = curTime + 0.05;
+      }
+
+      // Schedule notes 0.2s into the future
+      while (this.nextBassNoteTime < curTime + 0.2) {
+        this.scheduleSingleBassNote(this.nextBassNoteTime);
+        // Each bass step is a warm 0.75s quarter note (BPM ~80)
+        this.nextBassNoteTime += 0.75;
+      }
+    }, 100);
+  }
+
+  private scheduleSingleBassNote(noteTime: number) {
+    if (!this.ctx || !this.bassGain || !this.musicEnabled) return;
+
+    const freq = BASSLINE_NOTE_FREQS[this.bassNoteIdx % BASSLINE_NOTE_FREQS.length];
+    this.bassNoteIdx += 1;
+
+    const osc = this.ctx.createOscillator();
+    const lp = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, noteTime);
+
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(160, noteTime);
+    lp.Q.setValueAtTime(0.7, noteTime);
+
+    // Warm, soft envelope under main BGM melody
+    gain.gain.setValueAtTime(0.0001, noteTime);
+    gain.gain.linearRampToValueAtTime(0.045, noteTime + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0003, noteTime + 0.68);
+
+    osc.connect(lp);
+    lp.connect(gain);
+    gain.connect(this.bassGain);
+
+    osc.start(noteTime);
+    osc.stop(noteTime + 0.72);
+  }
+
+  private stopBasslineScheduler() {
+    if (this.bassTimerId !== null) {
+      window.clearInterval(this.bassTimerId);
+      this.bassTimerId = null;
+    }
+  }
+
   private stopActiveSourceNode() {
     const oldSrc = this.currentBgmSource;
     const oldGain = this.currentBgmGainNode;
@@ -610,6 +724,7 @@ class SoundEngine {
     this.isBgmRunning = false;
     this.bgmLoadSeq += 1;
     this.stopActiveSourceNode();
+    this.stopBasslineScheduler();
   }
 
   public stopBgm() {
@@ -824,15 +939,137 @@ class SoundEngine {
     this.playMarimbaNote(220.0, 0.05, 0.045, 0);
   }
 
-  public playMatch(comboStep: number) {
-    const idx = Math.min(PENTATONIC_COMBO_RATES.length - 1, Math.max(0, comboStep - 1));
-    const rate = PENTATONIC_COMBO_RATES[idx];
-    if (!this.playSfxBuffer('match_pop', {playbackRate: rate, volume: 0.88})) {
-      const base = 261.63 * rate;
-      this.playMarimbaNote(base, 0.15, 0.1, 0);
-      this.playMarimbaNote(base * 1.5, 0.11, 0.05, 0.025);
+  /**
+   * Gem Foley Synth Layer (~60-110ms):
+   * Synthesizes warm tactile sound characteristics per gem material group.
+   */
+  private playGemMaterialFoley(gemType?: GemType) {
+    const audio = this.ensureSfxBus();
+    if (!audio) return;
+    const {ctx, destination} = audio;
+    const now = ctx.currentTime;
+
+    if (gemType === 'acorn') {
+      // Acorn / Wood: Warm wooden pitch-drop knock (triangle pitch drop 380Hz -> 180Hz)
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(380, now);
+      osc.frequency.exponentialRampToValueAtTime(180, now + 0.07);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.085, now + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.07);
+
+      osc.connect(gain);
+      gain.connect(destination);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    } else if (gemType === 'amber') {
+      // Honey / Water / Dew: Glassy water drop (sine pitch-bend up 400Hz -> 740Hz)
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(400, now);
+      osc.frequency.exponentialRampToValueAtTime(740, now + 0.09);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.075, now + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.09);
+
+      osc.connect(gain);
+      gain.connect(destination);
+      osc.start(now);
+      osc.stop(now + 0.1);
+    } else if (gemType === 'leaf') {
+      // Leaf / Sprout / Moss: Soft leaf rustle (~50ms bandpass white noise burst)
+      const bufferSize = Math.floor(ctx.sampleRate * 0.05);
+      const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        output[i] = Math.random() * 2 - 1;
+      }
+
+      const whiteNoise = ctx.createBufferSource();
+      whiteNoise.buffer = noiseBuffer;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2200, now);
+      bp.Q.setValueAtTime(2.2, now);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.065, now + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.05);
+
+      whiteNoise.connect(bp);
+      bp.connect(gain);
+      gain.connect(destination);
+
+      whiteNoise.start(now);
+      whiteNoise.stop(now + 0.055);
+    } else {
+      // Berry / Flower / Default: Round soft pop
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(480, now);
+      osc.frequency.exponentialRampToValueAtTime(240, now + 0.08);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.07, now + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.08);
+
+      osc.connect(gain);
+      gain.connect(destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
     }
+  }
+
+  public playMatch(comboStep: number, gemType?: GemType) {
+    const idx = Math.min(PENTATONIC_FREQS.length - 1, Math.max(0, comboStep - 1));
+    const rate = PENTATONIC_COMBO_RATES[Math.min(PENTATONIC_COMBO_RATES.length - 1, idx)];
+    const freq = PENTATONIC_FREQS[idx];
+
+    // 1. Play base match buffer with pentatonic playbackRate
+    this.playSfxBuffer('match_pop', {playbackRate: rate, volume: 0.88});
+
+    // 2. Ascending Pentatonic melody note
+    this.playMarimbaNote(freq, 0.15, 0.095, 0);
+    if (comboStep >= 2) {
+      this.playMarimbaNote(freq * 1.5, 0.11, 0.05, 0.025);
+    }
+
+    // 3. Gem material foley layer (~60-110ms soft synth)
+    this.playGemMaterialFoley(gemType);
+
     this.vibrate(comboStep >= 2 ? 25 : 12);
+  }
+
+  /**
+   * Objective flyer token hit SFX:
+   * Light, pleasant chime (~50ms) when a flying goal token lands on the HUD chip.
+   * Debounced/throttled at ~60ms to avoid audio clutter when 8 tokens fly in together.
+   */
+  public playObjectiveTargetHit() {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastTargetHitTime < 60) return;
+    this.lastTargetHitTime = now;
+
+    this.playMarimbaNote(783.99, 0.055, 0.045, 0);
+  }
+
+  /**
+   * Sequential star slam SFX on victory screen:
+   * Compact thud + high star chime when each star slams down.
+   */
+  public playStarImpact(starIndex: number) {
+    const pitchMult = starIndex === 1 ? 1.0 : starIndex === 2 ? 1.25 : 1.5;
+    this.playWarmThump(220 * pitchMult, 90, 0.08, 0.09, 'triangle', 0);
+    this.playMarimbaNote(659.25 * pitchMult, 0.12, 0.08, 0.02);
+    this.vibrate(12);
   }
 
   private playWarmThump(

@@ -317,6 +317,14 @@ const EN_TRANSLATIONS = {
     preLevelDifficultyHard: 'Hard',
     preLevelTapToBuy: 'Tap to buy',
     preBoostersReadyToast: 'Pre-level boosters ready!',
+    // Wave 3 (v0.9.5): Game-feel onomatopoeia & combo stickers
+    onomatopoeiaPop: 'Pop!',
+    onomatopoeiaCrunch: 'Crunch!',
+    onomatopoeiaBloom: 'Bloom!',
+    comboCozy: 'Cozy!',
+    comboSweet: 'Sweet!',
+    comboSproutastic: 'Sproutastic!',
+    goalClearedPill: '[Goal] cleared!',
 } as const;
 
 export const TRANSLATIONS = {

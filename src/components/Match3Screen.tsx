@@ -125,6 +125,24 @@ interface FlyingObjectiveToken {
   endY: number;
   kind: 'gem' | 'moss' | 'specials';
   gem?: GemType;
+  objectiveIdx: number;
+}
+
+interface FeelWord {
+  id: number;
+  text: string;
+  row: number;
+  col: number;
+  variant: 'pop' | 'combo';
+}
+
+interface SkillBeam {
+  id: number;
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+  color: string;
 }
 
 const CONFETTI_COLORS = ['#FDE047', '#E87A3E', '#4CAF50', '#F472B6', '#38BDF8', '#A78BFA'];
@@ -650,7 +668,6 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const [hintPair, setHintPair] = useState<[[number, number], [number, number]] | null>(null);
   const [vfxBurst, setVfxBurst] = useState<BoardVfxBurst | null>(null);
   const [skillBanner, setSkillBanner] = useState<SkillCastBanner | null>(null);
-  const [comboBanner, setComboBanner] = useState<string | null>(null);
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [streakSpawnKeys, setStreakSpawnKeys] = useState<Set<string>>(new Set());
   const saveWinStreakRef = useRef(save.winStreak ?? 0);
@@ -686,6 +703,15 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const reachedStarsRef = useRef(0);
   const [bouncingStarIdx, setBouncingStarIdx] = useState<number | null>(null);
   const [flyingTokens, setFlyingTokens] = useState<FlyingObjectiveToken[]>([]);
+  // Wave 3 game-feel: HUD chip pulse, goal-cleared pill, onomatopoeia/combo
+  // stickers, pet-skill beams, edge mascot pulse, victory score count-up.
+  const [hudPulse, setHudPulse] = useState<{idx: number; key: number} | null>(null);
+  const [goalClearedPill, setGoalClearedPill] = useState<number | null>(null);
+  const [goalPillPos, setGoalPillPos] = useState<{x: number; y: number} | null>(null);
+  const [feelWords, setFeelWords] = useState<FeelWord[]>([]);
+  const [skillBeams, setSkillBeams] = useState<SkillBeam[]>([]);
+  const [edgeMascotPulse, setEdgeMascotPulse] = useState(0);
+  const [displayScore, setDisplayScore] = useState(0);
   const [activeBooster, setActiveBooster] = useState<'paw' | 'cross' | null>(null);
   const [bonusTimeActive, setBonusTimeActive] = useState(false);
   const [critterReaction, setCritterReaction] = useState<ReactionType>('idle');
@@ -716,6 +742,80 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const skipBonusRef = useRef(false);
   const boardGridRef = useRef<HTMLDivElement | null>(null);
   const objectiveChipRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const skillButtonRef = useRef<HTMLButtonElement | null>(null);
+  const hudPulseTimers = useRef<Map<number, number>>(new Map());
+  const goalDoneRef = useRef<Set<number>>(new Set());
+  const feelIdRef = useRef(0);
+  const beamIdRef = useRef(0);
+  const reducedMotionRef = useRef(
+    typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+
+  const pulseObjectiveChip = useCallback((idx: number) => {
+    setHudPulse((prev) => ({idx, key: (prev?.key ?? 0) + 1}));
+    const existing = hudPulseTimers.current.get(idx);
+    if (existing) window.clearTimeout(existing);
+    hudPulseTimers.current.set(
+      idx,
+      window.setTimeout(() => {
+        hudPulseTimers.current.delete(idx);
+        setHudPulse((prev) => (prev?.idx === idx ? null : prev));
+      }, 340)
+    );
+    // Light chime when a flying objective token lands on its HUD chip (~60ms throttle inside sound engine)
+    soundEngine.playObjectiveTargetHit();
+  }, []);
+
+  const spawnFeelWord = useCallback(
+    (text: string, center: {row: number; col: number}, variant: 'pop' | 'combo') => {
+      if (reducedMotionRef.current) return;
+      feelIdRef.current += 1;
+      const fid = feelIdRef.current;
+      setFeelWords((prev) => {
+        const occupied = (r: number, c: number) =>
+          prev.some((w) => Math.abs(w.row - r) < 1.3 && Math.abs(w.col - c) < 1.8);
+        let rowPos = center.row;
+        let colPos = center.col;
+        if (occupied(rowPos, colPos)) {
+          const offsets: Array<[number, number]> = [
+            [-1.1, -0.9],
+            [-1.1, 0.9],
+            [1.1, -0.9],
+            [1.1, 0.9],
+            [-1.7, 0],
+            [1.7, 0],
+          ];
+          for (const [dr, dc] of offsets) {
+            const candR = Math.min(BOARD_SIZE - 0.7, Math.max(0.7, rowPos + dr));
+            const candC = Math.min(BOARD_SIZE - 0.8, Math.max(0.8, colPos + dc));
+            if (!occupied(candR, candC)) {
+              rowPos = candR;
+              colPos = candC;
+              break;
+            }
+          }
+        }
+        return [...prev.slice(-1), {id: fid, text, row: rowPos, col: colPos, variant}];
+      });
+      window.setTimeout(() => {
+        setFeelWords((prev) => prev.filter((w) => w.id !== fid));
+      }, 760);
+    },
+    []
+  );
+
+  const cellCenterPx = useCallback((row: number, col: number) => {
+    const gridEl = boardGridRef.current;
+    if (!gridEl) return null;
+    const rect = gridEl.getBoundingClientRect();
+    if (rect.width === 0) return null;
+    return {
+      x: rect.left + ((col + 0.5) / BOARD_SIZE) * rect.width,
+      y: rect.top + ((row + 0.5) / BOARD_SIZE) * rect.height,
+    };
+  }, []);
 
   const spawnObjectiveFlyers = useCallback(
     (clearedCells: Array<{row: number; col: number; gem: GemType; moss: boolean}>, specialsCount: number) => {
@@ -748,6 +848,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               endY,
               kind: 'gem',
               gem: obj.gem,
+              objectiveIdx: objIdx,
             });
           });
         } else if (obj.type === 'moss') {
@@ -761,6 +862,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               endX,
               endY,
               kind: 'moss',
+              objectiveIdx: objIdx,
             });
           });
         } else if (obj.type === 'specials' && specialsCount > 0 && clearedCells.length > 0) {
@@ -773,19 +875,27 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             endX,
             endY,
             kind: 'specials',
+            objectiveIdx: objIdx,
           });
         }
       });
 
       if (created.length === 0) return;
-      const limited = created.slice(0, 7);
+      // Wave 3: hard pool cap of 8 concurrent flyers (big combos drop extras).
+      const limited = created.slice(0, 8);
       const ids = new Set(limited.map((tItem) => tItem.id));
-      setFlyingTokens((prev) => [...prev.slice(-12), ...limited]);
+      setFlyingTokens((prev) => [...prev, ...limited].slice(-8));
       window.setTimeout(() => {
         setFlyingTokens((prev) => prev.filter((tItem) => !ids.has(tItem.id)));
       }, 650);
+      limited.forEach((tItem, idx) => {
+        window.setTimeout(
+          () => pulseObjectiveChip(tItem.objectiveIdx),
+          reducedMotionRef.current ? 0 : 470 + idx * 40
+        );
+      });
     },
-    [level.objectives, mode]
+    [level.objectives, mode, pulseObjectiveChip]
   );
 
   const spawnFloatingScore = useCallback(
@@ -945,7 +1055,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     setHintPair(null);
     setVfxBurst(null);
     setSkillBanner(null);
-    setComboBanner(null);
+    goalDoneRef.current.clear();
     setStreakSpawnKeys(spawnedKeys);
     const hasPreBoosterSpecial =
       preBoostersActive?.sunbeam === true || preBoostersActive?.bomb === true;
@@ -963,6 +1073,12 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     reachedStarsRef.current = 0;
     setBouncingStarIdx(null);
     setFlyingTokens([]);
+    setHudPulse(null);
+    setGoalClearedPill(null);
+    setFeelWords([]);
+    setSkillBeams([]);
+    setEdgeMascotPulse(0);
+    setDisplayScore(0);
     setActiveBooster(null);
     setBonusTimeActive(false);
     setCritterReaction('idle');
@@ -972,6 +1088,27 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   useEffect(() => {
     resetGame();
   }, [levelId, mode, resetGame]);
+
+  useEffect(() => {
+    const timers = hudPulseTimers.current;
+    return () => {
+      timers.forEach((timerId) => window.clearTimeout(timerId));
+      timers.clear();
+    };
+  }, []);
+
+  // Wave 3: anchor the goal-cleared pill to the finished chip (fixed layer,
+  // so the HUD scroll container never clips it).
+  useEffect(() => {
+    if (goalClearedPill === null) {
+      setGoalPillPos(null);
+      return;
+    }
+    const el = objectiveChipRefs.current[goalClearedPill];
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    setGoalPillPos({x: rect.left + rect.width / 2, y: rect.bottom + 8});
+  }, [goalClearedPill]);
 
   // DEV-only debug hook for web-playtest / develop-web-game skills.
   // Guarded by import.meta.env.DEV so production (Capacitor APK) builds tree-shake it out.
@@ -1141,6 +1278,30 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     }
   }, [score, mode, level.starThresholds]);
 
+  // Wave 3: victory score count-up (~500ms, rAF, reduced-motion safe)
+  useEffect(() => {
+    if (!endState || endState.type !== 'victory') {
+      setDisplayScore(0);
+      return;
+    }
+    const finalScore = endState.finalScore;
+    if (reducedMotionRef.current || finalScore <= 0) {
+      setDisplayScore(finalScore);
+      return;
+    }
+    let rafId = 0;
+    let startTs = 0;
+    const tick = (ts: number) => {
+      if (startTs === 0) startTs = ts;
+      const progress = Math.min(1, (ts - startTs) / 500);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplayScore(Math.round(finalScore * eased));
+      if (progress < 1) rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [endState]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !endState) {
@@ -1207,6 +1368,32 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     });
   }, [level.objectives, mode]);
 
+  const maybeShowGoalCleared = useCallback(
+    (st: typeof stateRef.current) => {
+      if (mode !== 'campaign') return;
+      level.objectives.forEach((obj, idx) => {
+        let current = 0;
+        if (obj.type === 'score') current = st.score;
+        else if (obj.type === 'moss') current = st.mossCleared;
+        else if (obj.type === 'specials') current = st.specialsTriggered;
+        else if (obj.type === 'collect' && obj.gem) current = st.collected[obj.gem] ?? 0;
+        const doneNow = current >= obj.target;
+        if (doneNow && !goalDoneRef.current.has(idx)) {
+          goalDoneRef.current.add(idx);
+          setGoalClearedPill(idx);
+          setEdgeMascotPulse((p) => p + 1);
+          window.setTimeout(
+            () => setGoalClearedPill((prev) => (prev === idx ? null : prev)),
+            900
+          );
+        } else if (!doneNow) {
+          goalDoneRef.current.delete(idx);
+        }
+      });
+    },
+    [level.objectives, mode]
+  );
+
   const runCascadeLoop = useCallback(
     async (
       startingBoard: BoardCell[][],
@@ -1272,6 +1459,20 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         setMatchedFlashKeys(new Set(keys));
         spawnFloatingScore(keys, points, isMega || specialsCount > 0);
         spawnObjectiveFlyers(clearedCellsInfo, specialsCount);
+        maybeShowGoalCleared(stateRef.current);
+        if (isMega || specialsCount > 0 || keys.size >= 4) {
+          const firstGem = clearedCellsInfo[0]?.gem;
+          const wordKey =
+            firstGem === 'leaf' || firstGem === 'mushroom'
+              ? 'onomatopoeiaBloom'
+              : firstGem === 'acorn' || firstGem === 'amber'
+                ? 'onomatopoeiaCrunch'
+                : 'onomatopoeiaPop';
+          spawnFeelWord(t(lang, wordKey), {
+            row: clearedCellsInfo.reduce((s, c) => s + c.row, 0) / Math.max(1, clearedCellsInfo.length),
+            col: clearedCellsInfo.reduce((s, c) => s + c.col, 0) / Math.max(1, clearedCellsInfo.length),
+          }, 'pop');
+        }
         triggerSpecialVfx(detonatedSpecials);
         if (isMega) {
           soundEngine.playRainbowBurst();
@@ -1365,6 +1566,24 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           comboStep >= 2 || expanded.hadBombOrRainbow
         );
         spawnObjectiveFlyers(clearedCellsInfo, expanded.triggeredSpecialCount);
+        maybeShowGoalCleared(stateRef.current);
+        // Wave 3: onomatopoeia for 4+ matches / special detonations (combo 1)
+        if (
+          comboStep === 1 &&
+          (analysis.specialSpawns.length > 0 || expanded.triggeredSpecialCount > 0 || clearedKeys.size >= 4)
+        ) {
+          const firstGem = clearedCellsInfo[0]?.gem;
+          const wordKey =
+            firstGem === 'leaf' || firstGem === 'mushroom'
+              ? 'onomatopoeiaBloom'
+              : firstGem === 'acorn' || firstGem === 'amber'
+                ? 'onomatopoeiaCrunch'
+                : 'onomatopoeiaPop';
+          spawnFeelWord(t(lang, wordKey), {
+            row: clearedCellsInfo.reduce((s, c) => s + c.row, 0) / Math.max(1, clearedCellsInfo.length),
+            col: clearedCellsInfo.reduce((s, c) => s + c.col, 0) / Math.max(1, clearedCellsInfo.length),
+          }, 'pop');
+        }
 
         if (expanded.detonatedSpecials.length > 0) {
           triggerSpecialVfx(expanded.detonatedSpecials);
@@ -1389,7 +1608,8 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             window.setTimeout(() => setBoardShaking(false), 130);
           }
         } else {
-          soundEngine.playMatch(comboStep);
+          const dominantGem = Object.entries(gemsBatch).sort((a, b) => b[1] - a[1])[0]?.[0] as GemType | undefined;
+          soundEngine.playMatch(comboStep, dominantGem);
           if (comboStep >= 3 && highGfx) {
             setBoardShaking(true);
             window.setTimeout(() => setBoardShaking(false), 130);
@@ -1397,8 +1617,17 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         }
 
         if (comboStep >= 2) {
-          const stickerWord = comboStep === 2 ? t(lang, 'praiseNice') : t(lang, 'praisePurrfect');
-          setComboBanner(`${stickerWord} ×${comboStep}`);
+          const wordKey =
+            comboStep === 2
+              ? 'comboCozy'
+              : comboStep === 3
+                ? 'comboSweet'
+                : 'comboSproutastic';
+          spawnFeelWord(`${t(lang, wordKey)} ×${comboStep}`, {
+            row: clearedCellsInfo.reduce((s, c) => s + c.row, 0) / Math.max(1, clearedCellsInfo.length),
+            col: clearedCellsInfo.reduce((s, c) => s + c.col, 0) / Math.max(1, clearedCellsInfo.length),
+          }, 'combo');
+          setEdgeMascotPulse((p) => p + 1);
           setCritterReaction('happy');
         }
 
@@ -1419,8 +1648,6 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         await delay(fallMs);
         if (runIdRef.current !== myRunId) return;
       }
-
-      setComboBanner(null);
 
       if (mode === 'campaign' && checkCampaignWin()) {
         let bonusCoinsEarned = 0;
@@ -1577,12 +1804,14 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       isDemoMode,
       lang,
       level,
+      maybeShowGoalCleared,
       mode,
       onEndlessFinished,
       onLevelVictory,
       onWinStreakReset,
       onMatchEvent,
       onTriggerRewardBurst,
+      spawnFeelWord,
       spawnFloatingScore,
       spawnObjectiveFlyers,
       triggerSpecialVfx,
@@ -1661,6 +1890,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     stateRef.current.skillCharge = 0;
     setSkillCharge(0);
     setCritterReaction('smug');
+    setEdgeMascotPulse((p) => p + 1);
     soundEngine.playBombBlast();
     soundEngine.playRainbowBurst();
 
@@ -1707,9 +1937,57 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
     setStatusToast(`${companion.name[lang]} · ${companion.skill.name[lang]}!`);
     window.setTimeout(() => setStatusToast(null), 1700);
+    // Wave 3: light beams fly from the skill button (pet) to the exact cells
+    // about to explode/convert, before any blast is applied.
+    if (!reducedMotionRef.current && skillButtonRef.current) {
+      const originRect = skillButtonRef.current.getBoundingClientRect();
+      if (originRect.width > 0) {
+        const originX = originRect.left + originRect.width / 2;
+        const originY = originRect.top + originRect.height / 2;
+        const targetKeys = [...new Set([...skillResult.highlightKeys, ...skillResult.clearedKeys])];
+        const picked: string[] = [];
+        for (const k of targetKeys) {
+          if (picked.length >= 5) break;
+          const [tr, tc] = parseKey(k);
+          const tooClose = picked.some((pk) => {
+            const [pr, pc] = parseKey(pk);
+            return Math.abs(pr - tr) + Math.abs(pc - tc) < 2;
+          });
+          if (!tooClose) picked.push(k);
+        }
+        if (picked.length < 3 && targetKeys.length > picked.length) {
+          picked.push(...targetKeys.slice(picked.length, 3));
+        }
+        const beams: SkillBeam[] = [];
+        for (const k of picked.slice(0, 5)) {
+          const [tr, tc] = parseKey(k);
+          const center = cellCenterPx(tr, tc);
+          if (!center) continue;
+          beamIdRef.current += 1;
+          beams.push({
+            id: beamIdRef.current,
+            startX: originX,
+            startY: originY,
+            endX: center.x,
+            endY: center.y,
+            color: companion.accentColor,
+          });
+        }
+        if (beams.length > 0) {
+          setSkillBeams((prev) => [...prev, ...beams].slice(-5));
+          const beamIds = new Set(beams.map((b) => b.id));
+          window.setTimeout(() => {
+            setSkillBeams((prev) => prev.filter((b) => !beamIds.has(b.id)));
+          }, 340);
+          await delay(320);
+          if (runIdRef.current !== myRunId) return;
+        }
+      }
+    }
     triggerSpecialVfx(skillResult.skillVisuals);
 
     setBoard(skillResult.nextBoard);
+    maybeShowGoalCleared(stateRef.current);
     await delay(highGfx ? 240 : 130);
     if (runIdRef.current !== myRunId) return;
 
@@ -1901,15 +2179,17 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     const remaining = Math.max(0, obj.target - current);
     const done = remaining === 0;
 
+    const isPulsing = hudPulse?.idx === idx;
     return (
       <div
         key={idx}
         ref={(el) => {
           objectiveChipRefs.current[idx] = el;
         }}
-        className={`inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-xs font-bold shrink-0 ${
+        data-objective-pulse={isPulsing ? '1' : undefined}
+        className={`relative inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-xs font-bold shrink-0 ${
           done ? 'bg-[#E4F5E1] text-[#245A27]' : 'text-[#4A2E1B]'
-        }`}
+        } ${isPulsing ? 'animate-hud-chip-pop' : ''}`}
       >
         {obj.type === 'collect' && obj.gem ? (
           <div className="w-[18px] h-[18px] shrink-0">
@@ -2139,21 +2419,54 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           {/* Centered 7x7 Board Area (~75% Mobile Screen Area) */}
           <div className="flex-1 min-h-0 w-full flex items-center justify-center">
             <div className="relative w-full max-w-[min(96vw,480px)] sm:max-w-[496px]">
-              {/* Above-Board High-Contrast Combo Praise Callout (never overlaps row 1 gems) */}
-              <div className="absolute -top-4 left-1/2 -translate-x-1/2 pointer-events-none z-40 flex items-center justify-center">
-                <AnimatePresence mode="wait">
-                  {comboBanner ? (
-                    <motion.div
-                      key={comboBanner}
-                      initial={{opacity: 0, scale: 0.65, y: 4}}
-                      animate={{opacity: 1, scale: [1.14, 0.96, 1], y: 0}}
-                      exit={{opacity: 0, scale: 0.85, y: -4}}
-                      transition={{duration: 0.28, ease: 'easeOut'}}
-                      className="font-display text-base sm:text-lg font-extrabold bg-[#4A2E1B] text-[#FFFDF5] border-[2.5px] border-[#FDE047] shadow-[0_3px_0_#1B1715] px-4 py-0.5 rounded-full tracking-wide whitespace-nowrap"
+              {/* Wave 3: Edge mascot peeking at the top-right rim of the board
+                  frame (outside the grid, no horizontal overflow at 390px). */}
+              <div
+                className="absolute -top-9 right-1 sm:-top-10 sm:right-2 z-30 pointer-events-none"
+                aria-hidden="true"
+              >
+                <motion.div
+                  key={edgeMascotPulse}
+                  initial={{y: 0, rotate: 0}}
+                  animate={
+                    edgeMascotPulse > 0
+                      ? {y: [0, -10, 2, -5, 0], rotate: [0, -6, 5, -2, 0]}
+                      : {y: 0, rotate: 0}
+                  }
+                  transition={{duration: 0.7, ease: 'easeOut'}}
+                >
+                  <CritterPuppet
+                    id={companion.id}
+                    reaction={edgeMascotPulse > 0 ? 'happy' : critterReaction}
+                    accessoryId={save.equippedAccessoryId}
+                    size={44}
+                    interactive={false}
+                  />
+                </motion.div>
+              </div>
+              {/* Wave 3: Onomatopoeia / Combo stickers near the blast center
+                  (max 2, offset when overlapping; pointer-events none so the
+                  16px instant swipe is never blocked). */}
+              <div className="absolute inset-0 pointer-events-none z-40 overflow-hidden">
+                <AnimatePresence>
+                  {feelWords.map((w) => (
+                    <motion.span
+                      key={w.id}
+                      initial={{opacity: 0, scale: 0.5, rotate: -8, y: 6, x: '-50%'}}
+                      animate={{opacity: [0, 1, 1, 0], scale: [0.5, 1.18, 1, 1.02], rotate: [-8, 3, -1, 0], y: -16, x: '-50%'}}
+                      exit={{opacity: 0}}
+                      transition={{duration: 0.72, ease: 'easeOut'}}
+                      style={{
+                        left: `${((w.col + 0.5) / BOARD_SIZE) * 100}%`,
+                        top: `${((w.row + 0.5) / BOARD_SIZE) * 100}%`,
+                      }}
+                      className={`feel-word absolute font-display font-extrabold whitespace-nowrap ${
+                        w.variant === 'combo' ? 'feel-word-combo' : 'feel-word-pop'
+                      }`}
                     >
-                      {comboBanner}
-                    </motion.div>
-                  ) : null}
+                      {w.text}
+                    </motion.span>
+                  ))}
                 </AnimatePresence>
               </div>
               <div
@@ -2456,28 +2769,22 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                   animate={{opacity: 1}}
                   exit={{opacity: 0}}
                   transition={{duration: 0.16}}
-                  className="absolute inset-0 z-50 isolate pointer-events-none flex flex-col items-center justify-center"
+                  className="absolute inset-0 z-50 isolate pointer-events-none flex flex-col items-end justify-start p-2.5"
                 >
-                  {/* Dimmed backdrop layer strictly behind Sprout & skill card */}
-                  <div className="absolute inset-0 z-10 bg-[#4A2E1B]/55" />
-                  <motion.div
-                    initial={{scale: 0.3, opacity: 0.9}}
-                    animate={{scale: 2.4, opacity: 0}}
-                    transition={{duration: 0.45, ease: 'easeOut'}}
-                    className="absolute z-20 w-48 h-48 rounded-full bg-[#FDE047]/70 border-4 border-[#FFFDF5]"
-                  />
+                  {/* Wave 3: compact cast card only (no full-board dim) so the
+                      skill beams stay clearly visible flying to their cells */}
                   {/* Sprout & Skill Card on highest z-index layer so Sprout stays vibrant */}
                   <motion.div
                     initial={{scale: 0.55, y: 18}}
                     animate={{scale: 1.06, y: 0}}
                     exit={{scale: 1.15, opacity: 0}}
                     transition={{type: 'spring', stiffness: 360, damping: 18}}
-                    className="relative z-50 flex flex-col items-center gap-2 cozy-card bg-[#FFF8E7] px-6 py-4 shadow-[0_6px_0_#4A2E1B]"
+                    className="relative z-50 flex flex-col items-center gap-1 cozy-card bg-[#FFF8E7] px-3 py-2 shadow-[0_4px_0_#4A2E1B]"
                   >
                     <div className="relative z-50">
-                      <CritterPuppet id={skillBanner.critterId} reaction="smug" size={120} />
+                      <CritterPuppet id={skillBanner.critterId} reaction="smug" size={64} interactive={false} />
                     </div>
-                    <span className="relative z-50 font-display text-lg sm:text-xl font-extrabold text-[#4A2E1B] bg-[#FDE047] border-[2.5px] border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-4 py-1 rounded-xl">
+                    <span className="relative z-50 font-display text-sm sm:text-base font-extrabold text-[#4A2E1B] bg-[#FDE047] border-[2.5px] border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-3 py-0.5 rounded-xl whitespace-nowrap">
                       ⚡ {skillBanner.skillName}!
                     </span>
                   </motion.div>
@@ -2568,6 +2875,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
                 {/* Circular Sprout Companion Skill Avatar with % Progress Ring */}
                 <button
+                  ref={skillButtonRef}
                   type="button"
                   data-testid="acorn-bomb-btn"
                   data-skill-ready={skillReady ? '1' : '0'}
@@ -2688,7 +2996,38 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             );
           })}
         </AnimatePresence>
+        {/* Wave 3: Pet skill beams (skill button -> exact target cells) */}
+        <AnimatePresence>
+          {skillBeams.map((beam) => (
+            <motion.span
+              key={beam.id}
+              initial={{x: beam.startX, y: beam.startY, scale: 0.6, opacity: 0}}
+              animate={{x: beam.endX, y: beam.endY, scale: [0.6, 1.25, 1], opacity: [0, 1, 1]}}
+              exit={{opacity: 0}}
+              transition={{duration: 0.32, ease: 'easeOut'}}
+              transformTemplate={GPU_TRANSFORM_TEMPLATE}
+              style={{
+                willChange: 'transform, opacity',
+                backgroundColor: beam.color,
+                boxShadow: `0 0 10px ${beam.color}`,
+              }}
+              className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full border-2 border-[#FFF8E7]"
+            />
+          ))}
+        </AnimatePresence>
       </div>
+
+      {/* Wave 3: Goal-cleared celebration pill (fixed layer anchored to the
+          finished HUD chip; pointer-events none, auto-fades after ~900ms) */}
+      {goalClearedPill !== null && goalPillPos && (
+        <span
+          className="goal-cleared-pill goal-cleared-pill-fixed"
+          style={{left: goalPillPos.x, top: goalPillPos.y}}
+          aria-hidden="true"
+        >
+          {t(lang, 'goalClearedPill')}
+        </span>
+      )}
 
       {/* Pause Modal */}
       {isPaused && !endState && (
@@ -2800,22 +3139,40 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                 </div>
                 <div className="flex items-center justify-center gap-2">
                   {[1, 2, 3].map((s) => (
-                    <Star
+                    <motion.span
                       key={s}
-                      className={`w-9 h-9 ${
+                      initial={{scale: 0.4, opacity: 0}}
+                      animate={
                         s <= endState.stars
-                          ? 'fill-[#FDE047] text-[#4A2E1B]'
-                          : 'text-[var(--cozy-ink)]/20'
-                      }`}
-                      strokeWidth={2.2}
-                    />
+                          ? {scale: [0.4, 1.55, 1], opacity: [0, 1, 1]}
+                          : {scale: 1, opacity: 1}
+                      }
+                      transition={
+                        s <= endState.stars
+                          ? {duration: 0.36, delay: reducedMotionRef.current ? 0 : (s - 1) * 0.16}
+                          : {duration: 0.2}
+                      }
+                      onAnimationStart={() => {
+                        if (s <= endState.stars) soundEngine.playStarImpact(s);
+                      }}
+                      className="inline-block"
+                    >
+                      <Star
+                        className={`w-9 h-9 ${
+                          s <= endState.stars
+                            ? 'fill-[#FDE047] text-[#4A2E1B]'
+                            : 'text-[var(--cozy-ink)]/20'
+                        }`}
+                        strokeWidth={2.2}
+                      />
+                    </motion.span>
                   ))}
                 </div>
                 <h2 className="font-display text-2xl font-bold text-[var(--cozy-ink)]">
                   {t(lang, 'victoryTitle')}
                 </h2>
                 <div className="font-mono-num text-3xl font-bold text-[var(--cozy-accent)]">
-                  {endState.finalScore.toLocaleString()}
+                  {displayScore.toLocaleString()}
                 </div>
                 <div className="flex items-center justify-center gap-3 text-sm font-mono-num font-bold">
                   <span className="bg-[#E4F5E1] border-2 border-[#4A2E1B] rounded-xl px-3 py-1 text-[#245A27] inline-flex items-center gap-1">

@@ -766,6 +766,106 @@
   50% { opacity: 0.88; transform: scale(1.04); }
 }
 
+/* Wave 3 (v0.9.5) — Game-feel 60fps layer: HUD chip bounce, goal-cleared
+   pill, onomatopoeia/combo stickers. Only transform/opacity are animated
+   (GPU-composited on Android WebView) and every floating layer is
+   pointer-events: none so the 16px instant swipe is never blocked. */
+@keyframes hudChipPop {
+  0% { transform: translateZ(0) scale(1); }
+  45% { transform: translateZ(0) scale(1.22); }
+  100% { transform: translateZ(0) scale(1); }
+}
+
+.animate-hud-chip-pop {
+  animation: hudChipPop 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.goal-cleared-pill {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 30;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #FFFDF5;
+  background-color: #4CAF50;
+  border: 2px solid #4A2E1B;
+  border-radius: 999px;
+  box-shadow: 0 2px 0 #4A2E1B;
+  padding: 2px 8px;
+  opacity: 0;
+  animation: goalPillPop 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.goal-cleared-pill-fixed {
+  position: fixed;
+  top: auto;
+  z-index: 60;
+}
+
+@keyframes goalPillPop {
+  0% { opacity: 0; transform: translateX(-50%) translateY(3px) scale(0.7); }
+  18% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1.08); }
+  75% { opacity: 1; transform: translateX(-50%) translateY(-2px) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-5px) scale(0.98); }
+}
+
+[data-theme="dark"] .goal-cleared-pill {
+  color: #FFFDF5;
+  background-color: #3F9A43;
+  border-color: #120F0D;
+  box-shadow: 0 2px 0 #120F0D;
+}
+
+.feel-word {
+  display: inline-block;
+  pointer-events: none;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  will-change: transform, opacity;
+}
+
+.feel-word-pop {
+  font-size: clamp(20px, 6vw, 30px);
+  color: #FFF8E7;
+  text-shadow:
+    -2px -2px 0 #4A2E1B, 0 -2px 0 #4A2E1B, 2px -2px 0 #4A2E1B,
+    -2px 0 0 #4A2E1B, 2px 0 0 #4A2E1B,
+    -2px 2px 0 #4A2E1B, 0 2px 0 #4A2E1B, 2px 2px 0 #4A2E1B,
+    0 4px 0 rgba(74, 46, 27, 0.55);
+}
+
+.feel-word-combo {
+  font-size: clamp(24px, 7vw, 36px);
+  color: #FDE047;
+  text-shadow:
+    -2.5px -2.5px 0 #4A2E1B, 0 -2.5px 0 #4A2E1B, 2.5px -2.5px 0 #4A2E1B,
+    -2.5px 0 0 #4A2E1B, 2.5px 0 0 #4A2E1B,
+    -2.5px 2.5px 0 #4A2E1B, 0 2.5px 0 #4A2E1B, 2.5px 2.5px 0 #4A2E1B,
+    0 5px 0 rgba(74, 46, 27, 0.55);
+}
+
+[data-theme="dark"] .feel-word-pop {
+  text-shadow:
+    -2px -2px 0 #120F0D, 0 -2px 0 #120F0D, 2px -2px 0 #120F0D,
+    -2px 0 0 #120F0D, 2px 0 0 #120F0D,
+    -2px 2px 0 #120F0D, 0 2px 0 #120F0D, 2px 2px 0 #120F0D,
+    0 0 6px rgba(253, 224, 71, 0.45), 0 4px 0 rgba(18, 15, 13, 0.6);
+}
+
+[data-theme="dark"] .feel-word-combo {
+  text-shadow:
+    -2.5px -2.5px 0 #120F0D, 0 -2.5px 0 #120F0D, 2.5px -2.5px 0 #120F0D,
+    -2.5px 0 0 #120F0D, 2.5px 0 0 #120F0D,
+    -2.5px 2.5px 0 #120F0D, 0 2.5px 0 #120F0D, 2.5px 2.5px 0 #120F0D,
+    0 0 8px rgba(253, 224, 71, 0.5), 0 5px 0 rgba(18, 15, 13, 0.6);
+}
+
 .pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
@@ -799,7 +899,9 @@
   .animate-eq-bar,
   .animate-play-pulse,
   .animate-streak-spawn,
-  .animate-wish-heart {
+  .animate-wish-heart,
+  .animate-hud-chip-pop,
+  .goal-cleared-pill {
     animation: none !important;
   }
 
