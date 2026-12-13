@@ -3,7 +3,14 @@ import {GemType, LevelConfig} from '../types/game';
 const BASE_GEMS_5: GemType[] = ['leaf', 'acorn', 'berry', 'blossom', 'amber'];
 const ALL_GEMS_6: GemType[] = ['leaf', 'acorn', 'berry', 'blossom', 'mushroom', 'amber'];
 
-export const LEVELS: LevelConfig[] = [
+// Wave 2 (v0.9.5): optional missing-corner / pillar layouts. Cells listed here
+// are removed from the 7x7 board (no glow/moss/gem, no swipe) while gravity
+// flows straight through them, so a column can never soft-lock.
+export type LevelConfigWithVoidCells = LevelConfig & {
+  voidCells?: [number, number][];
+};
+
+export const LEVELS: LevelConfigWithVoidCells[] = [
   {
     id: 1,
     isTutorial: true,
@@ -78,6 +85,12 @@ export const LEVELS: LevelConfig[] = [
       {type: 'collect', gem: 'acorn', target: 18},
       {type: 'specials', target: 2},
     ],
+    voidCells: [
+      [0, 0],
+      [0, 6],
+      [6, 0],
+      [6, 6],
+    ],
     starThresholds: [2100, 4100, 6000],
     rewardTreats: 5,
     rewardCoins: 70,
@@ -123,6 +136,10 @@ export const LEVELS: LevelConfig[] = [
       {type: 'collect', gem: 'berry', target: 20},
       {type: 'collect', gem: 'mushroom', target: 15},
     ],
+    voidCells: [
+      [3, 0],
+      [3, 6],
+    ],
     starThresholds: [3150, 6100, 9000],
     rewardTreats: 6,
     rewardCoins: 85,
@@ -167,6 +184,12 @@ export const LEVELS: LevelConfig[] = [
       [5, 2],
       [5, 4],
       [5, 5],
+    ],
+    voidCells: [
+      [0, 0],
+      [0, 6],
+      [6, 0],
+      [6, 6],
     ],
     starThresholds: [3550, 6950, 10200],
     rewardTreats: 7,
@@ -219,6 +242,10 @@ export const LEVELS: LevelConfig[] = [
       [5, 3],
       [5, 4],
     ],
+    voidCells: [
+      [3, 0],
+      [3, 6],
+    ],
     starThresholds: [4000, 7800, 11500],
     rewardTreats: 9,
     rewardCoins: 110,
@@ -267,6 +294,12 @@ export const LEVELS: LevelConfig[] = [
       [5, 2],
       [5, 4],
       [6, 3],
+    ],
+    voidCells: [
+      [0, 0],
+      [0, 6],
+      [6, 0],
+      [6, 6],
     ],
     starThresholds: [4700, 9200, 13500],
     rewardTreats: 14,
@@ -381,6 +414,9 @@ export const LEVELS: LevelConfig[] = [
       {type: 'specials', target: 6},
       {type: 'score', target: 5000},
     ],
+    voidCells: [
+      [3, 3],
+    ],
     starThresholds: [5000, 9700, 14300],
     rewardTreats: 12,
     rewardCoins: 150,
@@ -444,6 +480,12 @@ export const LEVELS: LevelConfig[] = [
       {type: 'collect', gem: 'amber', target: 26},
       {type: 'collect', gem: 'acorn', target: 24},
       {type: 'specials', target: 4},
+    ],
+    voidCells: [
+      [2, 0],
+      [2, 6],
+      [4, 0],
+      [4, 6],
     ],
     starThresholds: [5100, 9950, 14600],
     rewardTreats: 15,

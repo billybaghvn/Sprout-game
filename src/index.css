@@ -723,6 +723,49 @@
   box-shadow: 0 2px 0 #120F0D;
 }
 
+/* Wave 2 (v0.9.5) — void cells + distinct special-tile silhouettes.
+   Only transform/opacity are animated (60fps budget: no layout, no shadow,
+   no blur), and every badge fill carries the #4A2E1B ink outline so the
+   silhouettes read on both the Daylight board and the dark Cozy Night board. */
+.void-cell {
+  opacity: 0;
+  pointer-events: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.special-clover-spin {
+  transform-origin: 32px 32px;
+  animation: special-clover-spin 9s linear infinite;
+  will-change: transform;
+}
+
+@keyframes special-clover-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.special-bomb-fuse {
+  transform-origin: 33px 11px;
+  animation: special-bomb-fuse 0.9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes special-bomb-fuse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.18); opacity: 0.72; }
+}
+
+.special-sunbeam-glow {
+  animation: special-sunbeam-glow 1.6s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+@keyframes special-sunbeam-glow {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.88; transform: scale(1.04); }
+}
+
 .pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
@@ -732,6 +775,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .special-clover-spin,
+  .special-bomb-fuse,
+  .special-sunbeam-glow {
+    animation: none;
+  }
   .animate-critter-walk,
   .animate-critter-hop,
   .animate-float-slow,

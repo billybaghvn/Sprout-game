@@ -28,6 +28,7 @@ import {
   PlayMode,
   PlayerSaveData,
   ReactionType,
+  SpecialType,
 } from '../types/game';
 import {soundEngine} from '../utils/audio';
 import {
@@ -140,6 +141,322 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
+// ---------------------------------------------------------------------------
+// Wave 2 (v0.9.5) — void cells + distinct special-tile silhouettes.
+// Screen-local wrappers around the existing match engine: void cells become
+// inert `rainbow`-sentinel blockers (findMatches skips rainbow cells, so a
+// match can never cross a void), gravity settles each column segment
+// independently (tiles jump/fall through the void and fresh gems refill both
+// sides, so the column below a void can never stay empty forever), and the
+// valid-move / shuffle / spawn helpers all skip void cells. No changes to
+// storage.ts or matchEngine.ts.
+// ---------------------------------------------------------------------------
+
+type VoidCell = [number, number];
+
+const VOID_GEM = 'void' as unknown as GemType;
+
+function buildVoidKeySet(voidCells?: VoidCell[] | null): Set<string> {
+  const set = new Set<string>();
+  if (!voidCells) return set;
+  for (const [r, c] of voidCells) {
+    if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE) set.add(cellKey(r, c));
+  }
+  return set;
+}
+
+function isVoidCell(cell: BoardCell | undefined): boolean {
+  return !!cell && (cell.gem as string) === 'void';
+}
+
+function sanitizeVoidCells(board: BoardCell[][], voidKeys: Set<string>): BoardCell[][] {
+  if (voidKeys.size === 0) return board;
+  return board.map((row, r) =>
+    row.map((cell, c) => {
+      if (!voidKeys.has(cellKey(r, c))) return cell;
+      return {
+        ...cell,
+        gem: VOID_GEM,
+        special: 'rainbow' as const,
+        moss: false,
+        isMatched: false,
+        isNew: false,
+      };
+    })
+  );
+}
+
+function findValidMoveVoid(
+  board: BoardCell[][],
+  voidKeys: Set<string>
+): [[number, number], [number, number]] | null {
+  if (voidKeys.size === 0) return findValidMove(board);
+  const dirs: Array<[number, number]> = [
+    [0, 1],
+    [1, 0],
+  ];
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      if (voidKeys.has(cellKey(r, c))) continue;
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr >= BOARD_SIZE || nc >= BOARD_SIZE) continue;
+        if (voidKeys.has(cellKey(nr, nc))) continue;
+        const a = board[r][c];
+        const b = board[nr][nc];
+        if (!a || !b || isVoidCell(a) || isVoidCell(b)) continue;
+        if (
+          a.special === 'rainbow' ||
+          b.special === 'rainbow' ||
+          (a.special !== 'none' && b.special !== 'none')
+        ) {
+          return [
+            [r, c],
+            [nr, nc],
+          ];
+        }
+        const copy = cloneBoard(board);
+        copy[r][c] = {...b, row: r, col: c};
+        copy[nr][nc] = {...a, row: nr, col: nc};
+        if (findMatches(copy).matchedKeys.size > 0) {
+          return [
+            [r, c],
+            [nr, nc],
+          ];
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function makeVoidBoard(
+  gemTypes: GemType[],
+  mossPositions: [number, number][] | undefined,
+  tutorialKind: 'match3' | 'specials' | 'moss' | undefined,
+  voidKeys: Set<string>
+): BoardCell[][] {
+  const mossKeys = new Set<string>();
+  (mossPositions ?? []).forEach(([r, c]) => {
+    const k = cellKey(r, c);
+    if (!voidKeys.has(k)) mossKeys.add(k);
+  });
+  const mossList = [...mossKeys].map((k) => parseKey(k));
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const raw = createInitialBoard(gemTypes, mossList, tutorialKind);
+    const board = sanitizeVoidCells(raw, voidKeys);
+    if (
+      findMatches(board).matchedKeys.size === 0 &&
+      (tutorialKind ? true : !!findValidMoveVoid(board, voidKeys))
+    ) {
+      return board;
+    }
+  }
+  return sanitizeVoidCells(createInitialBoard(gemTypes, mossList, undefined), voidKeys);
+}
+
+function applyGravityWithVoid(
+  board: BoardCell[][],
+  clearedKeys: Set<string>,
+  specialSpawns: Array<{row: number; col: number; gem: GemType; special: SpecialType}>,
+  gemTypes: GemType[],
+  voidKeys: Set<string>
+): BoardCell[][] {
+  if (voidKeys.size === 0) {
+    return applyGravityAndRefill(board, clearedKeys, specialSpawns, gemTypes);
+  }
+  const cleanCleared = new Set<string>();
+  clearedKeys.forEach((k) => {
+    if (!voidKeys.has(k)) cleanCleared.add(k);
+  });
+  const cleanSpawns = specialSpawns.filter(
+    (sp) => !voidKeys.has(cellKey(sp.row, sp.col))
+  );
+  const spawnMap = new Map(cleanSpawns.map((sp) => [cellKey(sp.row, sp.col), sp]));
+  // Moss is position-static in the engine: a cleared moss cell stays cleared
+  // when its tile drops away, and a fresh refill in a cleared moss cell is
+  // moss-free. Survivors keep the moss flag of their destination cell.
+  const nextMoss: boolean[][] = board.map((row, r) =>
+    row.map((cell, c) => (cleanCleared.has(cellKey(r, c)) ? false : cell.moss))
+  );
+  const nextBoard: BoardCell[][] = board.map((row, r) =>
+    row.map((cell, c) => ({...cell, row: r, col: c}))
+  );
+
+  for (let c = 0; c < BOARD_SIZE; c++) {
+    const segments: number[][] = [];
+    let current: number[] = [];
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      if (voidKeys.has(cellKey(r, c))) {
+        segments.push(current);
+        current = [];
+      } else {
+        current.push(r);
+      }
+    }
+    segments.push(current);
+
+    for (const segment of segments) {
+      if (segment.length === 0) continue;
+      const survivors: BoardCell[] = [];
+      for (let i = segment.length - 1; i >= 0; i--) {
+        const r = segment[i];
+        const k = cellKey(r, c);
+        const sp = spawnMap.get(k);
+        if (sp) {
+          survivors.push({
+            id: `void-spawn-${r}-${c}-${Math.random().toString(36).slice(2, 8)}`,
+            row: r,
+            col: c,
+            gem: sp.gem,
+            special: sp.special,
+            moss: false,
+            isNew: true,
+          });
+        } else if (!cleanCleared.has(k) && !isVoidCell(board[r][c])) {
+          survivors.push({...board[r][c], isMatched: false, isNew: false});
+        }
+      }
+      let writeIdx = segment.length - 1;
+      for (const tile of survivors) {
+        const r = segment[writeIdx];
+        nextBoard[r][c] = {
+          ...tile,
+          row: r,
+          col: c,
+          moss: nextMoss[r][c],
+        };
+        writeIdx -= 1;
+      }
+      while (writeIdx >= 0) {
+        const r = segment[writeIdx];
+        nextBoard[r][c] = {
+          id: `void-refill-${r}-${c}-${Math.random().toString(36).slice(2, 8)}`,
+          row: r,
+          col: c,
+          gem: gemTypes[Math.floor(Math.random() * gemTypes.length)],
+          special: 'none',
+          moss: nextMoss[r][c],
+          isNew: true,
+        };
+        writeIdx -= 1;
+      }
+    }
+  }
+  return sanitizeVoidCells(nextBoard, voidKeys);
+}
+
+function shuffleBoardWithVoid(board: BoardCell[][], voidKeys: Set<string>): BoardCell[][] {
+  if (voidKeys.size === 0) return shuffleBoard(board);
+  const shuffled = shuffleBoard(board);
+  return sanitizeVoidCells(shuffled, voidKeys);
+}
+
+function expandClearsWithVoid(
+  board: BoardCell[][],
+  initialKeys: Set<string>,
+  voidKeys: Set<string>
+) {
+  const cleaned = new Set<string>();
+  initialKeys.forEach((k) => {
+    if (!voidKeys.has(k)) cleaned.add(k);
+  });
+  const expanded = expandSpecialClears(board, cleaned);
+  const clearedKeys = new Set<string>();
+  expanded.clearedKeys.forEach((k) => {
+    if (!voidKeys.has(k)) clearedKeys.add(k);
+  });
+  return {
+    clearedKeys,
+    triggeredSpecialCount: expanded.triggeredSpecialCount,
+    hadBombOrRainbow: expanded.hadBombOrRainbow,
+    detonatedSpecials: expanded.detonatedSpecials.filter(
+      (d) => !voidKeys.has(cellKey(d.row, d.col))
+    ),
+  };
+}
+
+// Distinct 0.2s-readable silhouettes for the three special families (wave 2).
+// The underlying gem colour is kept, so colour-matching still reads instantly.
+function SpecialBadge({special}: {special: 'row' | 'col' | 'bomb' | 'rainbow'}) {
+  if (special === 'rainbow') {
+    return (
+      <svg
+        viewBox="0 0 64 64"
+        className="special-clover-spin w-full h-full"
+        aria-hidden="true"
+      >
+        <g stroke="#4A2E1B" strokeWidth="3" strokeLinejoin="round">
+          <path d="M32 30 C24 14 12 12 10 20 C8 28 18 32 26 32 Z" fill="#4CAF50" />
+          <path d="M34 30 C42 14 54 12 56 20 C58 28 48 32 40 32 Z" fill="#FDE047" />
+          <path d="M32 34 C24 50 12 52 10 44 C8 36 18 32 26 32 Z" fill="#F472B6" />
+          <path d="M34 34 C42 50 54 52 56 44 C58 36 48 32 40 32 Z" fill="#38BDF8" />
+        </g>
+        <circle cx="32" cy="32" r="8" fill="#FFF8E7" stroke="#4A2E1B" strokeWidth="3" />
+        <circle cx="32" cy="32" r="3.2" fill="#E87A3E" stroke="#4A2E1B" strokeWidth="1.8" />
+      </svg>
+    );
+  }
+  if (special === 'bomb') {
+    return (
+      <svg viewBox="0 0 64 64" className="w-full h-full" aria-hidden="true">
+        <path
+          d="M20 22 C20 12 27 6 32 6 C37 6 28 14 28 20"
+          fill="none"
+          stroke="#4A2E1B"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+        <circle cx="32" cy="36" r="20" fill="none" stroke="#FFF8E7" strokeWidth="5" />
+        <circle cx="32" cy="36" r="20" fill="#E87A3E" stroke="#4A2E1B" strokeWidth="3.5" />
+        <path d="M18 30 Q32 38 46 30" fill="none" stroke="#4A2E1B" strokeWidth="3" strokeLinecap="round" />
+        <path d="M20 44 Q32 50 44 44" fill="none" stroke="#4A2E1B" strokeWidth="3" strokeLinecap="round" />
+        <polygon
+          className="special-bomb-fuse"
+          points="33,2 35,9 42,9 36.5,13.5 38.5,21 33,16.8 27.5,21 29.5,13.5 24,9 31,9"
+          fill="#FDE047"
+          stroke="#4A2E1B"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  const horizontal = special === 'row';
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      className="special-sunbeam-glow w-full h-full"
+      aria-hidden="true"
+    >
+      <rect
+        x={horizontal ? 4 : 24}
+        y={horizontal ? 24 : 4}
+        width={horizontal ? 56 : 16}
+        height={horizontal ? 16 : 56}
+        rx="8"
+        fill="#FFF8E7"
+        stroke="#4A2E1B"
+        strokeWidth="3"
+      />
+      {horizontal ? (
+        <>
+          <path d="M14 32 L24 24 L24 40 Z" fill="#E87A3E" stroke="#4A2E1B" strokeWidth="2.4" strokeLinejoin="round" />
+          <path d="M50 32 L40 24 L40 40 Z" fill="#E87A3E" stroke="#4A2E1B" strokeWidth="2.4" strokeLinejoin="round" />
+          <circle cx="32" cy="32" r="6" fill="#FDE047" stroke="#4A2E1B" strokeWidth="2.4" />
+        </>
+      ) : (
+        <>
+          <path d="M32 14 L24 24 L40 24 Z" fill="#E87A3E" stroke="#4A2E1B" strokeWidth="2.4" strokeLinejoin="round" />
+          <path d="M32 50 L24 40 L40 40 Z" fill="#E87A3E" stroke="#4A2E1B" strokeWidth="2.4" strokeLinejoin="round" />
+          <circle cx="32" cy="32" r="6" fill="#FDE047" stroke="#4A2E1B" strokeWidth="2.4" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 function applyWinStreakSpecials(
   board: BoardCell[][],
   streakCount: number,
@@ -147,6 +464,8 @@ function applyWinStreakSpecials(
   tutorialKind?: 'match3' | 'specials' | 'moss'
 ): {board: BoardCell[][]; spawnedKeys: Set<string>} {
   const count = Math.min(Math.max(0, Math.floor(streakCount)), 3);
+  // Void cells use the rainbow sentinel, so this guard is belt-and-braces:
+  // streak/pre-level spawns must never land on a void cell.
   if (count <= 0) return {board, spawnedKeys: new Set()};
 
   const excluded = new Set<string>();
@@ -162,7 +481,7 @@ function applyWinStreakSpecials(
   for (let r = 0; r < board.length; r++) {
     for (let c = 0; c < board[r].length; c++) {
       const cell = board[r][c];
-      if (cell.special === 'none' && !cell.moss && !excluded.has(cellKey(r, c))) {
+      if (cell.special === 'none' && !isVoidCell(cell) && !cell.moss && !excluded.has(cellKey(r, c))) {
         candidates.push([r, c]);
       }
     }
@@ -209,7 +528,7 @@ function applyPreLevelSpecials(
   for (let r = 0; r < board.length; r++) {
     for (let c = 0; c < board[r].length; c++) {
       const cell = board[r][c];
-      if (cell.special === 'none' && !cell.moss && !excluded.has(cellKey(r, c))) {
+      if (cell.special === 'none' && !isVoidCell(cell) && !cell.moss && !excluded.has(cellKey(r, c))) {
         candidates.push([r, c]);
       }
     }
@@ -264,6 +583,13 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     []
   );
   const level = useMemo(() => getLevelById(levelId), [levelId]);
+  const voidKeys = useMemo<Set<string>>(
+    () =>
+      buildVoidKeySet(
+        mode === 'campaign' ? (level as {voidCells?: VoidCell[]}).voidCells : undefined
+      ),
+    [level, mode]
+  );
   const boardBg = useMemo(
     () => getBackgroundById(save.boardBackgroundId),
     [save.boardBackgroundId]
@@ -571,10 +897,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       : mode === 'campaign' && level.tutorialKind === 'match3'
         ? Math.max(0, chargeNeeded - 3)
         : 0;
-    const baseBoard = createInitialBoard(
+    const baseBoard = makeVoidBoard(
       activeGemTypes,
       mode === 'campaign' ? level.mossPositions : [],
-      mode === 'campaign' ? level.tutorialKind : undefined
+      mode === 'campaign' ? level.tutorialKind : undefined,
+      voidKeys
     );
     const activeStreak =
       mode === 'campaign' && !forceZeroStreak ? saveWinStreakRef.current : 0;
@@ -653,6 +980,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
     const encodeCell = (cell: BoardCell | undefined): string => {
       if (!cell) return 'empty';
+      if (isVoidCell(cell) || voidKeys.has(cellKey(cell.row, cell.col))) return 'void';
       let text: string = cell.gem;
       if (cell.special === 'bomb') text = 'bomb';
       else if (cell.special === 'rainbow') text = 'rainbow';
@@ -694,6 +1022,14 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             const b = currentBoard[nr][nc];
             if (!a || !b) continue;
             if (
+              voidKeys.has(cellKey(r, c)) ||
+              voidKeys.has(cellKey(nr, nc)) ||
+              isVoidCell(a) ||
+              isVoidCell(b)
+            ) {
+              continue;
+            }
+            if (
               a.special === 'rainbow' ||
               b.special === 'rainbow' ||
               (a.special !== 'none' && b.special !== 'none')
@@ -717,7 +1053,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         }
       }
       // Keep findValidMove's first result at the front when it exists.
-      const first = findValidMove(currentBoard);
+      const first = findValidMoveVoid(currentBoard, voidKeys);
       if (first) pushMove(first);
       for (const move of remaining) {
         if (moves.length >= 3) break;
@@ -835,7 +1171,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
     if (mode === 'campaign' && level.isTutorial && movesUsed === 0) {
       const planted = getTutorialInitialPair(level.tutorialKind);
-      const move = planted ?? findValidMove(board);
+      const move = planted ?? findValidMoveVoid(board, voidKeys);
       if (move) {
         setHintPair(move);
         setHintKeys(new Set([cellKey(move[0][0], move[0][1]), cellKey(move[1][0], move[1][1])]));
@@ -844,14 +1180,14 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     }
 
     const timer = window.setTimeout(() => {
-      const move = findValidMove(board);
+      const move = findValidMoveVoid(board, voidKeys);
       if (move) {
         setHintPair(move);
         setHintKeys(new Set([cellKey(move[0][0], move[0][1]), cellKey(move[1][0], move[1][1])]));
       }
     }, 4500);
     return () => window.clearTimeout(timer);
-  }, [board, endState, isBusy, isPaused, level.isTutorial, level.tutorialKind, mode, movesUsed]);
+  }, [board, endState, isBusy, isPaused, level.isTutorial, level.tutorialKind, mode, movesUsed, voidKeys]);
 
   useEffect(() => {
     if (critterReaction === 'idle') return;
@@ -954,7 +1290,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         if (runIdRef.current !== myRunId) return;
 
         setMatchedFlashKeys(new Set());
-        currentBoard = applyGravityAndRefill(currentBoard, keys, [], activeGemTypes);
+        currentBoard = applyGravityWithVoid(currentBoard, keys, [], activeGemTypes, voidKeys);
         setBoard(currentBoard);
         soundEngine.playGemFall();
         await delay(fallMs);
@@ -968,7 +1304,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         if (analysis.matchedKeys.size === 0) break;
 
         comboStep += 1;
-        const expanded = expandSpecialClears(currentBoard, analysis.matchedKeys);
+        const expanded = expandClearsWithVoid(currentBoard, analysis.matchedKeys, voidKeys);
         const clearedKeys = expanded.clearedKeys;
 
         const gemsBatch: Partial<Record<GemType, number>> = {};
@@ -1070,11 +1406,12 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         if (runIdRef.current !== myRunId) return;
 
         setMatchedFlashKeys(new Set());
-        currentBoard = applyGravityAndRefill(
+        currentBoard = applyGravityWithVoid(
           currentBoard,
           clearedKeys,
           analysis.specialSpawns,
-          activeGemTypes
+          activeGemTypes,
+          voidKeys
         );
         setBoard(currentBoard);
         soundEngine.playGemFall();
@@ -1156,7 +1493,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             await delay(flashWait);
             if (runIdRef.current !== myRunId) return;
             setMatchedFlashKeys(new Set());
-            currentBoard = applyGravityAndRefill(currentBoard, burstKeys, [], activeGemTypes);
+            currentBoard = applyGravityWithVoid(currentBoard, burstKeys, [], activeGemTypes, voidKeys);
             setBoard(currentBoard);
             if (!skipBonusRef.current) {
               await delay(fallWait);
@@ -1219,11 +1556,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         return;
       }
 
-      if (!findValidMove(currentBoard)) {
+      if (!findValidMoveVoid(currentBoard, voidKeys)) {
         setStatusToast(t(lang, 'noMovesShuffle'));
         await delay(380);
         if (runIdRef.current !== myRunId) return;
-        const shuffled = shuffleBoard(currentBoard);
+        const shuffled = shuffleBoardWithVoid(currentBoard, voidKeys);
         setBoard(shuffled);
         setStatusToast(null);
       }
@@ -1249,6 +1586,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       spawnFloatingScore,
       spawnObjectiveFlyers,
       triggerSpecialVfx,
+      voidKeys,
     ]
   );
 
@@ -1258,6 +1596,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       const [r1, c1] = posA;
       const [r2, c2] = posB;
       if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return;
+      if (voidKeys.has(cellKey(r1, c1)) || voidKeys.has(cellKey(r2, c2))) return;
 
       const myRunId = runIdRef.current;
       setSelected(null);
@@ -1309,7 +1648,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
       await runCascadeLoop(swapped, myRunId, undefined, [cellKey(r1, c1), cellKey(r2, c2)]);
     },
-    [board, endState, highGfx, isBusy, isPaused, runCascadeLoop]
+    [board, endState, highGfx, isBusy, isPaused, runCascadeLoop, voidKeys]
   );
 
   const handleCastCompanionSkill = async () => {
@@ -1347,12 +1686,19 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         ? level.objectives.find((o) => o.type === 'collect' && o.gem)?.gem
         : undefined;
 
-    const skillResult = executeCritterSkillOnBoard(
+    const rawSkillResult = executeCritterSkillOnBoard(
       board,
       companion.skill.id,
       companionProg.bondLevel,
       targetGem
     );
+    const skillResult = {
+      ...rawSkillResult,
+      nextBoard: sanitizeVoidCells(rawSkillResult.nextBoard, voidKeys),
+      skillVisuals: rawSkillResult.skillVisuals.filter(
+        (v) => !voidKeys.has(cellKey(v.row, v.col))
+      ),
+    };
 
     if (skillResult.bonusMoves > 0) {
       stateRef.current.movesLeft += skillResult.bonusMoves;
@@ -1368,7 +1714,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     if (runIdRef.current !== myRunId) return;
 
     if (skillResult.clearedKeys.size > 0) {
-      const expanded = expandSpecialClears(skillResult.nextBoard, skillResult.clearedKeys);
+      const expanded = expandClearsWithVoid(skillResult.nextBoard, skillResult.clearedKeys, voidKeys);
       await runCascadeLoop(skillResult.nextBoard, myRunId, {
         keys: expanded.clearedKeys,
         specialsCount: Math.max(1, expanded.triggeredSpecialCount),
@@ -1383,6 +1729,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const executeTargetBooster = useCallback(
     async (kind: 'paw' | 'cross', row: number, col: number) => {
       if (isBusy || isPaused || endState) return;
+      if (voidKeys.has(cellKey(row, col))) return;
       const cost = BOOSTER_COSTS[kind];
       if (!onUseBooster(kind, cost)) {
         setActiveBooster(null);
@@ -1410,7 +1757,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         visuals.push({row, col, special: 'col', gem: board[row][col].gem});
       }
 
-      const expanded = expandSpecialClears(board, targetKeys);
+      const expanded = expandClearsWithVoid(board, targetKeys, voidKeys);
       await runCascadeLoop(board, myRunId, {
         keys: expanded.clearedKeys,
         specialsCount: Math.max(1, expanded.triggeredSpecialCount),
@@ -1433,7 +1780,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       setActiveBooster(null);
       setSelected(null);
       setHintKeys(new Set());
-      setBoard((prev) => shuffleBoard(prev));
+      setBoard((prev) => shuffleBoardWithVoid(prev, voidKeys));
       setStatusToast(t(lang, 'noMovesShuffle'));
       window.setTimeout(() => setStatusToast(null), 1200);
       return;
@@ -1453,6 +1800,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
   const handleCellPointerDown = (row: number, col: number, e: React.PointerEvent) => {
     if (isBusy || isPaused || endState) return;
+    if (voidKeys.has(cellKey(row, col))) return;
     if (activeBooster) return;
     swipeStartRef.current = {row, col, x: e.clientX, y: e.clientY, swiped: false};
   };
@@ -1476,11 +1824,13 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     start.swiped = true;
 
     if (targetR >= 0 && targetR < BOARD_SIZE && targetC >= 0 && targetC < BOARD_SIZE) {
+      if (voidKeys.has(cellKey(targetR, targetC))) return;
       void attemptSwap([start.row, start.col], [targetR, targetC]);
     }
   };
 
   const handleCellPointerUp = (row: number, col: number) => {
+    if (voidKeys.has(cellKey(row, col))) return;
     const start = swipeStartRef.current;
     swipeStartRef.current = null;
     if (start?.swiped || isBusy || isPaused || endState) return;
@@ -1828,6 +2178,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                 const isFlashing = matchedFlashKeys.has(k);
                 const isHinted = hintKeys.has(k);
                 const isCheckerEven = (cell.row + cell.col) % 2 === 0;
+                const isVoid = voidKeys.has(k) || isVoidCell(cell);
 
                 let hintAnimClass = 'animate-hint-pulse';
                 if (isHinted && hintPair) {
@@ -1852,6 +2203,8 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                     data-col={cell.col}
                     data-tile-type={cell.gem}
                     data-special={cell.special}
+                    data-void={isVoid ? '1' : undefined}
+                    disabled={isVoid}
                     layout={highGfx ? 'position' : false}
                     type="button"
                     initial={cell.isNew ? {scale: 0.55, opacity: 0, y: highGfx ? -22 : -10} : false}
@@ -1868,16 +2221,26 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                         : {duration: 0.1}
                     }
                     transformTemplate={GPU_TRANSFORM_TEMPLATE}
-                    style={{willChange: 'transform'}}
+                    style={
+                      isVoid
+                        ? {willChange: 'transform', opacity: 0, pointerEvents: 'none'}
+                        : {willChange: 'transform'}
+                    }
                     onPointerDown={(e) => handleCellPointerDown(cell.row, cell.col, e)}
                     onPointerUp={() => handleCellPointerUp(cell.row, cell.col)}
-                    aria-label={`${GEM_NAMES[cell.gem][lang]} ${cell.row + 1},${cell.col + 1}`}
+                    aria-label={
+                      isVoid
+                        ? `void ${cell.row + 1},${cell.col + 1}`
+                        : `${GEM_NAMES[cell.gem][lang]} ${cell.row + 1},${cell.col + 1}`
+                    }
                     className={`relative w-full h-full min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center p-1 sm:p-1.5 transition-colors cursor-pointer touch-none ${
-                      cell.moss
-                        ? 'bg-[#1B5E3A] ring-[2.5px] ring-inset ring-[#BEF264] shadow-[inset_0_0_0_2px_rgba(254,240,138,0.4)]'
-                        : isCheckerEven
-                          ? 'bg-[var(--cozy-board-cell-even)]'
-                          : 'bg-[var(--cozy-board-cell-odd)]'
+                      isVoid
+                        ? 'void-cell'
+                        : cell.moss
+                          ? 'bg-[#1B5E3A] ring-[2.5px] ring-inset ring-[#BEF264] shadow-[inset_0_0_0_2px_rgba(254,240,138,0.4)]'
+                          : isCheckerEven
+                            ? 'bg-[var(--cozy-board-cell-even)]'
+                            : 'bg-[var(--cozy-board-cell-odd)]'
                     } ${
                       isSelected
                         ? 'ring-[3px] ring-[#FDE047] bg-[#FFF4CC]/25'
@@ -1886,7 +2249,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                           : ''
                     } ${streakSpawnKeys.has(k) ? 'animate-streak-spawn' : ''}`}
                   >
-                    {cell.moss && (
+                    {!isVoid && cell.moss && (
                       <svg
                         viewBox="0 0 32 32"
                         aria-hidden="true"
@@ -1908,14 +2271,21 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                         />
                       </svg>
                     )}
-                    <GemIcon
-                      gem={cell.gem}
-                      special={cell.special}
-                      highGraphics={highGfx}
-                      className={`w-full h-full ${
-                        cell.gem === 'acorn' ? 'gem-acorn-cell' : ''
-                      } ${cell.special !== 'none' ? 'gem-special-cell' : ''}`}
-                    />
+                    {!isVoid && (
+                      <GemIcon
+                        gem={cell.gem}
+                        special={cell.special}
+                        highGraphics={highGfx}
+                        className={`w-full h-full ${
+                          cell.gem === 'acorn' ? 'gem-acorn-cell' : ''
+                        } ${cell.special !== 'none' ? 'gem-special-cell' : ''}`}
+                      />
+                    )}
+                    {!isVoid && cell.special !== 'none' && (
+                      <span className="special-badge pointer-events-none absolute inset-0 z-10">
+                        <SpecialBadge special={cell.special} />
+                      </span>
+                    )}
                   </motion.button>
                 );
               })}
