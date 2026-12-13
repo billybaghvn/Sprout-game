@@ -15,7 +15,6 @@ if (!semverMatch) {
   process.exit(1);
 }
 
-const major = Number(semverMatch[1]);
 const minor = Number(semverMatch[2]);
 const patch = Number(semverMatch[3]);
 
@@ -24,7 +23,6 @@ if (minor >= 100 || patch >= 100) {
   process.exit(1);
 }
 
-const versionCode = major * 10000 + minor * 100 + patch;
 const releaseDate = new Date().toISOString().slice(0, 10);
 
 // 1. Update package.json
@@ -42,8 +40,16 @@ if (!/versionCode\s+\d+/.test(gradleContent) || !/versionName\s+"[^"]+"/.test(gr
   process.exit(1);
 }
 
+const oldVersionCodeMatch = /versionCode\s+(\d+)/.exec(gradleContent);
+if (!oldVersionCodeMatch) {
+  console.error('Error: Could not locate current versionCode in android/app/build.gradle.');
+  process.exit(1);
+}
+const oldVersionCode = Number(oldVersionCodeMatch[1]);
+const newVersionCode = oldVersionCode + 1;
+
 gradleContent = gradleContent
-  .replace(/versionCode\s+\d+/, `versionCode ${versionCode}`)
+  .replace(/versionCode\s+\d+/, `versionCode ${newVersionCode}`)
   .replace(/versionName\s+"[^"]+"/, `versionName "${nextVersion}"`);
 fs.writeFileSync(gradlePath, gradleContent, 'utf8');
 
@@ -81,16 +87,13 @@ if (!fs.existsSync(releaseLogPath)) {
   fs.writeFileSync(releaseLogPath, defaultReleaseLog, 'utf8');
 } else {
   let logContent = fs.readFileSync(releaseLogPath, 'utf8');
-  const unreleasedRegex = /^##\s+(?:`?\[Unreleased\]`?)\s*$/m;
+  const unreleasedRegex = /^##\s+\[Unreleased\]\s*$/m;
   if (unreleasedRegex.test(logContent)) {
-    logContent = logContent.replace(
-      unreleasedRegex,
-      `## [Unreleased]\n\n---\n\n## [${nextVersion}] — ${releaseDate}`,
-    );
+    logContent = logContent.replace(unreleasedRegex, `## [${nextVersion}] — ${releaseDate}`);
   } else {
     logContent = `${logContent.trimEnd()}\n\n## [${nextVersion}] — ${releaseDate}\n`;
   }
   fs.writeFileSync(releaseLogPath, logContent, 'utf8');
 }
 
-console.log(`Bumped Sprout's Loft to v${nextVersion} (Android versionCode: ${versionCode}, date: ${releaseDate}).`);
+console.log(`Bumped Sprout's Loft to v${nextVersion} (Android versionCode ${oldVersionCode} → ${newVersionCode}, date: ${releaseDate}).`);
