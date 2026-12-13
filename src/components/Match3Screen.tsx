@@ -53,6 +53,12 @@ import {GemIcon} from './GemTile';
 const GPU_TRANSFORM_TEMPLATE = (_: unknown, generated: string) =>
   generated && generated !== 'none' ? `${generated} translateZ(0)` : 'translateZ(0)';
 
+declare global {
+  interface Window {
+    render_game_to_text?: () => string;
+  }
+}
+
 interface Match3ScreenProps {
   save: PlayerSaveData;
   mode: PlayMode;
@@ -529,6 +535,144 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   useEffect(() => {
     resetGame();
   }, [levelId, mode, resetGame]);
+
+  // DEV-only debug hook for web-playtest / develop-web-game skills.
+  // Guarded by import.meta.env.DEV so production (Capacitor APK) builds tree-shake it out.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+
+    const encodeCell = (cell: BoardCell | undefined): string => {
+      if (!cell) return 'empty';
+      let text: string = cell.gem;
+      if (cell.special === 'bomb') text = 'bomb';
+      else if (cell.special === 'rainbow') text = 'rainbow';
+      else if (cell.special === 'row') text = `${cell.gem}+sunbeam_h`;
+      else if (cell.special === 'col') text = `${cell.gem}+sunbeam_v`;
+      if (cell.moss) text += '+moss';
+      return text;
+    };
+
+    const collectValidMoves = (currentBoard: BoardCell[][]) => {
+      const moves: Array<{from: [number, number]; to: [number, number]}> = [];
+      const pushMove = (move: [[number, number], [number, number]] | null) => {
+        if (!move) return;
+        const [[r1, c1], [r2, c2]] = move;
+        const key = `${r1},${c1}->${r2},${c2}`;
+        if (moves.some((m) => `${m.from[0]},${m.from[1]}->${m.to[0]},${m.to[1]}` === key)) return;
+        moves.push({from: [r1, c1], to: [r2, c2]});
+      };
+
+      // Tutorial levels plant a guaranteed first move (same source as the on-screen hint).
+      if (mode === 'campaign' && level.isTutorial && movesUsed === 0) {
+        pushMove(getTutorialInitialPair(level.tutorialKind));
+      }
+
+      // Reuse findValidMove order: special-pair swaps first, then swap-producing matches.
+      // findValidMove returns a single move, so search again from each next candidate cell
+      // by temporarily scanning with the same rules used inside findValidMove.
+      const remaining: Array<[[number, number], [number, number]]> = [];
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          for (const [dr, dc] of [
+            [0, 1],
+            [1, 0],
+          ] as Array<[number, number]>) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr >= BOARD_SIZE || nc >= BOARD_SIZE) continue;
+            const a = currentBoard[r][c];
+            const b = currentBoard[nr][nc];
+            if (!a || !b) continue;
+            if (
+              a.special === 'rainbow' ||
+              b.special === 'rainbow' ||
+              (a.special !== 'none' && b.special !== 'none')
+            ) {
+              remaining.push([
+                [r, c],
+                [nr, nc],
+              ]);
+              continue;
+            }
+            const copy = cloneBoard(currentBoard);
+            copy[r][c] = {...b, row: r, col: c};
+            copy[nr][nc] = {...a, row: nr, col: nc};
+            if (findMatches(copy).matchedKeys.size > 0) {
+              remaining.push([
+                [r, c],
+                [nr, nc],
+              ]);
+            }
+          }
+        }
+      }
+      // Keep findValidMove's first result at the front when it exists.
+      const first = findValidMove(currentBoard);
+      if (first) pushMove(first);
+      for (const move of remaining) {
+        if (moves.length >= 3) break;
+        pushMove(move);
+      }
+      return moves.slice(0, 3);
+    };
+
+    window.render_game_to_text = () => {
+      const rect = boardGridRef.current?.getBoundingClientRect();
+      const phase = endState
+        ? endState.type === 'defeat'
+          ? 'lost'
+          : 'won'
+        : bonusTimeActive
+          ? 'bonus'
+          : isBusy
+            ? 'animating'
+            : 'idle';
+
+      const goals =
+        mode === 'campaign'
+          ? level.objectives.map((obj) => {
+              let current = 0;
+              if (obj.type === 'score') current = stateRef.current.score;
+              else if (obj.type === 'moss') current = stateRef.current.mossCleared;
+              else if (obj.type === 'specials') current = stateRef.current.specialsTriggered;
+              else if (obj.type === 'collect' && obj.gem)
+                current = stateRef.current.collected[obj.gem] ?? 0;
+              return {
+                type: obj.type,
+                ...(obj.gem ? {gem: obj.gem} : {}),
+                target: obj.target,
+                current,
+                remaining: Math.max(0, obj.target - current),
+              };
+            })
+          : [];
+
+      return JSON.stringify({
+        levelId,
+        movesLeft: stateRef.current.movesLeft,
+        score: stateRef.current.score,
+        starThresholds: level.starThresholds,
+        winStreak: saveWinStreakRef.current,
+        skillCharge: stateRef.current.skillCharge,
+        phase,
+        goals,
+        boardRect: {
+          x: rect?.left ?? 0,
+          y: rect?.top ?? 0,
+          width: rect?.width ?? 0,
+          height: rect?.height ?? 0,
+          rows: BOARD_SIZE,
+          cols: BOARD_SIZE,
+        },
+        grid: board.map((row) => row.map((cell) => encodeCell(cell))),
+        validMoves: isBusy || endState ? [] : collectValidMoves(board),
+      });
+    };
+
+    return () => {
+      delete window.render_game_to_text;
+    };
+  }, [board, bonusTimeActive, endState, isBusy, level, levelId, mode, movesUsed]);
 
   useEffect(() => {
     if (mode !== 'campaign') return;
