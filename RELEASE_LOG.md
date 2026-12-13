@@ -16,6 +16,9 @@
 
 ## [Unreleased]
 
+---
+
+## [0.9.22] — 2026-12-13
 ### Fixed
 - **Mobile Playtest QA — invalid nested `<button>` fixed (`src/components/Match3Screen.tsx`, `src/components/CritterPuppet.tsx`):** The console flagged `In HTML, %s cannot be a descendant of <%s>` / `<%s> cannot contain a nested %s` (`button <button>`): the skill button (line ~2090, `data-testid="acorn-bomb-btn"`) wrapped `CritterPuppet`'s inner `motion.button`. Added an optional `interactive?: boolean` prop (default `true`) to `CritterPuppet`; when `interactive={false}` it renders a `motion.div` shell with identical mascot animation/classes (no `type`/`disabled`/`onClick`/`whileTap`), and the companion skill button now passes `interactive={false}`. Verified by real-touch playtest (390x844, touch) via `window.render_game_to_text()` + CDP touch swipes: 0 console errors, 0 nested-button warnings, `acorn-bomb-btn` contains no nested `<button>`, and a real tap on the fully-charged skill (100%, `disabled=false`) casts successfully (charge 9 -> 0, board blast, level won).
 - **Zero `AudioContext` autoplay warnings on page load (`src/utils/audio.ts`):** Gated `AudioContext` creation/resume behind the first user gesture (`pointerdown` / `touchstart` / `keydown` / `click`, capture phase) on Web, so opening the page emits no `The AudioContext was not allowed to start` warnings. `initContext()` returns `null` while locked (BGM/SFX safely no-op), `tryAutoStartMusic()` defers without touching the context, and the first gesture creates/resumes the context (including the `interrupted` state), flushes the pending BGM start, and preloads SFX. Native Capacitor WebViews are exempt (gesture requirement disabled in `MainActivity`). Verified by real-touch playtest: 0 `AudioContext` warnings at load and after interaction.

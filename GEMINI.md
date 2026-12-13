@@ -21,12 +21,12 @@
 
 - **Cascade Input Lock:** Lock player input whenever a cascade is running to prevent race conditions.
 - **Valid Board Guarantee:** After initial spawn or shuffle, the board **MUST** always have **0 pre-existing matches** and **>= 1 valid move**.
-- **Combo Pitch Scaling:** Progressively increase SFX pitch along combo chains in `src/audio.ts`.
+- **Combo Pitch Scaling:** Progressively increase SFX pitch along combo chains in `src/utils/audio.ts`.
 
 ## 4. Android Lifecycle
 
 - **Hardware Back Stack (`src/App.tsx`):** Handle the Android hardware Back button strictly in stack order: close active Modal / BottomSheet -> show exit confirmation on `Match3Screen` -> exit app on `LevelSelectScreen`.
-- **Background Audio Suspend (`src/audio.ts`):** Automatically suspend `AudioContext` and BGM when Capacitor's `appStateChange` transitions the app into the background.
+- **Background Audio Suspend (`src/utils/audio.ts`):** Automatically suspend `AudioContext` and BGM when Capacitor's `appStateChange` transitions the app into the background.
 
 ## 5. Release & Quota Discipline
 
