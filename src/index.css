@@ -754,4 +754,30 @@
   .animate-wish-heart {
     animation: none !important;
   }
+
+/* Pre-level prep modal (shared by Loft / Map / end-screen) */
+.pre-level-panel {
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+
+.pre-level-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cozy-wood-deep) transparent;
+}
+
+.pre-level-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.pre-level-scroll::-webkit-scrollbar-thumb {
+  background: var(--cozy-wood-deep);
+  border-radius: 999px;
+}
+
+[data-theme='dark'] .pre-level-panel {
+  background: var(--cozy-modal-bg);
+  border-color: var(--cozy-border);
+  box-shadow: 0 6px 0 var(--cozy-border);
+}
+
 }

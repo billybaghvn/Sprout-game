@@ -46,6 +46,7 @@ import {
   resolveSpecialPairSwap,
   shuffleBoard,
 } from '../utils/matchEngine';
+import {SelectedPreBoosters} from '../utils/storage';
 import {CozyBackdrop} from './CozyBackdrop';
 import {CritterPuppet} from './CritterPuppet';
 import {GemIcon} from './GemTile';
@@ -66,6 +67,11 @@ interface Match3ScreenProps {
   onExitHome: (earnedCoins?: number) => void;
   onOpenSanctuary: () => void;
   onStartNextLevel: (nextLevelId: number) => void;
+  onReplayLevel?: (levelId: number) => void;
+  preLevelCritterId?: CritterId | null;
+  preLevelBoosters?: SelectedPreBoosters | null;
+  preLevelSessionId?: number | null;
+  onConsumePreBoosters?: (selected: SelectedPreBoosters) => void;
   onToggleHighGraphics: () => void;
   onUseBooster: (type: BoosterType, coinCost: number) => boolean;
   onTriggerRewardBurst: (originX: number, originY: number, kind: 'coins' | 'treats' | 'mixed') => void;
@@ -180,6 +186,54 @@ function applyWinStreakSpecials(
   return {board: next, spawnedKeys};
 }
 
+// Pre-level boosters: place the picked Sunbeam/Bomb on fresh cells (never on
+// moss, already-special cells, tutorial-guide cells, or each other).
+function applyPreLevelSpecials(
+  board: BoardCell[][],
+  selected: SelectedPreBoosters | null | undefined,
+  isTutorial?: boolean,
+  tutorialKind?: 'match3' | 'specials' | 'moss'
+): BoardCell[][] {
+  if (!selected || (!selected.sunbeam && !selected.bomb)) return board;
+
+  const excluded = new Set<string>();
+  if (isTutorial) {
+    const pair = getTutorialInitialPair(tutorialKind);
+    if (pair) {
+      excluded.add(cellKey(pair[0][0], pair[0][1]));
+      excluded.add(cellKey(pair[1][0], pair[1][1]));
+    }
+  }
+
+  const candidates: Array<[number, number]> = [];
+  for (let r = 0; r < board.length; r++) {
+    for (let c = 0; c < board[r].length; c++) {
+      const cell = board[r][c];
+      if (cell.special === 'none' && !cell.moss && !excluded.has(cellKey(r, c))) {
+        candidates.push([r, c]);
+      }
+    }
+  }
+
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+  }
+
+  const next = cloneBoard(board);
+  let cursor = 0;
+  const place = (special: 'row' | 'col' | 'bomb') => {
+    if (cursor >= candidates.length) return;
+    const [r, c] = candidates[cursor];
+    cursor += 1;
+    next[r][c].special = special;
+  };
+
+  if (selected.sunbeam) place(Math.random() > 0.5 ? 'row' : 'col');
+  if (selected.bomb) place('bomb');
+  return next;
+}
+
 export const Match3Screen: React.FC<Match3ScreenProps> = ({
   save,
   mode,
@@ -187,6 +241,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   onExitHome,
   onOpenSanctuary,
   onStartNextLevel,
+  onReplayLevel,
+  preLevelCritterId,
+  preLevelBoosters,
+  preLevelSessionId,
+  onConsumePreBoosters,
   onToggleHighGraphics,
   onUseBooster,
   onTriggerRewardBurst,
@@ -210,9 +269,10 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     [save.boardBackgroundId]
   );
   const activeBuffs = useMemo(() => computeActiveBuffs(save), [save]);
+  const activeCritterId = preLevelCritterId ?? save.activeCompanionId;
   const companion = useMemo(
-    () => getCritterById(save.activeCompanionId),
-    [save.activeCompanionId]
+    () => getCritterById(activeCritterId),
+    [activeCritterId]
   );
   const companionProg = save.critters[companion.id];
   const baseChargeNeeded = Math.max(
@@ -223,7 +283,10 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     4,
     Math.round(baseChargeNeeded / (1 + activeBuffs.skillChargeBoostPct / 100))
   );
-  const initialMoves = (mode === 'endless' ? 20 : level.moves) + activeBuffs.extraMoves;
+  const initialMoves =
+    (mode === 'endless' ? 20 : level.moves) +
+    activeBuffs.extraMoves +
+    (mode === 'campaign' && preLevelBoosters?.extraMoves ? 3 : 0);
   const activeGemTypes = mode === 'endless' ? ENDLESS_GEMS : level.gemTypes;
 
   const [board, setBoard] = useState<BoardCell[][]>(() =>
@@ -266,6 +329,32 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const [streakSpawnKeys, setStreakSpawnKeys] = useState<Set<string>>(new Set());
   const saveWinStreakRef = useRef(save.winStreak ?? 0);
   saveWinStreakRef.current = save.winStreak ?? 0;
+  // Pre-level boosters for this session: applied on board gen, then deducted
+  // from inventory exactly once at the first valid swap (see attemptSwap).
+  const preLevelBoostersRef = useRef<{
+    selected: SelectedPreBoosters | null;
+    consumed: boolean;
+    sessionId: number | null;
+  }>({
+    selected: mode === 'campaign' ? preLevelBoosters ?? null : null,
+    consumed: false,
+    sessionId: preLevelSessionId ?? null,
+  });
+  // A new modal confirm (incl. Next/Replay from the end screen) must start a
+  // fresh pre-level session instead of reusing the previous board's ref.
+  if (preLevelBoostersRef.current.sessionId !== (preLevelSessionId ?? null)) {
+    preLevelBoostersRef.current = {
+      selected: mode === 'campaign' ? preLevelBoosters ?? null : null,
+      consumed: false,
+      sessionId: preLevelSessionId ?? null,
+    };
+  }
+  const consumePreBoostersOnce = useCallback(() => {
+    const ref = preLevelBoostersRef.current;
+    if (ref.consumed || !ref.selected || !onConsumePreBoosters) return;
+    ref.consumed = true;
+    onConsumePreBoosters(ref.selected);
+  }, [onConsumePreBoosters]);
   const [boardShaking, setBoardShaking] = useState(false);
   const [floatingScores, setFloatingScores] = useState<FloatingScore[]>([]);
   const reachedStarsRef = useRef(0);
@@ -470,7 +559,13 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const resetGame = useCallback((forceZeroStreak = false) => {
     runIdRef.current += 1;
     skipBonusRef.current = false;
-    const initMoves = initialMoves;
+    const initMoves =
+      initialMoves -
+      (mode === 'campaign' &&
+      preLevelBoosters?.extraMoves &&
+      preLevelBoostersRef.current.consumed
+        ? 3
+        : 0);
     const initCharge = isDemoMode
       ? Math.max(1, chargeNeeded - 8)
       : mode === 'campaign' && level.tutorialKind === 'match3'
@@ -483,9 +578,19 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     );
     const activeStreak =
       mode === 'campaign' && !forceZeroStreak ? saveWinStreakRef.current : 0;
-    const {board: freshBoard, spawnedKeys} = applyWinStreakSpecials(
+    const preBoostersActive =
+      mode === 'campaign' && !preLevelBoostersRef.current.consumed
+        ? preLevelBoostersRef.current.selected
+        : null;
+    const {board: streakBoard, spawnedKeys} = applyWinStreakSpecials(
       baseBoard,
       activeStreak,
+      level.isTutorial,
+      level.tutorialKind
+    );
+    const freshBoard = applyPreLevelSpecials(
+      streakBoard,
+      preBoostersActive,
       level.isTutorial,
       level.tutorialKind
     );
@@ -515,9 +620,14 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     setSkillBanner(null);
     setComboBanner(null);
     setStreakSpawnKeys(spawnedKeys);
+    const hasPreBoosterSpecial =
+      preBoostersActive?.sunbeam === true || preBoostersActive?.bomb === true;
     if (spawnedKeys.size > 0) {
       setStatusToast(t(lang, 'cozyLanternsBonusToast'));
       window.setTimeout(() => setStreakSpawnKeys(new Set()), 900);
+      window.setTimeout(() => setStatusToast(null), 2000);
+    } else if (hasPreBoosterSpecial) {
+      setStatusToast(t(lang, 'preBoostersReadyToast'));
       window.setTimeout(() => setStatusToast(null), 2000);
     } else {
       setStatusToast(null);
@@ -1157,6 +1267,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
       const pairSpecial = resolveSpecialPairSwap(board, posA, posB);
       if (pairSpecial) {
+        consumePreBoostersOnce();
         stateRef.current.movesLeft = Math.max(0, stateRef.current.movesLeft - 1);
         setMovesLeft(stateRef.current.movesLeft);
         setMovesUsed((u) => u + 1);
@@ -1189,6 +1300,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         return;
       }
 
+      consumePreBoostersOnce();
       stateRef.current.movesLeft = Math.max(0, stateRef.current.movesLeft - 1);
       setMovesLeft(stateRef.current.movesLeft);
       setMovesUsed((u) => u + 1);
@@ -2401,6 +2513,16 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                       <ArrowRight className="w-4 h-4" strokeWidth={2.5} />
                     </button>
                   )}
+                  {onReplayLevel && (
+                    <button
+                      type="button"
+                      onClick={() => onReplayLevel(level.id)}
+                      className="cozy-btn w-full min-h-[46px] bg-[#FFFDF5] text-[#4A2E1B] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#FFF4CC] cursor-pointer"
+                    >
+                      <RotateCcw className="w-4 h-4" strokeWidth={2.5} />
+                      <span>{t(lang, 'replayLevelCta')}</span>
+                    </button>
+                  )}
                   {endState.newlyUnlocked.length > 0 && (
                     <button
                       type="button"
@@ -2437,7 +2559,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                 <div className="space-y-2.5 pt-2">
                   <button
                     type="button"
-                    onClick={() => resetGame(true)}
+                    onClick={() => (onReplayLevel ? onReplayLevel(level.id) : resetGame(true))}
                     className="cozy-btn w-full min-h-[48px] bg-[#E87A3E] text-[#FFFDF5] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#D6692F] cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" strokeWidth={2.5} />
@@ -2520,6 +2642,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                     <RotateCcw className="w-4 h-4" strokeWidth={2.5} />
                     <span>{t(lang, 'restart')}</span>
                   </button>
+                  {/* endless restart stays internal (no pre-level boosters here) */}
                   <button
                     type="button"
                     onClick={() => onExitHome(endState.coinsEarned)}

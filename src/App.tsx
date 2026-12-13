@@ -14,11 +14,13 @@ import {HomeScreen} from './components/HomeScreen';
 import {LevelSelectScreen} from './components/LevelSelectScreen';
 import {LOGIN_STREAK_REWARDS, LoginStreakModal} from './components/LoginStreakModal';
 import {Match3Screen} from './components/Match3Screen';
+import {PreLevelConfirmPayload, PreLevelModal} from './components/PreLevelModal';
 import {MusicBoxModal} from './components/MusicBoxModal';
 import {OfflineIndicator} from './components/PWAInstallButton';
 import {SanctuaryScreen} from './components/SanctuaryScreen';
 import {ShopModal} from './components/ShopModal';
 import {getBondLevelFromXp} from './data/creatures';
+import {getLevelById} from './data/levels';
 import {
   calculateCozyScore,
   clampDecorCoords,
@@ -45,7 +47,11 @@ import {
   exportAccountBackupFile,
   getTodayKey,
   loadSaveFromLocalStorage,
+  normalizePreLevelBoosters,
   persistSaveToLocalStorage,
+  PRE_LEVEL_BOOSTER_COSTS,
+  PreLevelBoosterKind,
+  SelectedPreBoosters,
 } from './utils/storage';
 
 function getDemoQueryParams(): {
@@ -128,6 +134,9 @@ export default function App() {
   const [showCozyModal, setShowCozyModal] = useState(false);
   const [showMusicBoxModal, setShowMusicBoxModal] = useState(false);
   const [showMusicPopover, setShowMusicPopover] = useState(false);
+  const [preLevelTargetId, setPreLevelTargetId] = useState<number | null>(null);
+  const [pendingPreLevelSession, setPendingPreLevelSession] =
+    useState<PreLevelConfirmPayload | null>(null);
   const [onboardingStep, setOnboardingStep] = useState<1 | 2>(1);
   const [onboardingName, setOnboardingName] = useState(() =>
     save.playerName === 'Grove Keeper' ? '' : save.playerName
@@ -290,6 +299,10 @@ export default function App() {
     }
     if (showAccountModal) {
       setShowAccountModal(false);
+      return;
+    }
+    if (preLevelTargetId !== null) {
+      setPreLevelTargetId(null);
       return;
     }
     if (screen === 'playing') {
@@ -952,6 +965,77 @@ export default function App() {
     setScreen('playing');
   }, []);
 
+  const getClearedLevelCount = useCallback(
+    (levels: PlayerSaveData['levels']) =>
+      Object.values(levels).filter((prog) => prog.completed).length,
+    []
+  );
+
+  // First-time Level 1 (FTUE) goes straight in; every other entry opens the prep modal.
+  const requestCampaignLevel = useCallback(
+    (id: number) => {
+      soundEngine.playTap();
+      const clearedCount = getClearedLevelCount(save.levels);
+      if (id === 1 && clearedCount === 0) {
+        startCampaignLevel(id);
+        return;
+      }
+      setPreLevelTargetId(id);
+    },
+    [getClearedLevelCount, save.levels, startCampaignLevel]
+  );
+
+  // Quick-buy a pre-level booster with Dew Coins (adds to its inventory count).
+  const handlePurchasePreBooster = useCallback(
+    (kind: PreLevelBoosterKind) => {
+      const cost = PRE_LEVEL_BOOSTER_COSTS[kind];
+      if (save.dewCoins < cost) return false;
+      updateSave((prev) => {
+        if (prev.dewCoins < cost) return prev;
+        const inv = normalizePreLevelBoosters(prev.preLevelBoosters);
+        return {
+          ...prev,
+          dewCoins: prev.dewCoins - cost,
+          preLevelBoosters: {...inv, [kind]: inv[kind] + 1},
+        };
+      });
+      return true;
+    },
+    [save.dewCoins, updateSave]
+  );
+
+  // Deduct selected pre-level boosters from inventory exactly once, at the
+  // first valid swap. Because this only runs at movesUsed === 1, exiting earlier
+  // never loses anything (full refund rule).
+  const handleConsumePreBoosters = useCallback(
+    (selected: SelectedPreBoosters) => {
+      updateSave((prev) => {
+        const inv = normalizePreLevelBoosters(prev.preLevelBoosters);
+        const nextInv = {...inv};
+        let changed = false;
+        (Object.keys(selected) as PreLevelBoosterKind[]).forEach((kind) => {
+          if (selected[kind] && nextInv[kind] > 0) {
+            nextInv[kind] -= 1;
+            changed = true;
+          }
+        });
+        return changed ? {...prev, preLevelBoosters: nextInv} : prev;
+      });
+    },
+    [updateSave]
+  );
+
+  const handleConfirmPreLevel = useCallback(
+    (payload: PreLevelConfirmPayload) => {
+      setPendingPreLevelSession(payload);
+      setPreLevelTargetId(null);
+      setPlayMode('campaign');
+      setActiveLevelId(payload.levelId);
+      setScreen('playing');
+    },
+    []
+  );
+
   const startEndless = useCallback(() => {
     soundEngine.playTap();
     setPlayMode('endless');
@@ -1012,7 +1096,7 @@ export default function App() {
           onCloseMusicPopover={() => setShowMusicPopover(false)}
           pendingCoinBurst={pendingCoinBurst}
           onConsumePendingCoinBurst={handleConsumePendingCoinBurst}
-          onPlayNextLevel={startCampaignLevel}
+          onPlayNextLevel={requestCampaignLevel}
           onPlayEndless={startEndless}
           onOpenSanctuary={() => {
             soundEngine.playTap();
@@ -1099,7 +1183,7 @@ export default function App() {
             soundEngine.playTap();
             setScreen('home');
           }}
-          onSelectLevel={startCampaignLevel}
+          onSelectLevel={requestCampaignLevel}
           onPlayEndless={startEndless}
           onOpenChest={() => {
             soundEngine.playTap();
@@ -1116,8 +1200,13 @@ export default function App() {
           save={save}
           mode={playMode}
           levelId={activeLevelId}
+          preLevelCritterId={pendingPreLevelSession?.critterId ?? null}
+          preLevelBoosters={pendingPreLevelSession?.selectedPreBoosters ?? null}
+          preLevelSessionId={pendingPreLevelSession?.sessionId ?? null}
+          onConsumePreBoosters={handleConsumePreBoosters}
           onExitHome={(earnedCoins?: number) => {
             soundEngine.playTap();
+            setPendingPreLevelSession(null);
             if (earnedCoins && earnedCoins > 0) {
               setPendingCoinBurst(earnedCoins);
             }
@@ -1125,9 +1214,11 @@ export default function App() {
           }}
           onOpenSanctuary={() => {
             soundEngine.playTap();
+            setPendingPreLevelSession(null);
             setScreen('sanctuary');
           }}
-          onStartNextLevel={startCampaignLevel}
+          onStartNextLevel={requestCampaignLevel}
+          onReplayLevel={requestCampaignLevel}
           onToggleHighGraphics={() => {
             updateSave((prev) => ({...prev, highGraphics: !prev.highGraphics}));
           }}
@@ -1343,6 +1434,18 @@ export default function App() {
               )}
             </motion.div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {preLevelTargetId !== null && (
+          <PreLevelModal
+            save={save}
+            level={getLevelById(preLevelTargetId)}
+            onClose={() => setPreLevelTargetId(null)}
+            onConfirm={handleConfirmPreLevel}
+            onPurchasePreBooster={handlePurchasePreBooster}
+          />
         )}
       </AnimatePresence>
 

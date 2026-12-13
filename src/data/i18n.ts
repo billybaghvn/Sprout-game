@@ -300,6 +300,23 @@ const EN_TRANSLATIONS = {
     wishMatchReady: 'Ready in Loft!',
     wishMatchMorePrefix: 'Need',
     wishMatchMoreSuffix: 'more for',
+    // Wave 1 (v0.9.5): Pre-level prep modal
+    preLevelRecommended: 'Recommended Pick',
+    preLevelChooseCritter: 'Choose your companion',
+    preLevelBoostersTitle: 'Pre-Level Boosters',
+    preLevelBoostersHint: 'Boosters apply after your first successful swap — leaving early refunds them.',
+    preBoosterSunbeam: 'Sunbeam',
+    preBoosterSunbeamDesc: 'Start with a Sunbeam Striper',
+    preBoosterBomb: 'Bomb',
+    preBoosterBombDesc: 'Start with an Acorn Bomb',
+    preBoosterExtraMoves: '+3 Moves',
+    preBoosterExtraMovesDesc: 'Start with 3 extra moves',
+    preLevelPlayBtn: 'Play',
+    preLevelDifficultyEasy: 'Easy',
+    preLevelDifficultyMedium: 'Medium',
+    preLevelDifficultyHard: 'Hard',
+    preLevelTapToBuy: 'Tap to buy',
+    preBoostersReadyToast: 'Pre-level boosters ready!',
 } as const;
 
 export const TRANSLATIONS = {

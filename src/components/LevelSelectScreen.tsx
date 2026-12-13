@@ -180,7 +180,6 @@ export const LevelSelectScreen: React.FC<LevelSelectScreenProps> = ({
   const totalStars = getTotalStars(save);
 
   const [chapter, setChapter] = useState<1 | 2>(1);
-  const [previewLevelId, setPreviewLevelId] = useState<number | null>(null);
   const [chestToast, setChestToast] = useState<string | null>(null);
 
   const currentNodeRef = useRef<HTMLButtonElement | null>(null);
@@ -201,22 +200,9 @@ export const LevelSelectScreen: React.FC<LevelSelectScreenProps> = ({
 
   useEffect(() => {
     if (!onRegisterBackHandler) return;
-    onRegisterBackHandler(() => {
-      if (previewLevelId !== null) {
-        soundEngine.playTap();
-        setPreviewLevelId(null);
-        return true;
-      }
-      return false;
-    });
+    onRegisterBackHandler(() => false);
     return () => onRegisterBackHandler(null);
-  }, [onRegisterBackHandler, previewLevelId]);
-
-  const previewLevel = useMemo(
-    () => (previewLevelId ? getLevelById(previewLevelId) : null),
-    [previewLevelId]
-  );
-  const previewProgress = previewLevelId ? save.levels[previewLevelId] : undefined;
+  }, [onRegisterBackHandler]);
 
   const handleChestClick = (lvlId: number) => {
     soundEngine.playTap();
@@ -442,13 +428,8 @@ export const LevelSelectScreen: React.FC<LevelSelectScreenProps> = ({
                     type="button"
                     disabled={!unlocked}
                     onClick={() => {
-                      if (completed) {
-                        soundEngine.playSheetOpen();
-                        setPreviewLevelId(lvl.id);
-                      } else {
-                        soundEngine.playTap();
-                        onSelectLevel(lvl.id);
-                      }
+                      soundEngine.playTap();
+                      onSelectLevel(lvl.id);
                     }}
                     aria-label={`Level ${lvl.id}`}
                     className={`relative rounded-full flex flex-col items-center justify-center transition-transform ${
@@ -574,126 +555,6 @@ export const LevelSelectScreen: React.FC<LevelSelectScreenProps> = ({
         </div>
       </footer>
 
-      {/* Completed Level Preview Bottom Sheet */}
-      <AnimatePresence>
-        {previewLevel && (
-          <motion.div
-            initial={{opacity: 0}}
-            animate={{opacity: 1}}
-            exit={{opacity: 0}}
-            onClick={() => setPreviewLevelId(null)}
-            className="fixed inset-0 z-[90] flex items-end justify-center bg-[rgba(45,28,16,0.55)]"
-          >
-            <motion.div
-              initial={{y: '100%'}}
-              animate={{y: 0}}
-              exit={{y: '100%'}}
-              transition={{duration: 0.2, ease: [0.16, 1, 0.3, 1]}}
-              onClick={(e) => e.stopPropagation()}
-              style={{paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 16px))'}}
-              className="w-full max-w-md rounded-t-[26px] bg-[#FFF8E7] border-t-[3px] border-x-[3px] border-[#4A2E1B] shadow-[0_-4px_0_#4A2E1B] px-5 pt-4 space-y-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <span className="inline-block text-[11px] font-extrabold text-[#245A27] bg-[#E4F5E1] border-2 border-[#4A2E1B] rounded-lg px-2 py-0.5">
-                    Level {String(previewLevel.id).padStart(2, '0')} · {previewLevel.moves} Moves
-                  </span>
-                  <h3 className="font-display text-lg font-bold text-[#4A2E1B] mt-1 leading-snug">
-                    {previewLevel.title.en.replace(/^Level \d+ · /, '')}
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPreviewLevelId(null)}
-                  aria-label={t(lang, 'closeBtn')}
-                  className="cozy-btn-sm min-w-[44px] min-h-[44px] bg-[#FFFDF5] hover:bg-[#FFF4CC] flex items-center justify-center cursor-pointer shrink-0"
-                >
-                  <X className="w-5 h-5 text-[#4A2E1B]" strokeWidth={2.6} />
-                </button>
-              </div>
-
-              {/* Best Record */}
-              <div className="rounded-2xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] px-4 py-2.5 flex items-center justify-between gap-3">
-                <span className="text-xs font-extrabold text-[#4A2E1B]">
-                  {t(lang, 'bestRecordLabel')}
-                </span>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-0.5">
-                    {[1, 2, 3].map((s) => (
-                      <Star
-                        key={s}
-                        className={`w-4 h-4 ${
-                          s <= (previewProgress?.stars ?? 0)
-                            ? 'fill-[#FDE047] text-[#4A2E1B]'
-                            : 'text-[#4A2E1B]/25'
-                        }`}
-                        strokeWidth={2.2}
-                      />
-                    ))}
-                  </div>
-                  <span className="font-mono-num text-sm font-extrabold text-[#E87A3E]">
-                    {(previewProgress?.bestScore ?? 0).toLocaleString()}
-                  </span>
-                </div>
-              </div>
-
-              {/* Objectives */}
-              <div className="space-y-1.5">
-                <div className="text-xs font-extrabold text-[#755038]">
-                  {t(lang, 'objectivesLabel')}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {previewLevel.objectives.map((obj, idx) => (
-                    <div
-                      key={idx}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFFDF5] border-2 border-[#4A2E1B] px-3 py-1.5 text-xs font-bold text-[#4A2E1B]"
-                    >
-                      {obj.type === 'collect' && obj.gem ? (
-                        <>
-                          <div className="w-4 h-4">
-                            <GemIcon gem={obj.gem} highGraphics={false} />
-                          </div>
-                          <span>
-                            {obj.target} {GEM_NAMES[obj.gem].en}
-                          </span>
-                        </>
-                      ) : obj.type === 'moss' ? (
-                        <>
-                          <span className="w-3.5 h-3.5 rounded bg-[#4CAF50] border border-[#4A2E1B]" />
-                          <span>Clear {obj.target} Moss</span>
-                        </>
-                      ) : obj.type === 'specials' ? (
-                        <>
-                          <Zap className="w-4 h-4 text-[#E87A3E]" strokeWidth={2.5} />
-                          <span>{obj.target} Specials</span>
-                        </>
-                      ) : (
-                        <>
-                          <Star className="w-4 h-4 fill-[#FDE047] text-[#4A2E1B]" strokeWidth={2.2} />
-                          <span>{obj.target.toLocaleString()} Score</span>
-                        </>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const id = previewLevel.id;
-                  setPreviewLevelId(null);
-                  onSelectLevel(id);
-                }}
-                className="cozy-btn w-full min-h-[50px] bg-[#E87A3E] hover:bg-[#D6692F] text-[#FFFDF5] font-display text-base font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" strokeWidth={2.6} />
-                <span>{t(lang, 'replayBtn')}</span>
-              </button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 };

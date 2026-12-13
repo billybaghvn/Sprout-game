@@ -23,6 +23,63 @@ import {
 const STORAGE_KEY = 'lumigrove_player_save_v1';
 const SAVE_VERSION = 2;
 
+// Pre-level boosters (picked in PreLevelModal, consumed on first valid swap).
+// Kept here (outside types/game.ts) and merged into PlayerSaveData below.
+export type PreLevelBoosterKind = 'sunbeam' | 'bomb' | 'extraMoves';
+
+export interface PreLevelBoosterInventory {
+  sunbeam: number;
+  bomb: number;
+  extraMoves: number;
+}
+
+export interface SelectedPreBoosters {
+  sunbeam: boolean;
+  bomb: boolean;
+  extraMoves: boolean;
+}
+
+export const DEFAULT_PRE_LEVEL_BOOSTERS: Readonly<PreLevelBoosterInventory> = {
+  sunbeam: 1,
+  bomb: 1,
+  extraMoves: 1,
+};
+
+export const EMPTY_SELECTED_PRE_BOOSTERS: Readonly<SelectedPreBoosters> = {
+  sunbeam: false,
+  bomb: false,
+  extraMoves: false,
+};
+
+export const PRE_LEVEL_BOOSTER_KINDS: PreLevelBoosterKind[] = ['sunbeam', 'bomb', 'extraMoves'];
+
+export const PRE_LEVEL_BOOSTER_COSTS: Record<PreLevelBoosterKind, number> = {
+  sunbeam: 40,
+  bomb: 50,
+  extraMoves: 30,
+};
+
+export function normalizePreLevelBoosters(
+  raw: Partial<PreLevelBoosterInventory> | null | undefined
+): PreLevelBoosterInventory {
+  const readCount = (value: unknown, fallback: number): number => {
+    if (value === undefined || value === null) return fallback;
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : fallback;
+  };
+  return {
+    sunbeam: readCount(raw?.sunbeam, DEFAULT_PRE_LEVEL_BOOSTERS.sunbeam),
+    bomb: readCount(raw?.bomb, DEFAULT_PRE_LEVEL_BOOSTERS.bomb),
+    extraMoves: readCount(raw?.extraMoves, DEFAULT_PRE_LEVEL_BOOSTERS.extraMoves),
+  };
+}
+
+declare module '../types/game' {
+  interface PlayerSaveData {
+    preLevelBoosters?: PreLevelBoosterInventory;
+  }
+}
+
 export function getTodayKey(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -127,6 +184,7 @@ export function createInitialSaveData(): PlayerSaveData {
     treats: 5,
     dewCoins: 160,
     boosters: {paw: 1, cross: 1, shuffle: 1},
+    preLevelBoosters: {...DEFAULT_PRE_LEVEL_BOOSTERS},
     endlessBestScore: 0,
     activeCompanionId: 'momo',
     levels: {},
@@ -300,6 +358,8 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
     shuffle: Math.max(0, Number(rawBoosters?.shuffle ?? base.boosters.shuffle)),
   };
 
+  const preLevelBoosters = normalizePreLevelBoosters(raw.preLevelBoosters);
+
   const validAccessories: AccessoryId[] = [
     'none',
     'leaf_beret',
@@ -379,6 +439,7 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
     treats: Math.max(0, Number(raw.treats ?? base.treats)),
     dewCoins: Math.max(0, Number(raw.dewCoins ?? base.dewCoins)),
     boosters,
+    preLevelBoosters,
     endlessBestScore: Math.max(0, Number(raw.endlessBestScore ?? 0)),
     activeCompanionId:
       raw.activeCompanionId && mergedCritters[raw.activeCompanionId]?.unlocked
