@@ -16,6 +16,13 @@ interface CritterPuppetProps {
   locked?: boolean;
   onTap?: () => void;
   className?: string;
+  /**
+   * When `false`, renders a non-interactive `<div>` instead of a `<button>`.
+   * Use this when the mascot lives inside another clickable element
+   * (e.g. the companion skill button) to avoid invalid nested `<button>`
+   * markup. Defaults to `true` for backward compatibility.
+   */
+  interactive?: boolean;
 }
 
 function resolveSproutSvg(reaction: ReactionType): string {
@@ -52,6 +59,7 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
   locked = false,
   onTap,
   className = '',
+  interactive = true,
 }) => {
   const getBodyAnimate = () => {
     if (locked) return {scale: 1, y: 0, rotate: 0};
@@ -475,17 +483,8 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
     return null;
   };
 
-  return (
-    <motion.button
-      type="button"
-      onClick={onTap}
-      disabled={!onTap}
-      whileTap={onTap && !locked ? {scale: 0.93} : undefined}
-      className={`relative inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#E87A3E] rounded-full select-none ${
-        onTap ? 'cursor-pointer' : 'cursor-default'
-      } ${className}`}
-      style={{width: size, height: size}}
-    >
+  const content = (
+    <>
       {/* Flat 2D ground shadow (no blur) */}
       <div
         className="absolute bottom-1.5 left-1/2 -translate-x-1/2 rounded-full bg-[#4A2E1B]/20 pointer-events-none"
@@ -520,6 +519,38 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
           {renderReactionParticles()}
         </motion.svg>
       )}
+    </>
+  );
+
+  const shellClassName = `relative inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#E87A3E] rounded-full select-none ${
+    onTap ? 'cursor-pointer' : 'cursor-default'
+  } ${className}`;
+
+  // Non-interactive mode: plain <div> shell so the mascot can be safely
+  // nested inside another <button> (e.g. the companion skill avatar)
+  // without producing invalid nested-button markup.
+  if (!interactive) {
+    return (
+      <motion.div
+        className={shellClassName}
+        style={{width: size, height: size}}
+        aria-hidden="true"
+      >
+        {content}
+      </motion.div>
+    );
+  }
+
+  return (
+    <motion.button
+      type="button"
+      onClick={onTap}
+      disabled={!onTap}
+      whileTap={onTap && !locked ? {scale: 0.93} : undefined}
+      className={shellClassName}
+      style={{width: size, height: size}}
+    >
+      {content}
     </motion.button>
   );
 });

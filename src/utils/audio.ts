@@ -74,6 +74,13 @@ class SoundEngine {
   private lifecycleBound = false;
   private sproutTapIdx = 0;
 
+  // Autoplay-policy gate: on the Web, `AudioContext` must not be created or
+  // resumed before the first real user gesture, otherwise Chrome logs
+  // "The AudioContext was not allowed to start" warnings on page load.
+  // Native Capacitor WebViews are exempt (media gesture is disabled there).
+  private userGestured = false;
+  private gestureBound = false;
+
   // Decoded AudioBuffer caches
   private bgmBuffers = new Map<BgmTrackId, AudioBuffer>();
   private bgmLoadingPromises = new Map<BgmTrackId, Promise<AudioBuffer | null>>();
@@ -91,6 +98,57 @@ class SoundEngine {
 
   constructor() {
     this.bindLifecycleListeners();
+    this.bindGestureGate();
+  }
+
+  /**
+   * Arms the one-time user-gesture gate. Until the first `pointerdown` /
+   * `touchstart` / `keydown` / `click`, the Web `AudioContext` is never
+   * created or resumed, so page load stays free of autoplay warnings.
+   * On the first gesture the context is created + resumed and any pending
+   * BGM start / SFX preload requested while locked is flushed.
+   */
+  private bindGestureGate() {
+    if (this.gestureBound || typeof window === 'undefined') return;
+    this.gestureBound = true;
+
+    // Native Capacitor WebViews allow autoplay (gesture disabled in
+    // MainActivity), so the gate is considered already open there.
+    let isNative = false;
+    try {
+      isNative = Capacitor.isNativePlatform();
+    } catch {
+      isNative = false;
+    }
+    if (isNative) {
+      this.userGestured = true;
+      return;
+    }
+
+    const unlock = () => {
+      if (this.userGestured) return;
+      this.userGestured = true;
+      window.removeEventListener('pointerdown', unlock, true);
+      window.removeEventListener('touchstart', unlock, true);
+      window.removeEventListener('keydown', unlock, true);
+      window.removeEventListener('click', unlock, true);
+
+      const ctx = this.initContext();
+      if (!ctx) return;
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+        void ctx.resume().catch(() => {});
+      }
+      // Flush a BGM start that was requested while locked (e.g. the
+      // auto-start attempt on app mount) so music begins right away.
+      if (this.musicEnabled && this.isBgmRunning && !this.currentBgmSource) {
+        this.startTrackPlayback(this.bgmTrack, this.pausedOffsetSec);
+      }
+    };
+
+    window.addEventListener('pointerdown', unlock, true);
+    window.addEventListener('touchstart', unlock, true);
+    window.addEventListener('keydown', unlock, true);
+    window.addEventListener('click', unlock, true);
   }
 
   public setOnTrackAutoChange(cb: ((nextTrack: BgmTrackId) => void) | null) {
@@ -193,7 +251,8 @@ class SoundEngine {
       }
     };
 
-    if (this.ctx.state === 'suspended') {
+    if (!this.userGestured) return;
+    if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
       this.ctx
         .resume()
         .then(() => {
@@ -210,6 +269,10 @@ class SoundEngine {
     if (!this.isAppActive || (typeof document !== 'undefined' && document.hidden)) {
       return null;
     }
+    // Autoplay-policy gate: never create/resume the Web AudioContext before
+    // the first user gesture. Callers (BGM start, SFX preload, synth
+    // fallbacks) safely no-op while locked and flush on unlock.
+    if (!this.userGestured) return null;
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
@@ -246,7 +309,7 @@ class SoundEngine {
       this.preloadSfxBuffers();
     }
 
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -428,7 +491,7 @@ class SoundEngine {
   public unlockAndStartMusic() {
     const ctx = this.initContext();
     if (!ctx) return;
-    if (ctx.state === 'suspended') {
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
       void ctx.resume().catch(() => {});
     }
     if (this.musicEnabled && !this.isBgmRunning) {
@@ -437,9 +500,18 @@ class SoundEngine {
   }
 
   public async tryAutoStartMusic(): Promise<boolean> {
+    // No user gesture yet: keep the AudioContext uncreated/unresumed so the
+    // page load stays warning-free. The gesture gate flushes the pending
+    // BGM start on the first pointer/touch/key interaction.
+    if (!this.userGestured) {
+      if (this.musicEnabled && !this.isBgmRunning && this.isAppActive) {
+        this.isBgmRunning = true;
+      }
+      return false;
+    }
     const ctx = this.initContext();
     if (!ctx) return false;
-    if (ctx.state === 'suspended') {
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
       try {
         await ctx.resume();
       } catch {

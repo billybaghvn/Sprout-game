@@ -20,3 +20,6 @@ sprout-match-keystore/
 ../sprout-match-keystore/
 keystore-credentials.txt
 github-secrets-temp.txt
+
+# Local web-playtest screenshot/session dumps
+playtest-*/

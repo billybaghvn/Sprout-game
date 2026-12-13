@@ -2137,6 +2137,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                       reaction={effectiveCritterReaction}
                       accessoryId={companion.id === 'momo' ? save.equippedAccessoryId : 'none'}
                       size={44}
+                      interactive={false}
                     />
                   </div>
 
