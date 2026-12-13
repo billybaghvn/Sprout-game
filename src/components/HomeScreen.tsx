@@ -285,7 +285,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 }}
               />
               <span className="absolute inset-0 flex items-center justify-center font-mono-num text-[9.5px] font-extrabold text-[#4A2E1B] leading-none">
-                {t(lang, 'cozyLabel')} {cozyScore} / {COZY_GOAL}
+                {t(lang, 'cozyLabel')} {cozyScore}{' '}
+                {cozyScore >= COZY_GOAL ? '· MAX' : `/ ${COZY_GOAL}`}
               </span>
             </div>
             {claimableCozyCount > 0 && (

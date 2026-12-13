@@ -161,11 +161,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
     const {exportedAt, fileName, jsonText} = buildSignedBackupPayload(save);
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        const jsonFile = new File([jsonText], fileName, {type: 'application/json'});
-        const canShareFile =
-          typeof navigator.canShare === 'function' && navigator.canShare({files: [jsonFile]});
-        if (canShareFile) {
+      const jsonFile = new File([jsonText], fileName, {type: 'application/json'});
+      const canShareFile =
+        typeof navigator.canShare === 'function' && navigator.canShare({files: [jsonFile]});
+      if (canShareFile) {
+        try {
           await navigator.share({
             files: [jsonFile],
             title: "Sprout's Loft Account Backup",
@@ -174,12 +174,23 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           onUpdateSettings({lastExportedAt: exportedAt});
           setStatusMsg({type: 'ok', text: t(lang, 'backupSharedToast')});
           return;
+        } catch (err) {
+          if (err instanceof Error && err.name === 'AbortError') {
+            return;
+          }
+          // Fall through to clipboard backup if Web Share fails
         }
-      } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') {
+      } else {
+        try {
+          await navigator.share({title: "Sprout's Loft Backup", text: jsonText});
+          soundEngine.playSpecialCreate();
+          onUpdateSettings({lastExportedAt: exportedAt});
+          setStatusMsg({type: 'ok', text: t(lang, 'backupSharedToast')});
           return;
+        } catch {
+          // User cancelled the system share sheet or share is unsupported:
+          // fall through to clipboard backup (copyBackupCode) below.
         }
-        // Fall through to clipboard backup if Web Share fails
       }
     }
 
@@ -601,7 +612,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         ) : (
                           <Download className="w-4 h-4 shrink-0" strokeWidth={2.6} />
                         )}
-                        <span className="truncate">{t(lang, 'downloadSaveBtn')}</span>
+                        <span className="truncate">
+                          {t(lang, isNativeOrAndroidWebView ? 'shareExportBackupBtn' : 'downloadSaveBtn')}
+                        </span>
                       </button>
 
                       <button

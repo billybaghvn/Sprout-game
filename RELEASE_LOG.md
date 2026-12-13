@@ -18,6 +18,13 @@
 
 ---
 
+## [0.9.23] — 2026-12-13
+### Improved
+- **Android Backup via System Share Sheet (`src/components/AccountModal.tsx`, `src/data/i18n.ts`):** On Capacitor/Android WebView, when `.json` file sharing (`navigator.canShare({files})`) is unsupported, the backup flow now falls back to `navigator.share({title: "Sprout's Loft Backup", text: jsonString})` to open the Android system share sheet (Drive / Files / Notes), and only falls back to clipboard copy (`copyBackupCode`) when the user cancels or the device does not support sharing. The primary button on native/Android is now labeled **Share / Export Backup** (`shareExportBackupBtn`) to clearly distinguish it from the **Copy Backup Code** button below.
+- **Compact Cozy MAX Label (`src/components/HomeScreen.tsx`):** When the Loft Cozy score reaches or exceeds the goal (`310 >= 300`), the HUD now displays `310 · MAX` instead of `310 / 300` for a cleaner at-cap readout.
+
+---
+
 ## [0.9.22] — 2026-12-13
 ### Fixed
 - **Mobile Playtest QA — invalid nested `<button>` fixed (`src/components/Match3Screen.tsx`, `src/components/CritterPuppet.tsx`):** The console flagged `In HTML, %s cannot be a descendant of <%s>` / `<%s> cannot contain a nested %s` (`button <button>`): the skill button (line ~2090, `data-testid="acorn-bomb-btn"`) wrapped `CritterPuppet`'s inner `motion.button`. Added an optional `interactive?: boolean` prop (default `true`) to `CritterPuppet`; when `interactive={false}` it renders a `motion.div` shell with identical mascot animation/classes (no `type`/`disabled`/`onClick`/`whileTap`), and the companion skill button now passes `interactive={false}`. Verified by real-touch playtest (390x844, touch) via `window.render_game_to_text()` + CDP touch swipes: 0 console errors, 0 nested-button warnings, `acorn-bomb-btn` contains no nested `<button>`, and a real tap on the fully-charged skill (100%, `disabled=false`) casts successfully (charge 9 -> 0, board blast, level won).

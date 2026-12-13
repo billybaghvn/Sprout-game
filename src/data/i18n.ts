@@ -134,6 +134,7 @@ const EN_TRANSLATIONS = {
     lastExportLabel: 'Last Backup',
     neverExported: 'Not backed up yet',
     downloadSaveBtn: 'Download Account File (.json)',
+    shareExportBackupBtn: 'Share / Export Backup',
     importSaveBtn: 'Restore from Backup File',
     importSuccess: 'Account restored successfully!',
     importInvalidError: "Invalid or corrupted save file. Please choose a valid Sprout's Loft .json backup.",
