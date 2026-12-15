@@ -575,6 +575,19 @@
   will-change: transform;
 }
 
+/* Critter Sanctuary breathe idle — transform-only */
+@keyframes critterBreathe {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(0, -3px, 0) scale(1.02); }
+}
+.animate-critter-breathe {
+  animation: critterBreathe 3.5s ease-in-out infinite;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-critter-breathe { animation: none !important; }
+}
+
 @keyframes sunburstSpin {
   from {
     transform: translateZ(0) rotate(0deg);

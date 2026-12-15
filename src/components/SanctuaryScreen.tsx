@@ -8,6 +8,8 @@ import {
   Lock,
   ShoppingBag,
   Sparkles,
+  PawPrint,
+  Star,
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {CRITTERS, getBondProgress, getCritterById} from '../data/creatures';
@@ -26,6 +28,18 @@ interface SanctuaryScreenProps {
   onFeedCritter: (id: CritterId) => {success: boolean; leveledUp: boolean; newLevel: number};
   onSelectHomeCompanion: (id: CritterId) => void;
 }
+
+// Per-critter theme for roster card (warm cozy vector palette)
+const CRITTER_CARD_THEME: Record<CritterId, {bg: string; accent: string; shadow: string}> = {
+  momo: {bg: '#FFF4CC', accent: '#E87A3E', shadow: '#F5D8A0'},
+  pip: {bg: '#E4F5E1', accent: '#4CAF50', shadow: '#C8E8C0'},
+  bubu: {bg: '#FFF4CC', accent: '#C58547', shadow: '#F5E0A0'},
+  kiko: {bg: '#E1F2FE', accent: '#3BA99C', shadow: '#C0E8F0'},
+  lumi: {bg: '#E8E0FE', accent: '#7A68A6', shadow: '#D8D0F0'},
+  sora: {bg: '#FDE8E1', accent: '#D8A27A', shadow: '#F5D0C8'},
+  puff: {bg: '#FCE7F3', accent: '#EC4899', shadow: '#F5D0D8'},
+  toto: {bg: '#FFF4CC', accent: '#D48A3B', shadow: '#F5D8A0'},
+};
 
 export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
   save,
@@ -112,7 +126,7 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
 
     soundEngine.playCritterChirp('eat');
     setReaction('eat');
-    setSpeech('Yummy treat! Thank you so much!');
+    setSpeech(t(lang, 'sanctuaryFeedSpeech'));
 
     if (res.leveledUp) {
       soundEngine.playCritterChirp('levelUp');
@@ -125,7 +139,7 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
     soundEngine.playSpecialCreate();
     onSelectHomeCompanion(selectedId);
     setReaction('cheer');
-    setSpeech('Yay! I will greet you on the Home Screen now!');
+    setSpeech(t(lang, 'sanctuarySetHomeSpeech'));
   };
 
   const getUnlockText = (id: CritterId) => {
@@ -206,14 +220,27 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
             </AnimatePresence>
           </div>
 
-          {/* Interactive Critter */}
-          <CritterPuppet
-            id={selectedId}
-            reaction={reaction}
-            size={210}
-            locked={!selectedProg.unlocked}
-            onTap={selectedProg.unlocked ? () => triggerReaction() : undefined}
-          />
+          {/* Interactive Critter — pedestal with soft shadow */}
+          <div className="relative flex flex-col items-center">
+            <div
+              className="absolute bottom-1 left-1/2 -translate-x-1/2 w-[68%] h-3 rounded-full pointer-events-none"
+              style={{
+                background: `radial-gradient(ellipse at center, #4A2E1B26 0%, transparent 70%)`,
+                transform: 'translateZ(0) scale(1)',
+                willChange: 'transform',
+              }}
+              aria-hidden="true"
+            />
+            <div className="animate-critter-breathe">
+              <CritterPuppet
+                id={selectedId}
+                reaction={reaction}
+                size={216}
+                locked={!selectedProg.unlocked}
+                onTap={selectedProg.unlocked ? () => triggerReaction() : undefined}
+              />
+            </div>
+          </div>
 
           {/* Identity & Bond Meter */}
           <div className="mt-2 w-full max-w-md space-y-2">
@@ -379,47 +406,119 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
               const prog = save.critters[c.id];
               const isSelected = c.id === selectedId;
               const isActiveHome = save.activeCompanionId === c.id;
+              const theme = CRITTER_CARD_THEME[c.id];
+              const unlocked = prog.unlocked;
 
               return (
                 <button
                   key={c.id}
                   type="button"
+                  aria-pressed={isSelected}
+                  aria-label={unlocked ? c.name[lang] : `${c.name[lang]}, ${getUnlockText(c.id)}`}
                   onClick={() => {
                     soundEngine.playTap();
                     setSelectedId(c.id);
                   }}
-                  className={`relative rounded-2xl p-3.5 text-left transition-all flex flex-col items-center cursor-pointer ${
+                  className={`relative rounded-2xl p-3 text-left transition-transform duration-150 flex flex-col items-center cursor-pointer gpu-layer ${
                     isSelected
-                      ? 'cozy-card bg-[#FFF4CC] border-[3px] border-[#E87A3E]'
-                      : 'cozy-btn bg-[#FFFDF5] hover:bg-[#FFF8E7]'
+                      ? 'border-[3px] scale-[1.02] bg-[#FFF4CC]'
+                      : 'cozy-btn hover:-translate-y-0.5 active:translate-y-[1px] bg-[#FFFDF5]'
                   }`}
+                  style={{
+                    borderColor: isSelected ? theme.accent : 'var(--cozy-border)',
+                  }}
                 >
+                  {/* Active home badge — pill with icon */}
                   {isActiveHome && (
                     <span
                       title={t(lang, 'alreadyHomeBtn')}
-                      className="absolute top-2.5 right-2.5 text-[#E87A3E]"
+                      className="absolute top-2 right-2 z-10 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none"
+                      style={{
+                        backgroundColor: theme.accent,
+                        color: '#FFFDF5',
+                        border: '2px solid #4A2E1B',
+                        boxShadow: '0 1px 0 #4A2E1B',
+                      }}
                     >
-                      <Home className="w-4 h-4" strokeWidth={2.6} />
+                      <Home className="w-3 h-3" strokeWidth={2.8} aria-hidden="true" />
+                      <span className="hidden sm:inline">{t(lang, 'sanctuaryActiveBadge')}</span>
                     </span>
                   )}
-                  {!prog.unlocked && (
-                    <span className="absolute top-2.5 right-2.5 text-[#755038]">
-                      <Lock className="w-4 h-4" strokeWidth={2.5} />
+                  {!unlocked && !isActiveHome && (
+                    <span
+                      className="absolute top-2 right-2 z-10 inline-flex items-center justify-center w-6 h-6 rounded-full"
+                      style={{
+                        backgroundColor: '#F5ECD3',
+                        border: '2px solid #4A2E1B',
+                        color: '#755038',
+                      }}
+                    >
+                      <Lock className="w-3.5 h-3.5" strokeWidth={2.5} aria-hidden="true" />
                     </span>
                   )}
 
-                  <CritterPuppet id={c.id} size={88} locked={!prog.unlocked} />
+                  {/* Portrait pedestal: themed bg + soft ground shadow */}
+                  <div
+                    className="relative rounded-xl w-full flex items-end justify-center pt-1 pb-0 overflow-hidden bg-[#F5ECD3]"
+                    style={{
+                      border: `2px solid ${isSelected ? theme.accent : '#4A2E1B22'}`,
+                      minHeight: 104,
+                    }}
+                  >
+                    <div
+                      className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full pointer-events-none"
+                      style={{
+                        width: '62%',
+                        height: 8,
+                        backgroundColor: 'rgba(74,46,27,0.18)',
+                        transform: 'translateZ(0)',
+                      }}
+                      aria-hidden="true"
+                    />
+                    <div className={unlocked ? 'animate-critter-breathe' : ''}>
+                      <CritterPuppet
+                        id={c.id}
+                        size={88}
+                        locked={!unlocked}
+                        interactive={false}
+                      />
+                    </div>
+                    {/* Lock overlay veil for locked critters */}
+                    {!unlocked && (
+                      <div
+                        className="absolute inset-0 pointer-events-none"
+                        style={{
+                          background: 'linear-gradient(to bottom, transparent 40%, rgba(74,46,27,0.08))',
+                        }}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </div>
 
-                  <div className="mt-1 text-center w-full">
+                  <div className="mt-2 text-center w-full min-w-0">
                     <p className="font-display text-base font-bold text-[#4A2E1B] truncate">
                       {c.name[lang]}
                     </p>
-                    <p className="text-[11px] font-bold text-[#755038] truncate">
-                      {prog.unlocked
+                    <p className="text-[11px] font-bold truncate leading-tight" style={{color: unlocked ? '#755038' : '#9A5A2E'}}>
+                      {unlocked
                         ? `${t(lang, 'bondLevel')} ${prog.bondLevel}`
                         : getUnlockText(c.id)}
                     </p>
                   </div>
+
+                  {/* Bond micro-bar */}
+                  {unlocked && (
+                    <div className="mt-1.5 w-full h-1.5 rounded-full overflow-hidden bg-[#F5ECD3]" style={{border: '1px solid #4A2E1B33'}}>
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${(prog.bondLevel / 5) * 100}%`,
+                          backgroundColor: theme.accent,
+                          willChange: 'transform',
+                        }}
+                      />
+                    </div>
+                  )}
                 </button>
               );
             })}

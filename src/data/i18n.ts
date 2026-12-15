@@ -325,6 +325,9 @@ const EN_TRANSLATIONS = {
     comboSweet: 'Sweet!',
     comboSproutastic: 'Sproutastic!',
     goalClearedPill: '[Goal] cleared!',
+    sanctuaryFeedSpeech: 'Yummy treat! Thank you so much!',
+    sanctuarySetHomeSpeech: 'Yay! I will greet you on the Home Screen now!',
+    sanctuaryActiveBadge: 'Active',
 } as const;
 
 export const TRANSLATIONS = {
