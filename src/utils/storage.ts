@@ -1,4 +1,5 @@
 import {CRITTERS, getBondLevelFromXp} from '../data/creatures';
+import type {TranslationKey} from '../data/i18n';
 import {
   clampDecorCoords,
   DECOR_ITEMS,
@@ -77,7 +78,177 @@ export function normalizePreLevelBoosters(
 declare module '../types/game' {
   interface PlayerSaveData {
     preLevelBoosters?: PreLevelBoosterInventory;
+    unlockedOutfits?: string[];
+    equippedOutfits?: Record<string, string>;
   }
+}
+
+export type OutfitVisualStyle =
+  | 'default'
+  | 'sprout_crown'
+  | 'leaf_cape'
+  | 'cozy_scarf'
+  | 'flower_halo'
+  | 'starry_nightcap'
+  | 'honey_apron';
+
+export interface CritterOutfitDef {
+  id: string;
+  critterId: CritterId;
+  style: OutfitVisualStyle;
+  nameKey: TranslationKey;
+  unlockType: 'free' | 'coins' | 'stars';
+  cost: number;
+  accentColor: string;
+}
+
+const STYLE_ACCENTS: Record<OutfitVisualStyle, string> = {
+  default: '#E8C59E',
+  sprout_crown: '#FDE047',
+  leaf_cape: '#4CAF50',
+  cozy_scarf: '#E87A3E',
+  flower_halo: '#F472B6',
+  starry_nightcap: '#8B5CF6',
+  honey_apron: '#F59E0B',
+};
+
+const STYLE_NAME_KEYS: Record<OutfitVisualStyle, TranslationKey> = {
+  default: 'wardrobeDefaultLabel',
+  sprout_crown: 'outfitSproutCrown',
+  leaf_cape: 'outfitLeafCape',
+  cozy_scarf: 'outfitCozyScarf',
+  flower_halo: 'outfitFlowerHalo',
+  starry_nightcap: 'outfitStarryNightcap',
+  honey_apron: 'outfitHoneyApron',
+};
+
+const CRITTER_OUTFIT_PLAN: Record<
+  CritterId,
+  Array<{style: OutfitVisualStyle; unlockType: 'coins' | 'stars'; cost: number}>
+> = {
+  momo: [
+    {style: 'sprout_crown', unlockType: 'coins', cost: 60},
+    {style: 'leaf_cape', unlockType: 'coins', cost: 110},
+    {style: 'cozy_scarf', unlockType: 'stars', cost: 6},
+  ],
+  pip: [
+    {style: 'flower_halo', unlockType: 'coins', cost: 60},
+    {style: 'leaf_cape', unlockType: 'coins', cost: 110},
+    {style: 'sprout_crown', unlockType: 'stars', cost: 6},
+  ],
+  bubu: [
+    {style: 'honey_apron', unlockType: 'coins', cost: 60},
+    {style: 'cozy_scarf', unlockType: 'coins', cost: 110},
+    {style: 'starry_nightcap', unlockType: 'stars', cost: 8},
+  ],
+  kiko: [
+    {style: 'flower_halo', unlockType: 'coins', cost: 60},
+    {style: 'leaf_cape', unlockType: 'coins', cost: 110},
+    {style: 'sprout_crown', unlockType: 'stars', cost: 8},
+  ],
+  lumi: [
+    {style: 'starry_nightcap', unlockType: 'coins', cost: 60},
+    {style: 'cozy_scarf', unlockType: 'coins', cost: 110},
+    {style: 'sprout_crown', unlockType: 'stars', cost: 9},
+  ],
+  sora: [
+    {style: 'cozy_scarf', unlockType: 'coins', cost: 60},
+    {style: 'starry_nightcap', unlockType: 'coins', cost: 110},
+    {style: 'flower_halo', unlockType: 'stars', cost: 10},
+  ],
+  puff: [
+    {style: 'flower_halo', unlockType: 'coins', cost: 60},
+    {style: 'honey_apron', unlockType: 'coins', cost: 110},
+    {style: 'starry_nightcap', unlockType: 'stars', cost: 10},
+  ],
+  toto: [
+    {style: 'leaf_cape', unlockType: 'coins', cost: 60},
+    {style: 'honey_apron', unlockType: 'coins', cost: 110},
+    {style: 'sprout_crown', unlockType: 'stars', cost: 12},
+  ],
+};
+
+export const CRITTER_OUTFITS: CritterOutfitDef[] = CRITTERS.flatMap((critter) => {
+  const defaultEntry: CritterOutfitDef = {
+    id: 'default',
+    critterId: critter.id,
+    style: 'default',
+    nameKey: STYLE_NAME_KEYS.default,
+    unlockType: 'free',
+    cost: 0,
+    accentColor: STYLE_ACCENTS.default,
+  };
+  const extras: CritterOutfitDef[] = CRITTER_OUTFIT_PLAN[critter.id].map((spec) => ({
+    id: `${critter.id}_${spec.style}`,
+    critterId: critter.id,
+    style: spec.style,
+    nameKey: STYLE_NAME_KEYS[spec.style],
+    unlockType: spec.unlockType,
+    cost: spec.cost,
+    accentColor: STYLE_ACCENTS[spec.style],
+  }));
+  return [defaultEntry, ...extras];
+});
+
+const OUTFIT_BY_ID = new Map<string, CritterOutfitDef>(
+  CRITTER_OUTFITS.filter((o) => o.id !== 'default').map((o) => [o.id, o])
+);
+
+export function getOutfitsForCritter(critterId: CritterId): CritterOutfitDef[] {
+  return CRITTER_OUTFITS.filter((o) => o.critterId === critterId);
+}
+
+export function getOutfitById(outfitId: string | undefined): CritterOutfitDef | null {
+  if (!outfitId || outfitId === 'default') return null;
+  return OUTFIT_BY_ID.get(outfitId) ?? null;
+}
+
+export function isOutfitUnlocked(save: PlayerSaveData, outfitId: string): boolean {
+  if (outfitId === 'default') return true;
+  return Array.isArray(save.unlockedOutfits) && save.unlockedOutfits.includes(outfitId);
+}
+
+export function getEquippedOutfitId(save: PlayerSaveData, critterId: CritterId): string {
+  const id = save.equippedOutfits?.[critterId];
+  if (!id || id === 'default') return 'default';
+  const def = OUTFIT_BY_ID.get(id);
+  if (!def || def.critterId !== critterId) return 'default';
+  return isOutfitUnlocked(save, id) ? id : 'default';
+}
+
+let equippedOutfitsCache: Record<string, string> = {};
+const outfitCacheListeners = new Set<() => void>();
+
+export function syncEquippedOutfitsCache(equipped: Record<string, string> | undefined): void {
+  const next: Record<string, string> = {};
+  if (equipped && typeof equipped === 'object') {
+    for (const [k, v] of Object.entries(equipped)) {
+      if (typeof v === 'string' && v !== 'default') {
+        next[k] = v;
+      }
+    }
+  }
+  const prevKeys = Object.keys(equippedOutfitsCache);
+  const nextKeys = Object.keys(next);
+  if (
+    prevKeys.length === nextKeys.length &&
+    nextKeys.every((k) => equippedOutfitsCache[k] === next[k])
+  ) {
+    return;
+  }
+  equippedOutfitsCache = next;
+  outfitCacheListeners.forEach((fn) => fn());
+}
+
+export function getEquippedOutfitsSnapshot(): Record<string, string> {
+  return equippedOutfitsCache;
+}
+
+export function subscribeEquippedOutfits(listener: () => void): () => void {
+  outfitCacheListeners.add(listener);
+  return () => {
+    outfitCacheListeners.delete(listener);
+  };
 }
 
 export function getTodayKey(): string {
@@ -212,6 +383,8 @@ export function createInitialSaveData(): PlayerSaveData {
     placedDecor: STARTER_PLACED_DECOR.map((item) => ({...item})),
     claimedCozyMilestones: [],
     completedWishIds: [],
+    unlockedOutfits: [],
+    equippedOutfits: {},
   };
 }
 
@@ -412,6 +585,29 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
 
   const winStreak = Math.max(0, Math.floor(Number(raw.winStreak ?? 0)) || 0);
 
+  const unlockedOutfitSet = new Set<string>();
+  if (Array.isArray(raw.unlockedOutfits)) {
+    for (const id of raw.unlockedOutfits) {
+      if (typeof id === 'string' && OUTFIT_BY_ID.has(id)) {
+        unlockedOutfitSet.add(id);
+      }
+    }
+  }
+  const unlockedOutfits = Array.from(unlockedOutfitSet);
+
+  const equippedOutfits: Record<string, string> = {};
+  if (raw.equippedOutfits && typeof raw.equippedOutfits === 'object') {
+    for (const c of CRITTERS) {
+      const candidate = raw.equippedOutfits[c.id];
+      if (typeof candidate === 'string' && candidate !== 'default') {
+        const def = OUTFIT_BY_ID.get(candidate);
+        if (def && def.critterId === c.id && unlockedOutfitSet.has(candidate)) {
+          equippedOutfits[c.id] = candidate;
+        }
+      }
+    }
+  }
+
   const normalized: PlayerSaveData = {
     ...base,
     ...raw,
@@ -478,6 +674,8 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
     completedWishIds: Array.isArray(raw.completedWishIds)
       ? raw.completedWishIds.filter((id): id is string => typeof id === 'string')
       : [],
+    unlockedOutfits,
+    equippedOutfits,
   };
 
   return evaluateCritterUnlocks(normalized).nextSave;
@@ -486,15 +684,24 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
 export function loadSaveFromLocalStorage(): PlayerSaveData {
   try {
     const rawStr = localStorage.getItem(STORAGE_KEY);
-    if (!rawStr) return createInitialSaveData();
+    if (!rawStr) {
+      const init = createInitialSaveData();
+      syncEquippedOutfitsCache(init.equippedOutfits);
+      return init;
+    }
     const parsed = JSON.parse(rawStr) as Partial<PlayerSaveData>;
-    return normalizeSaveData(parsed);
+    const normalized = normalizeSaveData(parsed);
+    syncEquippedOutfitsCache(normalized.equippedOutfits);
+    return normalized;
   } catch {
-    return createInitialSaveData();
+    const init = createInitialSaveData();
+    syncEquippedOutfitsCache(init.equippedOutfits);
+    return init;
   }
 }
 
 export function persistSaveToLocalStorage(save: PlayerSaveData): void {
+  syncEquippedOutfitsCache(save.equippedOutfits);
   try {
     localStorage.setItem(
       STORAGE_KEY,

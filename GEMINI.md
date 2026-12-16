@@ -1,7 +1,7 @@
-# Sprout's Loft — AI & Engineering Guardrails
+# Sprout Match — AI & Engineering Guardrails
 
 > **Scope:** `animation-2d/packages/game/`  
-> **App Name:** `Sprout's Loft`
+> **App Name:** `Sprout Match`
 
 ## 1. Invariants (Immutable Rules)
 

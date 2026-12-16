@@ -1,4 +1,4 @@
-# Release Log — Sprout's Loft (`Sprout-Studio`)
+# Release Log — Sprout Match (`Sprout-Studio`)
 
 > **Project Status:** Developing (`v0.x-dev` baseline — official launch will be **`v1.0`**)  
 > **Language Policy:** **English-only** for all game content, release notes, and public announcements.  
@@ -15,6 +15,13 @@
 ---
 
 ## [Unreleased]
+### Added
+- **Brand Identity & App Icon Refresh — `Sprout Match` (`capacitor.config.ts`, `android/app/src/main/res/values/strings.xml`, `index.html`, `vite.config.ts`, `src/data/i18n.ts`, `GEMINI.md`, `public/`, `android/app/src/main/res/mipmap-*`):** Rebranded the game title from `Sprout's Loft` to `Sprout Match` while preserving `appId` (`com.sproutstudio.match3`) and `STORAGE_KEY` (`lumigrove_player_save_v1`). Designed a new Neo-Cozy 2D vector app icon featuring Sprout the Fox with sparkling Match-3 gems (`public/icon.svg`, `public/favicon.svg`) and exported updated PNG/ICO assets across `public/` and all Android `mipmap-mdpi` through `mipmap-xxxhdpi` densities (`ic_launcher.png`, `ic_launcher_round.png`, `ic_launcher_foreground.png`).
+- **Tiny Desk Foundry Studio Splash (`src/App.tsx`, `src/index.css`, `src/data/i18n.ts`):** Added a cold-start studio splash featuring a custom Neo-Cozy vector logo (tiny wooden desk, glowing lamp, and potted sprout) with `Presents` and `TINY DESK FOUNDRY`, holding ~1.4s (600ms under `prefers-reduced-motion`) with instant tap-anywhere skip that preserves the Web `AudioContext` gesture gate.
+- **Critter Sanctuary & Wardrobe + Outfits System (`src/utils/storage.ts`, `src/components/CritterPuppet.tsx`, `src/components/SanctuaryScreen.tsx`, `src/App.tsx`):** Added safe save fields `unlockedOutfits?: string[]` and `equippedOutfits?: Record<string, string>` with backward-compatible normalization for localStorage and JSON restore, plus 4 outfits per critter across all 8 critters (`Default` + 3 unlockables via Dew Coins or Stars across 6 vector styles: *Sprout Crown*, *Leaf Cape*, *Cozy Scarf*, *Flower Halo*, *Starry Nightcap*, *Honey Apron*). Overhauled `SanctuaryScreen` into **Sanctuary & Wardrobe** with a personality-tinted Spotlight Stage (Daylight/Cozy Night stage preview toggle, dais pedestal, live outfit preview before Unlock/Equip, and `Set as Active Partner`), segmented Critters/Wardrobe drawer, and reactive `CritterPuppet` outfit sync across Sanctuary, Loft, PreLevelModal, and Match-3.
+### Improved
+- **Board-Edge Mascot Framing (`src/components/Match3Screen.tsx`):** Lowered the top-right board-edge `<CritterPuppet />` anchor (`-top-4` / `sm:-top-5`) so Sprout's full head, ears, outfit, and expression remain cleanly visible below the top HUD.
+- **Accessibility & QA (`src/components/SanctuaryScreen.tsx`):** Added `aria-label` to the mobile Back button in Sanctuary. Verified on `390×844` touch (Daylight & Cozy Night) with 0 console errors, 0 `AudioContext` warnings, 0 nested `<button>` elements, and no horizontal overflow (`scrollWidth <= 390`).
 ### Fixed
 - **APK overwrite stale-cache fix — Capacitor native (`src/main.tsx`, `vite.config.ts`):** `VitePWA` stays fully disabled when `mode === 'capacitor'` (`disable: isCapacitor`, verified — no `sw.js`/`registerSW.js` emitted in Capacitor builds). On native (`Capacitor.isNativePlatform()`) the app now unregisters every legacy Service Worker registration, deletes all `CacheStorage` entries (`caches.keys()` → `caches.delete()`), and reloads exactly once (guarded by the `sw_reload_v1` `sessionStorage` flag) only when a controlling Service Worker was removed — so an overwritten APK always boots fresh bundled code without requiring an uninstall. `localStorage` (incl. `lumigrove_player_save_v1`) is never touched by this cleanup; web/PWA builds still register the Service Worker normally.
 ### Improved

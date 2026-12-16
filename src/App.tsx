@@ -45,13 +45,16 @@ import {soundEngine} from './utils/audio';
 import {
   evaluateCritterUnlocks,
   exportAccountBackupFile,
+  getOutfitById,
   getTodayKey,
+  getTotalStars,
   loadSaveFromLocalStorage,
   normalizePreLevelBoosters,
   persistSaveToLocalStorage,
   PRE_LEVEL_BOOSTER_COSTS,
   PreLevelBoosterKind,
   SelectedPreBoosters,
+  syncEquippedOutfitsCache,
 } from './utils/storage';
 
 function getDemoQueryParams(): {
@@ -193,6 +196,8 @@ export default function App() {
     }
     if (!isDemo) {
       persistSaveToLocalStorage(save);
+    } else {
+      syncEquippedOutfitsCache(save.equippedOutfits);
     }
   }, [save, isDemo]);
 
@@ -231,16 +236,20 @@ export default function App() {
     };
   }, [showTitleScreen, splashExiting]);
 
-  // Auto-Splash: hold ~800ms then fade out smoothly in ~250ms
+  // Auto-Splash: hold ~1400ms (600ms reduced motion) then fade out smoothly in ~260ms
   useEffect(() => {
     if (!showTitleScreen) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const holdMs = reduced ? 600 : 1400;
     let fadeTimer: number | undefined;
     const holdTimer = window.setTimeout(() => {
       setSplashExiting(true);
       fadeTimer = window.setTimeout(() => {
         setShowTitleScreen(false);
-      }, 250);
-    }, 800);
+      }, 260);
+    }, holdMs);
 
     return () => {
       window.clearTimeout(holdTimer);
@@ -532,6 +541,88 @@ export default function App() {
   const handleSelectHomeCompanion = useCallback(
     (id: CritterId) => {
       updateSave((prev) => ({...prev, activeCompanionId: id}));
+    },
+    [updateSave]
+  );
+
+  const handleUnlockOutfit = useCallback(
+    (
+      critterId: CritterId,
+      outfitId: string
+    ): {success: boolean; reason?: 'coins' | 'stars'} => {
+      if (outfitId === 'default') {
+        updateSave((prev) => ({
+          ...prev,
+          equippedOutfits: {...(prev.equippedOutfits ?? {}), [critterId]: 'default'},
+        }));
+        return {success: true};
+      }
+      const def = getOutfitById(outfitId);
+      if (!def || def.critterId !== critterId) return {success: false};
+
+      const owned = save.unlockedOutfits ?? [];
+      if (owned.includes(outfitId)) {
+        updateSave((prev) => ({
+          ...prev,
+          equippedOutfits: {...(prev.equippedOutfits ?? {}), [critterId]: outfitId},
+        }));
+        return {success: true};
+      }
+
+      if (def.unlockType === 'coins') {
+        if (save.dewCoins < def.cost) return {success: false, reason: 'coins'};
+        updateSave((prev) => {
+          if (prev.dewCoins < def.cost) return prev;
+          const prevOwned = prev.unlockedOutfits ?? [];
+          if (prevOwned.includes(outfitId)) {
+            return {
+              ...prev,
+              equippedOutfits: {...(prev.equippedOutfits ?? {}), [critterId]: outfitId},
+            };
+          }
+          return {
+            ...prev,
+            dewCoins: prev.dewCoins - def.cost,
+            unlockedOutfits: [...prevOwned, outfitId],
+            equippedOutfits: {...(prev.equippedOutfits ?? {}), [critterId]: outfitId},
+          };
+        });
+        return {success: true};
+      }
+
+      if (def.unlockType === 'stars') {
+        const stars = getTotalStars(save);
+        if (stars < def.cost) return {success: false, reason: 'stars'};
+        updateSave((prev) => {
+          if (getTotalStars(prev) < def.cost) return prev;
+          const prevOwned = prev.unlockedOutfits ?? [];
+          return {
+            ...prev,
+            unlockedOutfits: prevOwned.includes(outfitId) ? prevOwned : [...prevOwned, outfitId],
+            equippedOutfits: {...(prev.equippedOutfits ?? {}), [critterId]: outfitId},
+          };
+        });
+        return {success: true};
+      }
+
+      return {success: false};
+    },
+    [save, updateSave]
+  );
+
+  const handleEquipOutfit = useCallback(
+    (critterId: CritterId, outfitId: string) => {
+      updateSave((prev) => {
+        if (outfitId !== 'default') {
+          const def = getOutfitById(outfitId);
+          const owned = prev.unlockedOutfits ?? [];
+          if (!def || def.critterId !== critterId || !owned.includes(outfitId)) return prev;
+        }
+        return {
+          ...prev,
+          equippedOutfits: {...(prev.equippedOutfits ?? {}), [critterId]: outfitId},
+        };
+      });
     },
     [updateSave]
   );
@@ -1173,6 +1264,8 @@ export default function App() {
           onPetCritter={handlePetCritter}
           onFeedCritter={handleFeedCritter}
           onSelectHomeCompanion={handleSelectHomeCompanion}
+          onUnlockOutfit={handleUnlockOutfit}
+          onEquipOutfit={handleEquipOutfit}
         />
       )}
 
@@ -1453,9 +1546,10 @@ export default function App() {
         {showTitleScreen && (
           <motion.div
             key="auto-splash"
+            data-testid="studio-splash"
             role="button"
             tabIndex={0}
-            aria-label={t(save.language, 'appName')}
+            aria-label={t(save.language, 'studioName')}
             initial={{opacity: 1, scale: 1}}
             animate={
               splashExiting
@@ -1463,7 +1557,7 @@ export default function App() {
                 : {opacity: 1, scale: 1}
             }
             exit={{opacity: 0}}
-            transition={{duration: 0.25, ease: 'easeOut'}}
+            transition={{duration: 0.26, ease: 'easeOut'}}
             onClick={handleEnterFromTitle}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -1478,27 +1572,95 @@ export default function App() {
             className="fixed inset-0 z-[200] flex flex-col items-center justify-center cozy-wall-bg text-[var(--cozy-ink)] px-6 pt-[max(32px,env(safe-area-inset-top))] pb-[max(36px,env(safe-area-inset-bottom))] select-none cursor-pointer"
           >
             <div className="flex flex-col items-center justify-center gap-5 text-center max-w-sm">
+              {/* Tiny Desk Foundry Neo-Cozy Vector Logo */}
               <motion.div
-                animate={{y: [0, -6, 0]}}
-                transition={{duration: 2.2, repeat: Infinity, ease: 'easeInOut'}}
-                style={{willChange: 'transform'}}
-                className="w-40 h-40 sm:w-48 sm:h-48 rounded-[32px] bg-[var(--cozy-card)] border-[3px] border-[var(--cozy-border)] shadow-[0_6px_0_var(--cozy-border)] flex items-center justify-center p-4"
+                initial={{opacity: 0, scale: 0.9, y: 10}}
+                animate={{opacity: 1, scale: 1, y: 0}}
+                transition={{duration: 0.36, ease: 'easeOut'}}
+                style={{willChange: 'transform, opacity'}}
+                className="w-40 h-40 sm:w-44 sm:h-44 rounded-[32px] bg-[var(--cozy-card)] border-[3px] border-[var(--cozy-border)] shadow-[0_6px_0_var(--cozy-border)] flex items-center justify-center p-3.5"
               >
-                <img
-                  src={sproutTitleImg}
-                  alt={t(save.language, 'appName')}
-                  className="w-full h-full object-contain pointer-events-none"
-                />
+                <svg
+                  viewBox="0 0 160 160"
+                  className="w-full h-full pointer-events-none"
+                  aria-hidden="true"
+                >
+                  {/* Warm backdrop badge */}
+                  <circle cx="80" cy="78" r="62" fill="#FFF4CC" stroke="#4A2E1B" strokeWidth="3.5" />
+                  {/* Lamp warm light cone */}
+                  <polygon
+                    points="62,56 30,104 94,104"
+                    fill="#FDE047"
+                    opacity="0.34"
+                    className="animate-foundry-lamp"
+                  />
+                  {/* Desk Lamp */}
+                  <path
+                    d="M36 106 L36 62 Q36 46 54 44 L66 44"
+                    fill="none"
+                    stroke="#4A2E1B"
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                  />
+                  <rect x="28" y="102" width="20" height="7" rx="3.5" fill="#E87A3E" stroke="#4A2E1B" strokeWidth="3" />
+                  <path
+                    d="M52 40 L76 40 L84 56 L46 56 Z"
+                    fill="#E87A3E"
+                    stroke="#4A2E1B"
+                    strokeWidth="3.5"
+                    strokeLinejoin="round"
+                  />
+                  <ellipse cx="65" cy="56" rx="10" ry="3.5" fill="#FDE047" stroke="#4A2E1B" strokeWidth="2.5" />
+                  {/* Potted Sprout on the Desk */}
+                  <path
+                    d="M96 86 L122 86 L118 106 L100 106 Z"
+                    fill="#E8C59E"
+                    stroke="#4A2E1B"
+                    strokeWidth="3.5"
+                    strokeLinejoin="round"
+                  />
+                  <rect x="94" y="81" width="30" height="7" rx="3" fill="#D5A876" stroke="#4A2E1B" strokeWidth="3" />
+                  <path d="M109 81 Q109 64 111 56" stroke="#4A2E1B" strokeWidth="3.8" strokeLinecap="round" />
+                  <path
+                    d="M110 66 C122 52 136 56 132 68 C128 76 116 74 110 66 Z"
+                    fill="#63C76A"
+                    stroke="#4A2E1B"
+                    strokeWidth="3.2"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M109 68 C97 54 84 60 88 71 C92 78 103 75 109 68 Z"
+                    fill="#4CAF50"
+                    stroke="#4A2E1B"
+                    strokeWidth="3.2"
+                    strokeLinejoin="round"
+                  />
+                  {/* Tiny Wooden Desk */}
+                  <rect x="20" y="106" width="120" height="12" rx="5" fill="#D5A876" stroke="#4A2E1B" strokeWidth="3.8" />
+                  <rect x="30" y="118" width="10" height="22" rx="3" fill="#B9733C" stroke="#4A2E1B" strokeWidth="3.5" />
+                  <rect x="120" y="118" width="10" height="22" rx="3" fill="#B9733C" stroke="#4A2E1B" strokeWidth="3.5" />
+                  <rect x="52" y="118" width="56" height="8" rx="3" fill="#E8C59E" stroke="#4A2E1B" strokeWidth="3" />
+                </svg>
               </motion.div>
 
-              <div className="space-y-1.5">
-                <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-[var(--cozy-ink)]">
-                  {t(save.language, 'appName')}
-                </h1>
-                <p className="text-sm font-bold text-[var(--cozy-ink-soft)]">
-                  {t(save.language, 'appSubtitle')}
+              <motion.div
+                initial={{opacity: 0, y: 8}}
+                animate={{opacity: 1, y: 0}}
+                transition={{duration: 0.36, delay: 0.08, ease: 'easeOut'}}
+                style={{willChange: 'transform, opacity'}}
+                className="space-y-1"
+              >
+                <p className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-[var(--cozy-ink-soft)]">
+                  {t(save.language, 'studioPresents')}
                 </p>
-              </div>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-wider text-[var(--cozy-ink)]">
+                  {t(save.language, 'studioName')}
+                </h1>
+              </motion.div>
+
+              <p className="text-xs font-bold text-[var(--cozy-ink-soft)] opacity-75">
+                {t(save.language, 'tapToSkip')}
+              </p>
             </div>
           </motion.div>
         )}

@@ -2,7 +2,7 @@ import type {CapacitorConfig} from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.sproutstudio.match3',
-  appName: "Sprout's Loft",
+  appName: 'Sprout Match',
   webDir: 'dist',
   backgroundColor: '#FFF8E7',
 };

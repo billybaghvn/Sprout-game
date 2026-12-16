@@ -914,9 +914,29 @@
   .animate-streak-spawn,
   .animate-wish-heart,
   .animate-hud-chip-pop,
-  .goal-cleared-pill {
+  .goal-cleared-pill,
+  .animate-foundry-lamp {
     animation: none !important;
   }
+}
+
+@keyframes foundryLampGlow {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: translateZ(0) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translateZ(0) scale(1.03);
+  }
+}
+
+.animate-foundry-lamp {
+  transform-origin: center top;
+  animation: foundryLampGlow 2.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
 
 /* Pre-level prep modal (shared by Loft / Map / end-screen) */
 .pre-level-panel {
@@ -941,6 +961,4 @@
   background: var(--cozy-modal-bg);
   border-color: var(--cozy-border);
   box-shadow: 0 6px 0 var(--cozy-border);
-}
-
 }

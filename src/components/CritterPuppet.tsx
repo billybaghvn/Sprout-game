@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useSyncExternalStore} from 'react';
 import {motion} from 'motion/react';
 import foxCuriousSvg from '../assets/fox-states/fox_curious.svg';
 import foxFocusedSvg from '../assets/fox-states/fox_focused.svg';
@@ -7,11 +7,18 @@ import foxIdleSvg from '../assets/fox-states/fox_idle.svg';
 import foxShockedSvg from '../assets/fox-states/fox_shocked.svg';
 import foxSmugSvg from '../assets/fox-states/fox_smug.svg';
 import {AccessoryId, CritterId, ReactionType} from '../types/game';
+import {
+  getEquippedOutfitsSnapshot,
+  getOutfitById,
+  OutfitVisualStyle,
+  subscribeEquippedOutfits,
+} from '../utils/storage';
 
 interface CritterPuppetProps {
   id: CritterId;
   reaction?: ReactionType;
   accessoryId?: AccessoryId;
+  outfitId?: string;
   size?: number;
   locked?: boolean;
   onTap?: () => void;
@@ -23,6 +30,179 @@ interface CritterPuppetProps {
    * markup. Defaults to `true` for backward compatibility.
    */
   interactive?: boolean;
+}
+
+interface CritterOutfitAnchor {
+  headX: number;
+  headY: number;
+  headScale: number;
+  neckX: number;
+  neckY: number;
+  neckScale: number;
+  bodyY: number;
+  bodyScale: number;
+}
+
+const CRITTER_OUTFIT_ANCHORS: Record<CritterId, CritterOutfitAnchor> = {
+  momo: {headX: 80, headY: 30, headScale: 1, neckX: 80, neckY: 103, neckScale: 1, bodyY: 112, bodyScale: 1},
+  pip: {headX: 80, headY: 42, headScale: 0.92, neckX: 80, neckY: 112, neckScale: 1.04, bodyY: 118, bodyScale: 1.02},
+  bubu: {headX: 80, headY: 40, headScale: 0.95, neckX: 80, neckY: 98, neckScale: 1.02, bodyY: 110, bodyScale: 1.05},
+  kiko: {headX: 80, headY: 50, headScale: 0.9, neckX: 80, neckY: 102, neckScale: 1.02, bodyY: 112, bodyScale: 1.02},
+  lumi: {headX: 80, headY: 46, headScale: 0.92, neckX: 80, neckY: 112, neckScale: 0.98, bodyY: 118, bodyScale: 0.98},
+  sora: {headX: 80, headY: 46, headScale: 0.9, neckX: 80, neckY: 100, neckScale: 0.94, bodyY: 112, bodyScale: 0.94},
+  puff: {headX: 80, headY: 46, headScale: 0.92, neckX: 80, neckY: 103, neckScale: 0.96, bodyY: 114, bodyScale: 0.96},
+  toto: {headX: 80, headY: 38, headScale: 0.94, neckX: 80, neckY: 116, neckScale: 0.98, bodyY: 122, bodyScale: 0.96},
+};
+
+function renderOutfitVector(style: OutfitVisualStyle, a: CritterOutfitAnchor): React.ReactNode {
+  if (style === 'default') return null;
+
+  switch (style) {
+    case 'sprout_crown':
+      return (
+        <g transform={`translate(${a.headX}, ${a.headY}) scale(${a.headScale})`}>
+          <path
+            d="M-24 6 L-18 -14 L-6 -2 L0 -18 L6 -2 L18 -14 L24 6 Z"
+            fill="#FDE047"
+            stroke="#4A2E1B"
+            strokeWidth="3.6"
+            strokeLinejoin="round"
+          />
+          <circle cx="0" cy="-2" r="4.2" fill="#4CAF50" stroke="#4A2E1B" strokeWidth="2.2" />
+          <path
+            d="M0 -18 Q7 -28 15 -23 Q9 -14 0 -18 Z"
+            fill="#86EFAC"
+            stroke="#4A2E1B"
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+        </g>
+      );
+    case 'flower_halo':
+      return (
+        <g transform={`translate(${a.headX}, ${a.headY + 2}) scale(${a.headScale})`}>
+          <path
+            d="M-26 4 Q0 -8 26 4"
+            fill="none"
+            stroke="#4CAF50"
+            strokeWidth="4.2"
+            strokeLinecap="round"
+          />
+          {[
+            {x: -18, y: 0, petal: '#F9A8D4'},
+            {x: 0, y: -4, petal: '#FDE047'},
+            {x: 18, y: 0, petal: '#F472B6'},
+          ].map((fl, i) => (
+            <g key={i} transform={`translate(${fl.x}, ${fl.y})`}>
+              <circle cx="0" cy="-4.5" r="4.2" fill={fl.petal} stroke="#4A2E1B" strokeWidth="2" />
+              <circle cx="-4.2" cy="1" r="4.2" fill={fl.petal} stroke="#4A2E1B" strokeWidth="2" />
+              <circle cx="4.2" cy="1" r="4.2" fill={fl.petal} stroke="#4A2E1B" strokeWidth="2" />
+              <circle cx="0" cy="-1" r="2.6" fill="#FFF8E7" stroke="#4A2E1B" strokeWidth="1.6" />
+            </g>
+          ))}
+        </g>
+      );
+    case 'starry_nightcap':
+      return (
+        <g transform={`translate(${a.headX}, ${a.headY + 2}) scale(${a.headScale})`}>
+          <path
+            d="M-24 6 C-20 -16 2 -26 24 -12 C18 -4 26 6 32 10 L24 12 C12 2 -12 4 -24 6 Z"
+            fill="#7C3AED"
+            stroke="#4A2E1B"
+            strokeWidth="3.5"
+            strokeLinejoin="round"
+          />
+          <rect
+            x="-26"
+            y="2"
+            width="52"
+            height="9"
+            rx="4.5"
+            fill="#FFFDF5"
+            stroke="#4A2E1B"
+            strokeWidth="3"
+          />
+          <circle cx="32" cy="10" r="6" fill="#FDE047" stroke="#4A2E1B" strokeWidth="2.6" />
+          <polygon
+            points="-4,-14 -2,-9 3,-9 -1,-6 0,-1 -4,-4 -8,-1 -7,-6 -11,-9 -6,-9"
+            fill="#FDE047"
+          />
+        </g>
+      );
+    case 'cozy_scarf':
+      return (
+        <g transform={`translate(${a.neckX}, ${a.neckY}) scale(${a.neckScale})`}>
+          <path
+            d="M-30 -4 Q0 8 30 -4 Q32 10 0 14 Q-32 10 -30 -4 Z"
+            fill="#E87A3E"
+            stroke="#4A2E1B"
+            strokeWidth="3.4"
+            strokeLinejoin="round"
+          />
+          <rect
+            x="6"
+            y="2"
+            width="13"
+            height="22"
+            rx="5"
+            fill="#FDE8E1"
+            stroke="#4A2E1B"
+            strokeWidth="3.2"
+          />
+          <line x1="9" y1="9" x2="16" y2="9" stroke="#E87A3E" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="9" y1="15" x2="16" y2="15" stroke="#E87A3E" strokeWidth="2.5" strokeLinecap="round" />
+        </g>
+      );
+    case 'leaf_cape':
+      return (
+        <g transform={`translate(${a.neckX}, ${a.neckY}) scale(${a.neckScale})`}>
+          <path
+            d="M-34 0 Q-42 22 -24 32 Q0 24 24 32 Q42 22 34 0 Q0 10 -34 0 Z"
+            fill="#4CAF50"
+            stroke="#4A2E1B"
+            strokeWidth="3.4"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M-24 2 Q0 11 24 2"
+            fill="none"
+            stroke="#86EFAC"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
+          <circle cx="0" cy="7" r="5" fill="#FDE047" stroke="#4A2E1B" strokeWidth="2.4" />
+        </g>
+      );
+    case 'honey_apron':
+      return (
+        <g transform={`translate(80, ${a.bodyY}) scale(${a.bodyScale})`}>
+          <path
+            d="M-26 -8 L26 -8 L30 22 Q0 29 -30 22 Z"
+            fill="#FFFDF5"
+            stroke="#4A2E1B"
+            strokeWidth="3.4"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M-26 -8 Q0 -2 26 -8"
+            fill="none"
+            stroke="#F59E0B"
+            strokeWidth="4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M-11 4 L11 4 L10 15 Q0 20 -10 15 Z"
+            fill="#FDE047"
+            stroke="#4A2E1B"
+            strokeWidth="2.6"
+            strokeLinejoin="round"
+          />
+          <circle cx="0" cy="11" r="2.6" fill="#E87A3E" />
+        </g>
+      );
+    default:
+      return null;
+  }
 }
 
 function resolveSproutSvg(reaction: ReactionType): string {
@@ -55,12 +235,22 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
   id,
   reaction = 'idle',
   accessoryId = 'none',
+  outfitId,
   size = 180,
   locked = false,
   onTap,
   className = '',
   interactive = true,
 }) => {
+  const equippedOutfitsMap = useSyncExternalStore(
+    subscribeEquippedOutfits,
+    getEquippedOutfitsSnapshot,
+    getEquippedOutfitsSnapshot
+  );
+  const resolvedOutfitId = outfitId ?? equippedOutfitsMap[id] ?? 'default';
+  const outfitStyle: OutfitVisualStyle =
+    getOutfitById(resolvedOutfitId)?.style ?? 'default';
+  const outfitAnchor = CRITTER_OUTFIT_ANCHORS[id];
   const getBodyAnimate = () => {
     if (locked) return {scale: 1, y: 0, rotate: 0};
     switch (reaction) {
@@ -483,6 +673,18 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
     return null;
   };
 
+  const renderOutfitOverlay = () => {
+    if (locked || outfitStyle === 'default') return null;
+    return (
+      <svg
+        viewBox="0 0 160 160"
+        className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
+      >
+        {renderOutfitVector(outfitStyle, outfitAnchor)}
+      </svg>
+    );
+  };
+
   const content = (
     <>
       {/* Flat 2D ground shadow (no blur) */}
@@ -505,6 +707,7 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
             }`}
           />
           {renderAccessoryOverlay()}
+          {renderOutfitOverlay()}
           {renderReactionParticles()}
         </motion.div>
       ) : (
@@ -516,6 +719,7 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
           animate={getBodyAnimate()}
         >
           {renderOtherCritterSvg()}
+          {!locked && outfitStyle !== 'default' && renderOutfitVector(outfitStyle, outfitAnchor)}
           {renderReactionParticles()}
         </motion.svg>
       )}
@@ -534,6 +738,8 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
       <motion.div
         className={shellClassName}
         style={{width: size, height: size}}
+        data-critter-id={id}
+        data-outfit-id={resolvedOutfitId}
         aria-hidden="true"
       >
         {content}
@@ -549,6 +755,8 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
       whileTap={onTap && !locked ? {scale: 0.93} : undefined}
       className={shellClassName}
       style={{width: size, height: size}}
+      data-critter-id={id}
+      data-outfit-id={resolvedOutfitId}
     >
       {content}
     </motion.button>

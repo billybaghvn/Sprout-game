@@ -15,11 +15,11 @@ export default defineConfig(({mode}) => {
       VitePWA({
         disable: isCapacitor,
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'favicon.ico', 'apple-touch-icon.png'],
+        includeAssets: ['icon.svg', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
-          name: "Sprout's Loft",
-          short_name: "Sprout's Loft",
+          name: 'Sprout Match',
+          short_name: 'Sprout Match',
           description: 'Cozy 2D Match-3 puzzle & loft decorating game with Sprout the Fox.',
           theme_color: '#FFF8E7',
           background_color: '#FFF8E7',

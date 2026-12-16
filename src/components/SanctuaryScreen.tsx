@@ -2,20 +2,30 @@ import React, {useEffect, useState} from 'react';
 import {
   ArrowLeft,
   Check,
+  Coins,
   Cookie,
   Heart,
   Home,
   Lock,
+  Moon,
+  Shirt,
   ShoppingBag,
   Sparkles,
-  PawPrint,
   Star,
+  Sun,
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {CRITTERS, getBondProgress, getCritterById} from '../data/creatures';
 import {t} from '../data/i18n';
 import {CritterId, PlayerSaveData, ReactionType} from '../types/game';
 import {soundEngine} from '../utils/audio';
+import {
+  getEquippedOutfitId,
+  getOutfitById,
+  getOutfitsForCritter,
+  getTotalStars,
+  isOutfitUnlocked,
+} from '../utils/storage';
 import {CozyBackdrop} from './CozyBackdrop';
 import {CritterPuppet} from './CritterPuppet';
 import {GemIcon} from './GemTile';
@@ -27,18 +37,79 @@ interface SanctuaryScreenProps {
   onPetCritter: (id: CritterId) => {leveledUp: boolean; newLevel: number};
   onFeedCritter: (id: CritterId) => {success: boolean; leveledUp: boolean; newLevel: number};
   onSelectHomeCompanion: (id: CritterId) => void;
+  onUnlockOutfit: (
+    critterId: CritterId,
+    outfitId: string
+  ) => {success: boolean; reason?: 'coins' | 'stars'};
+  onEquipOutfit: (critterId: CritterId, outfitId: string) => void;
 }
 
-// Per-critter theme for roster card (warm cozy vector palette)
-const CRITTER_CARD_THEME: Record<CritterId, {bg: string; accent: string; shadow: string}> = {
-  momo: {bg: '#FFF4CC', accent: '#E87A3E', shadow: '#F5D8A0'},
-  pip: {bg: '#E4F5E1', accent: '#4CAF50', shadow: '#C8E8C0'},
-  bubu: {bg: '#FFF4CC', accent: '#C58547', shadow: '#F5E0A0'},
-  kiko: {bg: '#E1F2FE', accent: '#3BA99C', shadow: '#C0E8F0'},
-  lumi: {bg: '#E8E0FE', accent: '#7A68A6', shadow: '#D8D0F0'},
-  sora: {bg: '#FDE8E1', accent: '#D8A27A', shadow: '#F5D0C8'},
-  puff: {bg: '#FCE7F3', accent: '#EC4899', shadow: '#F5D0D8'},
-  toto: {bg: '#FFF4CC', accent: '#D48A3B', shadow: '#F5D8A0'},
+const CRITTER_STAGE_THEME: Record<
+  CritterId,
+  {
+    bgLight: string;
+    bgDark: string;
+    pedestalLight: string;
+    pedestalDark: string;
+    accent: string;
+  }
+> = {
+  momo: {
+    bgLight: '#FFF4CC',
+    bgDark: '#362B1E',
+    pedestalLight: '#F5D8A0',
+    pedestalDark: '#4D3B27',
+    accent: '#E87A3E',
+  },
+  pip: {
+    bgLight: '#E4F5E1',
+    bgDark: '#1F3326',
+    pedestalLight: '#C8E8C0',
+    pedestalDark: '#2A4733',
+    accent: '#4CAF50',
+  },
+  bubu: {
+    bgLight: '#FFF4CC',
+    bgDark: '#352A1D',
+    pedestalLight: '#F5E0A0',
+    pedestalDark: '#4B3A26',
+    accent: '#C58547',
+  },
+  kiko: {
+    bgLight: '#E1F2FE',
+    bgDark: '#1D2F38',
+    pedestalLight: '#C0E8F0',
+    pedestalDark: '#27404D',
+    accent: '#3BA99C',
+  },
+  lumi: {
+    bgLight: '#E8E0FE',
+    bgDark: '#29223B',
+    pedestalLight: '#D8D0F0',
+    pedestalDark: '#3B3054',
+    accent: '#7A68A6',
+  },
+  sora: {
+    bgLight: '#FDE8E1',
+    bgDark: '#382522',
+    pedestalLight: '#F5D0C8',
+    pedestalDark: '#4F342F',
+    accent: '#D8A27A',
+  },
+  puff: {
+    bgLight: '#FCE7F3',
+    bgDark: '#382231',
+    pedestalLight: '#F5D0D8',
+    pedestalDark: '#4F3044',
+    accent: '#EC4899',
+  },
+  toto: {
+    bgLight: '#FFF4CC',
+    bgDark: '#36291D',
+    pedestalLight: '#F5D8A0',
+    pedestalDark: '#4B3826',
+    accent: '#D48A3B',
+  },
 };
 
 export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
@@ -48,9 +119,18 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
   onPetCritter,
   onFeedCritter,
   onSelectHomeCompanion,
+  onUnlockOutfit,
+  onEquipOutfit,
 }) => {
   const lang = save.language;
   const [selectedId, setSelectedId] = useState<CritterId>(save.activeCompanionId);
+  const [drawerTab, setDrawerTab] = useState<'critters' | 'wardrobe'>('critters');
+  const [stagePreviewTheme, setStagePreviewTheme] = useState<'light' | 'dark'>(
+    save.theme ?? 'light'
+  );
+  const [previewOutfitId, setPreviewOutfitId] = useState<string>(() =>
+    getEquippedOutfitId(save, save.activeCompanionId)
+  );
   const [reaction, setReaction] = useState<ReactionType>('idle');
   const [speech, setSpeech] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -59,11 +139,25 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
   const selectedProg = save.critters[selectedId];
   const bond = getBondProgress(selectedProg.bondXp);
   const isHomeCompanion = save.activeCompanionId === selectedId;
+  const stageTheme = CRITTER_STAGE_THEME[selectedId];
+  const totalStars = getTotalStars(save);
+
+  const equippedOutfitId = getEquippedOutfitId(save, selectedId);
+  const critterOutfits = getOutfitsForCritter(selectedId);
+  const previewOutfitDef =
+    critterOutfits.find((o) => o.id === previewOutfitId) ?? critterOutfits[0];
+  const previewUnlocked = isOutfitUnlocked(save, previewOutfitDef.id);
+  const isPreviewDifferent = previewOutfitDef.id !== equippedOutfitId;
+
+  useEffect(() => {
+    setStagePreviewTheme(save.theme ?? 'light');
+  }, [save.theme]);
 
   useEffect(() => {
     setReaction('idle');
     setSpeech(null);
     setNotice(null);
+    setPreviewOutfitId(getEquippedOutfitId(save, selectedId));
   }, [selectedId]);
 
   useEffect(() => {
@@ -142,6 +236,30 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
     setSpeech(t(lang, 'sanctuarySetHomeSpeech'));
   };
 
+  const handleOutfitAction = () => {
+    if (!selectedProg.unlocked) return;
+    if (previewUnlocked) {
+      if (previewOutfitDef.id === equippedOutfitId) return;
+      soundEngine.playSpecialCreate();
+      onEquipOutfit(selectedId, previewOutfitDef.id);
+      setReaction('happy');
+      setNotice(t(lang, 'wardrobeEquippedToast'));
+      return;
+    }
+    const res = onUnlockOutfit(selectedId, previewOutfitDef.id);
+    if (!res.success) {
+      soundEngine.playInvalidSwap();
+      setNotice(
+        res.reason === 'stars' ? t(lang, 'wardrobeNeedStars') : t(lang, 'wardrobeNeedCoins')
+      );
+      return;
+    }
+    soundEngine.playCoinGain();
+    soundEngine.playCritterChirp('levelUp');
+    setReaction('cheer');
+    setNotice(t(lang, 'wardrobeUnlockedToast'));
+  };
+
   const getUnlockText = (id: CritterId) => {
     const cfg = getCritterById(id);
     if (cfg.unlockRequirement.type === 'level') {
@@ -156,100 +274,258 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
     return '';
   };
 
+  const isStageNight = stagePreviewTheme === 'dark';
+
   return (
     <div className="relative z-0 isolate min-h-[100dvh] w-full flex flex-col bg-[#FFF8E7] text-[#4A2E1B] overflow-x-hidden">
       <CozyBackdrop variant="sanctuary" />
 
       {/* Top Bar */}
-      <header className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-safe pt-3 pb-3 flex items-center justify-between gap-3">
+      <header className="relative z-10 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-safe pt-3 pb-3 flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onBack}
-          className="cozy-btn-sm min-h-[44px] px-3.5 bg-[#FFFDF5] text-sm font-bold text-[#4A2E1B] inline-flex items-center gap-2 hover:bg-[#FFF4CC] cursor-pointer"
+          aria-label={t(lang, 'backHome')}
+          className="cozy-btn-sm min-h-[42px] px-3 bg-[#FFFDF5] text-xs sm:text-sm font-bold text-[#4A2E1B] inline-flex items-center gap-1.5 hover:bg-[#FFF4CC] cursor-pointer shrink-0"
         >
-          <ArrowLeft className="w-4 h-4" strokeWidth={2.6} />
-          <span>{t(lang, 'backHome')}</span>
+          <ArrowLeft className="w-4 h-4" strokeWidth={2.6} aria-hidden="true" />
+          <span className="hidden sm:inline">{t(lang, 'backHome')}</span>
         </button>
 
-        <div className="text-center min-w-0">
-          <h1 className="cozy-title-stroke text-lg sm:text-2xl font-bold truncate">
-            {t(lang, 'sanctuaryTitle')}
+        <div className="text-center min-w-0 flex-1 px-1">
+          <h1 className="cozy-title-stroke text-base sm:text-2xl font-bold truncate">
+            {t(lang, 'sanctuaryWardrobeTitle')}
           </h1>
         </div>
 
-        <div className="min-h-[44px] px-3.5 rounded-xl bg-[#E4F5E1] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] inline-flex items-center gap-2 text-xs sm:text-sm font-mono-num font-bold text-[#4A2E1B]">
-          <Sparkles className="w-4 h-4 text-[#4CAF50] shrink-0" strokeWidth={2.5} />
-          <span>{save.treats}</span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div className="min-h-[38px] px-2.5 rounded-xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] inline-flex items-center gap-1 text-xs font-mono-num font-bold text-[#4A2E1B]">
+            <Coins className="w-3.5 h-3.5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
+            <span>{save.dewCoins}</span>
+          </div>
+          <div className="min-h-[38px] px-2.5 rounded-xl bg-[#E4F5E1] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] inline-flex items-center gap-1 text-xs font-mono-num font-bold text-[#4A2E1B]">
+            <Sparkles className="w-3.5 h-3.5 text-[#4CAF50] shrink-0" strokeWidth={2.5} />
+            <span>{save.treats}</span>
+          </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pb-8 pb-safe grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Interactive Care Stage */}
-        <section className="lg:col-span-7 cozy-card bg-[#FFFDF5] p-5 sm:p-6 flex flex-col items-center text-center">
-          {/* Speech / Level-up Toast */}
-          <div className="min-h-[52px] w-full flex flex-col items-center justify-center mb-1">
-            <AnimatePresence mode="wait">
-              {notice ? (
-                <motion.div
-                  key={notice}
-                  initial={{opacity: 0, y: 6}}
-                  animate={{opacity: 1, y: 0}}
-                  exit={{opacity: 0}}
-                  className="rounded-xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] text-[#4A2E1B] px-4 py-2 text-xs sm:text-sm font-bold"
-                >
-                  {notice}
-                </motion.div>
-              ) : speech ? (
-                <motion.div
-                  key={speech}
-                  initial={{opacity: 0, y: 8, scale: 0.94}}
-                  animate={{opacity: 1, y: 0, scale: 1}}
-                  exit={{opacity: 0}}
-                  className="relative rounded-2xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] text-[#4A2E1B] px-4 py-2 text-xs sm:text-sm font-bold shadow-[0_3px_0_#4A2E1B]"
-                >
-                  {speech}
-                </motion.div>
-              ) : (
-                <p className="text-xs font-bold text-[#755038]">
-                  {selectedProg.unlocked
-                    ? t(lang, 'tapCompanionHint')
-                    : `${t(lang, 'lockedLabel')} · ${getUnlockText(selectedId)}`}
-                </p>
-              )}
-            </AnimatePresence>
-          </div>
+      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 pb-8 pb-safe grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left: Spotlight Stage & Care Controls */}
+        <section className="lg:col-span-7 cozy-card bg-[#FFFDF5] p-4 sm:p-6 flex flex-col items-center text-center min-w-0">
+          {/* Spotlight Stage Backdrop */}
+          <div
+            className="relative w-full rounded-[22px] border-[3px] border-[#4A2E1B] overflow-hidden px-3 pt-3 pb-4 flex flex-col items-center transition-colors duration-200"
+            style={{
+              backgroundColor: isStageNight ? stageTheme.bgDark : stageTheme.bgLight,
+            }}
+          >
+            {/* Stage top controls: Previewing Pill + Day/Night Stage Toggle */}
+            <div className="w-full flex items-center justify-between gap-2 mb-1 z-10">
+              <div className="min-w-0 flex items-center gap-1.5">
+                {isPreviewDifferent ? (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] truncate"
+                    style={{
+                      backgroundColor: '#FFFDF5',
+                      color: '#4A2E1B',
+                    }}
+                  >
+                    <Shirt className="w-3.5 h-3.5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
+                    <span className="truncate">
+                      {t(lang, 'wardrobePreviewing')}: {t(lang, previewOutfitDef.nameKey)}
+                    </span>
+                  </span>
+                ) : (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold border-2 border-[#4A2E1B]"
+                    style={{
+                      backgroundColor: isStageNight ? '#28221E' : '#FFFDF5',
+                      color: isStageNight ? '#F6EFE4' : '#4A2E1B',
+                    }}
+                  >
+                    <Shirt className="w-3.5 h-3.5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
+                    <span>
+                      {t(
+                        lang,
+                        (getOutfitById(equippedOutfitId)?.nameKey ??
+                          'wardrobeDefaultLabel') as Parameters<typeof t>[1]
+                      )}
+                    </span>
+                  </span>
+                )}
+              </div>
 
-          {/* Interactive Critter — pedestal with soft shadow */}
-          <div className="relative flex flex-col items-center">
-            <div
-              className="absolute bottom-1 left-1/2 -translate-x-1/2 w-[68%] h-3 rounded-full pointer-events-none"
-              style={{
-                background: `radial-gradient(ellipse at center, #4A2E1B26 0%, transparent 70%)`,
-                transform: 'translateZ(0) scale(1)',
-                willChange: 'transform',
-              }}
-              aria-hidden="true"
-            />
-            <div className="animate-critter-breathe">
-              <CritterPuppet
-                id={selectedId}
-                reaction={reaction}
-                size={216}
-                locked={!selectedProg.unlocked}
-                onTap={selectedProg.unlocked ? () => triggerReaction() : undefined}
+              <button
+                type="button"
+                data-testid="stage-theme-toggle"
+                onClick={() => {
+                  soundEngine.playTap();
+                  setStagePreviewTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+                }}
+                aria-label={
+                  isStageNight ? t(lang, 'stagePreviewDay') : t(lang, 'stagePreviewNight')
+                }
+                className="min-h-[34px] px-2.5 rounded-full border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] inline-flex items-center gap-1.5 text-[11px] font-bold cursor-pointer shrink-0"
+                style={{
+                  backgroundColor: isStageNight ? '#332B26' : '#FFFDF5',
+                  color: isStageNight ? '#FDE047' : '#4A2E1B',
+                }}
+              >
+                {isStageNight ? (
+                  <Moon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
+                ) : (
+                  <Sun className="w-3.5 h-3.5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
+                )}
+                <span>
+                  {isStageNight ? t(lang, 'stagePreviewNight') : t(lang, 'stagePreviewDay')}
+                </span>
+              </button>
+            </div>
+
+            {/* Speech / Level-up Toast */}
+            <div className="min-h-[44px] w-full flex flex-col items-center justify-center z-10">
+              <AnimatePresence mode="wait">
+                {notice ? (
+                  <motion.div
+                    key={notice}
+                    initial={{opacity: 0, y: 6}}
+                    animate={{opacity: 1, y: 0}}
+                    exit={{opacity: 0}}
+                    style={{
+                      backgroundColor: '#FFF4CC',
+                      color: '#4A2E1B',
+                    }}
+                    className="rounded-xl border-[2.5px] border-[#4A2E1B] px-3.5 py-1.5 text-xs sm:text-sm font-bold shadow-[0_2px_0_#4A2E1B]"
+                  >
+                    {notice}
+                  </motion.div>
+                ) : speech ? (
+                  <motion.div
+                    key={speech}
+                    initial={{opacity: 0, y: 8, scale: 0.94}}
+                    animate={{opacity: 1, y: 0, scale: 1}}
+                    exit={{opacity: 0}}
+                    style={{
+                      backgroundColor: '#FFFDF5',
+                      color: '#4A2E1B',
+                    }}
+                    className="relative rounded-2xl border-[2.5px] border-[#4A2E1B] px-4 py-1.5 text-xs sm:text-sm font-bold shadow-[0_3px_0_#4A2E1B]"
+                  >
+                    {speech}
+                  </motion.div>
+                ) : (
+                  <p
+                    className="text-xs font-bold"
+                    style={{color: isStageNight ? '#C2B5A5' : '#755038'}}
+                  >
+                    {selectedProg.unlocked
+                      ? t(lang, 'tapCompanionHint')
+                      : `${t(lang, 'lockedLabel')} · ${getUnlockText(selectedId)}`}
+                  </p>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Pedestal Stage */}
+            <div className="relative flex flex-col items-center mt-1 pb-2 w-full">
+              {/* Decorative floor stage dais */}
+              <div
+                className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[78%] max-w-[270px] h-8 rounded-[50%] border-[2.5px] border-[#4A2E1B] pointer-events-none"
+                style={{
+                  backgroundColor: isStageNight
+                    ? stageTheme.pedestalDark
+                    : stageTheme.pedestalLight,
+                }}
+                aria-hidden="true"
               />
+              {/* Soft ground shadow directly beneath feet */}
+              <div
+                className="absolute bottom-2.5 left-1/2 -translate-x-1/2 w-[48%] max-w-[165px] h-3.5 rounded-full pointer-events-none"
+                style={{
+                  backgroundColor: isStageNight
+                    ? 'rgba(18, 15, 13, 0.55)'
+                    : 'rgba(74, 46, 27, 0.22)',
+                }}
+                aria-hidden="true"
+              />
+              <div className={`relative z-10 ${selectedProg.unlocked ? 'animate-critter-breathe' : ''}`}>
+                <CritterPuppet
+                  id={selectedId}
+                  outfitId={previewOutfitDef.id}
+                  reaction={reaction}
+                  size={200}
+                  locked={!selectedProg.unlocked}
+                  onTap={selectedProg.unlocked ? () => triggerReaction() : undefined}
+                />
+              </div>
             </div>
           </div>
 
+          {/* Live Preview Outfit Unlock / Equip Bar (shown whenever previewing or in wardrobe) */}
+          {selectedProg.unlocked && (isPreviewDifferent || drawerTab === 'wardrobe') && (
+            <div className="mt-3 w-full max-w-md">
+              <button
+                type="button"
+                data-testid="wardrobe-action-btn"
+                onClick={handleOutfitAction}
+                disabled={previewUnlocked && !isPreviewDifferent}
+                className={`w-full min-h-[46px] text-sm font-bold inline-flex items-center justify-center gap-2 ${
+                  previewUnlocked && !isPreviewDifferent
+                    ? 'rounded-xl bg-[#E4F5E1] text-[#245A27] border-[2.5px] border-[#4A2E1B] cursor-default'
+                    : previewUnlocked
+                      ? 'cozy-btn bg-[#4CAF50] text-[#FFFDF5] hover:bg-[#3F9A43] cursor-pointer'
+                      : 'cozy-btn bg-[#FDE047] text-[#4A2E1B] hover:bg-[#FACC15] cursor-pointer'
+                }`}
+              >
+                {previewUnlocked ? (
+                  !isPreviewDifferent ? (
+                    <>
+                      <Check className="w-4 h-4" strokeWidth={2.8} />
+                      <span>
+                        {t(lang, 'equippedBtn')} · {t(lang, previewOutfitDef.nameKey)}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Shirt className="w-4 h-4" strokeWidth={2.6} />
+                      <span>
+                        {t(lang, 'equipBtn')} {t(lang, previewOutfitDef.nameKey)}
+                      </span>
+                    </>
+                  )
+                ) : (
+                  <>
+                    {previewOutfitDef.unlockType === 'stars' ? (
+                      <Star className="w-4 h-4 fill-[#E87A3E] text-[#4A2E1B]" strokeWidth={2.4} />
+                    ) : (
+                      <Coins className="w-4 h-4 text-[#4A2E1B]" strokeWidth={2.4} />
+                    )}
+                    <span>
+                      {t(lang, 'wardrobeUnlockBtn')} {t(lang, previewOutfitDef.nameKey)} ·{' '}
+                      {previewOutfitDef.cost}{' '}
+                      {previewOutfitDef.unlockType === 'stars'
+                        ? t(lang, 'wardrobeStarsReq')
+                        : t(lang, 'dewCoins')}
+                    </span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+
           {/* Identity & Bond Meter */}
-          <div className="mt-2 w-full max-w-md space-y-2">
+          <div className="mt-3 w-full max-w-md space-y-2">
             <div className="flex items-center justify-center gap-2">
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#4A2E1B]">
                 {selectedConfig.name[lang]}
               </h2>
               {isHomeCompanion && (
-                <Home className="w-5 h-5 text-[#E87A3E]" strokeWidth={2.6} aria-label={t(lang, 'alreadyHomeBtn')} />
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] px-2 py-0.5 text-[10px] font-bold">
+                  <Home className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                  <span>{t(lang, 'sanctuaryActiveBadge')}</span>
+                </span>
               )}
             </div>
             <p className="text-xs sm:text-sm font-semibold text-[#755038]">
@@ -257,7 +533,7 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
             </p>
 
             {selectedProg.unlocked ? (
-              <div className="pt-2 space-y-1.5 text-left">
+              <div className="pt-1 space-y-1.5 text-left">
                 <div className="flex items-center justify-between text-xs font-bold">
                   <span className="text-[#E87A3E]">
                     {bond.isMax
@@ -305,12 +581,12 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
 
           {/* Interactive Care Controls */}
           {selectedProg.unlocked && (
-            <div className="mt-5 w-full max-w-md space-y-3">
+            <div className="mt-4 w-full max-w-md space-y-2.5">
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => triggerReaction()}
-                  className="cozy-btn min-h-[48px] bg-[#FDE8E1] text-sm font-bold text-[#4A2E1B] inline-flex items-center justify-center gap-2 hover:bg-[#FBD7CB] cursor-pointer"
+                  className="cozy-btn min-h-[46px] bg-[#FDE8E1] text-sm font-bold text-[#4A2E1B] inline-flex items-center justify-center gap-2 hover:bg-[#FBD7CB] cursor-pointer"
                 >
                   <Heart className="w-4 h-4 text-[#E85D4A] fill-[#F48B82]" strokeWidth={2.5} />
                   <span>{t(lang, 'petAction')}</span>
@@ -319,38 +595,39 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
                 <button
                   type="button"
                   onClick={handleFeed}
-                  className="cozy-btn min-h-[48px] bg-[#4CAF50] text-[#FFFDF5] text-sm font-bold inline-flex items-center justify-center gap-2 hover:bg-[#3F9A43] cursor-pointer"
+                  className="cozy-btn min-h-[46px] bg-[#4CAF50] text-[#FFFDF5] text-sm font-bold inline-flex items-center justify-center gap-2 hover:bg-[#3F9A43] cursor-pointer"
                 >
                   <Cookie className="w-4 h-4" strokeWidth={2.5} />
                   <span>{t(lang, 'feedAction')}</span>
                 </button>
               </div>
 
-              {/* Set as Main Home Screen Companion */}
               <button
                 type="button"
                 onClick={handleSetHome}
                 disabled={isHomeCompanion}
-                className={`w-full min-h-[48px] text-sm font-bold inline-flex items-center justify-center gap-2 ${
+                className={`w-full min-h-[46px] text-sm font-bold inline-flex items-center justify-center gap-2 ${
                   isHomeCompanion
                     ? 'rounded-xl bg-[#FFF4CC] text-[#4A2E1B] border-[2.5px] border-[#4A2E1B] cursor-default'
                     : 'cozy-btn bg-[#E87A3E] text-[#FFFDF5] hover:bg-[#D6692F] cursor-pointer'
                 }`}
               >
-                {isHomeCompanion ? <Check className="w-4 h-4" strokeWidth={2.8} /> : <Home className="w-4 h-4" strokeWidth={2.5} />}
+                {isHomeCompanion ? (
+                  <Check className="w-4 h-4" strokeWidth={2.8} />
+                ) : (
+                  <Home className="w-4 h-4" strokeWidth={2.5} />
+                )}
                 <span>
-                  {isHomeCompanion ? t(lang, 'alreadyHomeBtn') : t(lang, 'setAsHomeBtn')}
+                  {isHomeCompanion ? t(lang, 'activePartnerBtn') : t(lang, 'setAsActivePartnerBtn')}
                 </span>
               </button>
             </div>
           )}
 
           {/* Companion Match-3 Skill & Unlockable Funny Reactions */}
-          <div className="mt-6 w-full pt-5 border-t-[2.5px] border-[#4A2E1B]/15 grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
+          <div className="mt-5 w-full pt-4 border-t-[2.5px] border-[#4A2E1B]/15 grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
             <div className="space-y-2">
-              <div className="text-xs font-bold text-[#755038]">
-                {t(lang, 'skillLabel')}
-              </div>
+              <div className="text-xs font-bold text-[#755038]">{t(lang, 'skillLabel')}</div>
               <div className="flex items-start gap-3">
                 <div className="w-11 h-11 shrink-0 rounded-xl bg-[#FFF8E7] p-1.5 border-2 border-[#4A2E1B]">
                   <GemIcon gem={selectedConfig.skill.chargeGem} />
@@ -367,9 +644,7 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
             </div>
 
             <div className="space-y-2">
-              <div className="text-xs font-bold text-[#755038]">
-                {t(lang, 'expressionsTitle')}
-              </div>
+              <div className="text-xs font-bold text-[#755038]">{t(lang, 'expressionsTitle')}</div>
               <div className="flex flex-wrap gap-1.5">
                 {selectedConfig.reactions.map((r) => {
                   const unlocked =
@@ -395,134 +670,289 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
           </div>
         </section>
 
-        {/* Right: All 8 Woodland Critters Roster */}
-        <section className="lg:col-span-5 space-y-3">
-          <p className="text-xs sm:text-sm font-bold text-[#4A2E1B] bg-[#FFFDF5] border-2 border-[#4A2E1B] rounded-xl px-3.5 py-2">
-            {t(lang, 'sanctuarySubtitle')}
-          </p>
+        {/* Right: Segmented Critters & Wardrobe Drawer */}
+        <section className="lg:col-span-5 space-y-3 min-w-0">
+          {/* Segmented Drawer Switcher */}
+          <div className="cozy-card bg-[#FFFDF5] p-1.5 grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              data-testid="sanctuary-tab-critters"
+              onClick={() => {
+                soundEngine.playTap();
+                setDrawerTab('critters');
+              }}
+              className={`min-h-[42px] rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-transform duration-150 cursor-pointer ${
+                drawerTab === 'critters'
+                  ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
+                  : 'text-[#755038] hover:bg-[#FFF4CC]'
+              }`}
+            >
+              <Heart className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              <span>{t(lang, 'tabCritters')}</span>
+            </button>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-3">
-            {CRITTERS.map((c) => {
-              const prog = save.critters[c.id];
-              const isSelected = c.id === selectedId;
-              const isActiveHome = save.activeCompanionId === c.id;
-              const theme = CRITTER_CARD_THEME[c.id];
-              const unlocked = prog.unlocked;
-
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={isSelected}
-                  aria-label={unlocked ? c.name[lang] : `${c.name[lang]}, ${getUnlockText(c.id)}`}
-                  onClick={() => {
-                    soundEngine.playTap();
-                    setSelectedId(c.id);
-                  }}
-                  className={`relative rounded-2xl p-3 text-left transition-transform duration-150 flex flex-col items-center cursor-pointer gpu-layer ${
-                    isSelected
-                      ? 'border-[3px] scale-[1.02] bg-[#FFF4CC]'
-                      : 'cozy-btn hover:-translate-y-0.5 active:translate-y-[1px] bg-[#FFFDF5]'
-                  }`}
-                  style={{
-                    borderColor: isSelected ? theme.accent : 'var(--cozy-border)',
-                  }}
-                >
-                  {/* Active home badge — pill with icon */}
-                  {isActiveHome && (
-                    <span
-                      title={t(lang, 'alreadyHomeBtn')}
-                      className="absolute top-2 right-2 z-10 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none"
-                      style={{
-                        backgroundColor: theme.accent,
-                        color: '#FFFDF5',
-                        border: '2px solid #4A2E1B',
-                        boxShadow: '0 1px 0 #4A2E1B',
-                      }}
-                    >
-                      <Home className="w-3 h-3" strokeWidth={2.8} aria-hidden="true" />
-                      <span className="hidden sm:inline">{t(lang, 'sanctuaryActiveBadge')}</span>
-                    </span>
-                  )}
-                  {!unlocked && !isActiveHome && (
-                    <span
-                      className="absolute top-2 right-2 z-10 inline-flex items-center justify-center w-6 h-6 rounded-full"
-                      style={{
-                        backgroundColor: '#F5ECD3',
-                        border: '2px solid #4A2E1B',
-                        color: '#755038',
-                      }}
-                    >
-                      <Lock className="w-3.5 h-3.5" strokeWidth={2.5} aria-hidden="true" />
-                    </span>
-                  )}
-
-                  {/* Portrait pedestal: themed bg + soft ground shadow */}
-                  <div
-                    className="relative rounded-xl w-full flex items-end justify-center pt-1 pb-0 overflow-hidden bg-[#F5ECD3]"
-                    style={{
-                      border: `2px solid ${isSelected ? theme.accent : '#4A2E1B22'}`,
-                      minHeight: 104,
-                    }}
-                  >
-                    <div
-                      className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full pointer-events-none"
-                      style={{
-                        width: '62%',
-                        height: 8,
-                        backgroundColor: 'rgba(74,46,27,0.18)',
-                        transform: 'translateZ(0)',
-                      }}
-                      aria-hidden="true"
-                    />
-                    <div className={unlocked ? 'animate-critter-breathe' : ''}>
-                      <CritterPuppet
-                        id={c.id}
-                        size={88}
-                        locked={!unlocked}
-                        interactive={false}
-                      />
-                    </div>
-                    {/* Lock overlay veil for locked critters */}
-                    {!unlocked && (
-                      <div
-                        className="absolute inset-0 pointer-events-none"
-                        style={{
-                          background: 'linear-gradient(to bottom, transparent 40%, rgba(74,46,27,0.08))',
-                        }}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </div>
-
-                  <div className="mt-2 text-center w-full min-w-0">
-                    <p className="font-display text-base font-bold text-[#4A2E1B] truncate">
-                      {c.name[lang]}
-                    </p>
-                    <p className="text-[11px] font-bold truncate leading-tight" style={{color: unlocked ? '#755038' : '#9A5A2E'}}>
-                      {unlocked
-                        ? `${t(lang, 'bondLevel')} ${prog.bondLevel}`
-                        : getUnlockText(c.id)}
-                    </p>
-                  </div>
-
-                  {/* Bond micro-bar */}
-                  {unlocked && (
-                    <div className="mt-1.5 w-full h-1.5 rounded-full overflow-hidden bg-[#F5ECD3]" style={{border: '1px solid #4A2E1B33'}}>
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${(prog.bondLevel / 5) * 100}%`,
-                          backgroundColor: theme.accent,
-                          willChange: 'transform',
-                        }}
-                      />
-                    </div>
-                  )}
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              data-testid="sanctuary-tab-wardrobe"
+              onClick={() => {
+                soundEngine.playTap();
+                setDrawerTab('wardrobe');
+              }}
+              className={`min-h-[42px] rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-transform duration-150 cursor-pointer ${
+                drawerTab === 'wardrobe'
+                  ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
+                  : 'text-[#755038] hover:bg-[#FFF4CC]'
+              }`}
+            >
+              <Shirt className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              <span>{t(lang, 'tabCritterWardrobe')}</span>
+            </button>
           </div>
+
+          <AnimatePresence mode="wait">
+            {drawerTab === 'critters' ? (
+              <motion.div
+                key="drawer-critters"
+                initial={{opacity: 0, y: 8}}
+                animate={{opacity: 1, y: 0}}
+                exit={{opacity: 0, y: -6}}
+                transition={{duration: 0.16, ease: 'easeOut'}}
+                style={{willChange: 'transform, opacity'}}
+                className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-3"
+              >
+                {CRITTERS.map((c) => {
+                  const prog = save.critters[c.id];
+                  const isSelected = c.id === selectedId;
+                  const isActiveHome = save.activeCompanionId === c.id;
+                  const cTheme = CRITTER_STAGE_THEME[c.id];
+                  const unlocked = prog.unlocked;
+
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      aria-label={unlocked ? c.name[lang] : `${c.name[lang]}, ${getUnlockText(c.id)}`}
+                      onClick={() => {
+                        soundEngine.playTap();
+                        setSelectedId(c.id);
+                      }}
+                      className={`relative rounded-2xl p-2.5 text-left transition-transform duration-150 flex flex-col items-center cursor-pointer gpu-layer ${
+                        isSelected
+                          ? 'border-[3px] scale-[1.02] bg-[#FFF4CC]'
+                          : 'cozy-btn hover:-translate-y-0.5 active:translate-y-[1px] bg-[#FFFDF5]'
+                      }`}
+                      style={{
+                        borderColor: isSelected ? cTheme.accent : 'var(--cozy-border)',
+                      }}
+                    >
+                      {isActiveHome && (
+                        <span
+                          title={t(lang, 'alreadyHomeBtn')}
+                          className="absolute top-2 right-2 z-10 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none"
+                          style={{
+                            backgroundColor: cTheme.accent,
+                            color: '#FFFDF5',
+                            border: '2px solid #4A2E1B',
+                            boxShadow: '0 1px 0 #4A2E1B',
+                          }}
+                        >
+                          <Home className="w-3 h-3" strokeWidth={2.8} aria-hidden="true" />
+                          <span className="hidden sm:inline">{t(lang, 'sanctuaryActiveBadge')}</span>
+                        </span>
+                      )}
+                      {!unlocked && !isActiveHome && (
+                        <span
+                          className="absolute top-2 right-2 z-10 inline-flex items-center justify-center w-6 h-6 rounded-full"
+                          style={{
+                            backgroundColor: '#F5ECD3',
+                            border: '2px solid #4A2E1B',
+                            color: '#755038',
+                          }}
+                        >
+                          <Lock className="w-3.5 h-3.5" strokeWidth={2.5} aria-hidden="true" />
+                        </span>
+                      )}
+
+                      <div
+                        className="relative rounded-xl w-full flex items-end justify-center pt-1 pb-0 overflow-hidden bg-[#F5ECD3]"
+                        style={{
+                          border: `2px solid ${isSelected ? cTheme.accent : '#4A2E1B22'}`,
+                          minHeight: 96,
+                        }}
+                      >
+                        <div
+                          className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full pointer-events-none"
+                          style={{
+                            width: '62%',
+                            height: 8,
+                            backgroundColor: 'rgba(74,46,27,0.18)',
+                            transform: 'translateZ(0)',
+                          }}
+                          aria-hidden="true"
+                        />
+                        <div className={unlocked ? 'animate-critter-breathe' : ''}>
+                          <CritterPuppet
+                            id={c.id}
+                            size={84}
+                            locked={!unlocked}
+                            interactive={false}
+                          />
+                        </div>
+                        {!unlocked && (
+                          <div
+                            className="absolute inset-0 pointer-events-none"
+                            style={{
+                              background:
+                                'linear-gradient(to bottom, transparent 40%, rgba(74,46,27,0.08))',
+                            }}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </div>
+
+                      <div className="mt-2 text-center w-full min-w-0">
+                        <p className="font-display text-base font-bold text-[#4A2E1B] truncate">
+                          {c.name[lang]}
+                        </p>
+                        <p
+                          className="text-[11px] font-bold truncate leading-tight"
+                          style={{color: unlocked ? '#755038' : '#9A5A2E'}}
+                        >
+                          {unlocked
+                            ? `${t(lang, 'bondLevel')} ${prog.bondLevel}`
+                            : getUnlockText(c.id)}
+                        </p>
+                      </div>
+
+                      {unlocked && (
+                        <div
+                          className="mt-1.5 w-full h-1.5 rounded-full overflow-hidden bg-[#F5ECD3]"
+                          style={{border: '1px solid #4A2E1B33'}}
+                        >
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${(prog.bondLevel / 5) * 100}%`,
+                              backgroundColor: cTheme.accent,
+                              willChange: 'transform',
+                            }}
+                          />
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </motion.div>
+            ) : (
+              <motion.div
+                key={`drawer-wardrobe-${selectedId}`}
+                initial={{opacity: 0, y: 8}}
+                animate={{opacity: 1, y: 0}}
+                exit={{opacity: 0, y: -6}}
+                transition={{duration: 0.16, ease: 'easeOut'}}
+                style={{willChange: 'transform, opacity'}}
+                className="space-y-3"
+              >
+                <div className="rounded-xl bg-[#FFFDF5] border-2 border-[#4A2E1B] px-3.5 py-2 flex items-center justify-between gap-2 text-xs font-bold text-[#4A2E1B]">
+                  <span className="truncate">
+                    {selectedConfig.name[lang]} · {t(lang, 'tabCritterWardrobe')}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[#E87A3E] font-mono-num shrink-0">
+                    <Star className="w-3.5 h-3.5 fill-[#FDE047] text-[#4A2E1B]" strokeWidth={2.2} />
+                    <span>{totalStars}</span>
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {critterOutfits.map((outfit) => {
+                    const isOwned = isOutfitUnlocked(save, outfit.id);
+                    const isEquipped = equippedOutfitId === outfit.id;
+                    const isPreviewing = previewOutfitDef.id === outfit.id;
+
+                    return (
+                      <button
+                        key={outfit.id}
+                        type="button"
+                        data-testid={`outfit-card-${outfit.id}`}
+                        aria-pressed={isPreviewing}
+                        onClick={() => {
+                          soundEngine.playTap();
+                          setPreviewOutfitId(outfit.id);
+                        }}
+                        className={`relative rounded-2xl p-2.5 flex flex-col items-center text-center transition-transform duration-150 cursor-pointer gpu-layer ${
+                          isPreviewing
+                            ? 'border-[3px] scale-[1.02] bg-[#FFF4CC]'
+                            : 'cozy-btn bg-[#FFFDF5] hover:-translate-y-0.5'
+                        }`}
+                        style={{
+                          borderColor: isPreviewing ? outfit.accentColor : 'var(--cozy-border)',
+                        }}
+                      >
+                        {isEquipped && (
+                          <span
+                            className="absolute top-2 right-2 z-10 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold bg-[#4CAF50] text-[#FFFDF5] border-2 border-[#4A2E1B]"
+                          >
+                            <Check className="w-2.5 h-2.5" strokeWidth={3} />
+                            <span>{t(lang, 'equippedBtn')}</span>
+                          </span>
+                        )}
+                        {!isOwned && (
+                          <span className="absolute top-2 right-2 z-10 inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B] text-[#755038]">
+                            <Lock className="w-3.5 h-3.5" strokeWidth={2.5} aria-hidden="true" />
+                          </span>
+                        )}
+
+                        <div
+                          className="w-full rounded-xl bg-[#F5ECD3] flex items-center justify-center py-2 border-2"
+                          style={{
+                            borderColor: isPreviewing ? outfit.accentColor : '#4A2E1B22',
+                            minHeight: 84,
+                          }}
+                        >
+                          <CritterPuppet
+                            id={selectedId}
+                            outfitId={outfit.id}
+                            size={70}
+                            locked={!selectedProg.unlocked}
+                            interactive={false}
+                          />
+                        </div>
+
+                        <p className="mt-2 font-display text-sm font-bold text-[#4A2E1B] truncate w-full">
+                          {t(lang, outfit.nameKey)}
+                        </p>
+
+                        <div className="mt-1">
+                          {isEquipped ? (
+                            <span className="text-[11px] font-bold text-[#245A27]">
+                              {t(lang, 'equippedBtn')}
+                            </span>
+                          ) : isOwned ? (
+                            <span className="text-[11px] font-bold text-[#755038]">
+                              {t(lang, 'ownedLabel')}
+                            </span>
+                          ) : outfit.unlockType === 'stars' ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF4CC] border border-[#4A2E1B] px-2 py-0.5 text-[10px] font-mono-num font-bold text-[#4A2E1B]">
+                              <Star className="w-3 h-3 fill-[#FDE047] text-[#4A2E1B]" strokeWidth={2.2} />
+                              <span>
+                                {outfit.cost} {t(lang, 'wardrobeStarsReq')}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF4CC] border border-[#4A2E1B] px-2 py-0.5 text-[10px] font-mono-num font-bold text-[#4A2E1B]">
+                              <Coins className="w-3 h-3 text-[#E87A3E]" strokeWidth={2.4} />
+                              <span>{outfit.cost}</span>
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </section>
       </main>
     </div>

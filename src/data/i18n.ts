@@ -10,7 +10,7 @@ export const GEM_NAMES: Record<GemType, Record<Language, string>> = {
 };
 
 const EN_TRANSLATIONS = {
-    appName: "Sprout's Loft",
+    appName: 'Sprout Match',
     appSubtitle: 'Cozy 2D Critters',
     tapCompanionHint: 'Tap your critter for funny reactions!',
     playCta: 'Play',
@@ -137,7 +137,7 @@ const EN_TRANSLATIONS = {
     shareExportBackupBtn: 'Share / Export Backup',
     importSaveBtn: 'Restore from Backup File',
     importSuccess: 'Account restored successfully!',
-    importInvalidError: "Invalid or corrupted save file. Please choose a valid Sprout's Loft .json backup.",
+    importInvalidError: 'Invalid or corrupted save file. Please choose a valid Sprout Match .json backup.',
     importConfirmTitle: 'Restore this backup?',
     importConfirmDesc: 'Your current progress on this device will be replaced with:',
     confirmRestoreBtn: 'Confirm Restore',
@@ -147,7 +147,7 @@ const EN_TRANSLATIONS = {
     backupCopyFailedError: 'Could not export or copy backup on this device.',
     copyBackupCodeBtn: 'Copy Backup Code',
     pasteRestoreTitle: 'Or paste Backup JSON Code',
-    pasteRestorePlaceholder: "Paste your Sprout's Loft JSON backup code here...",
+    pasteRestorePlaceholder: 'Paste your Sprout Match JSON backup code here...',
     pasteRestoreBtn: 'Load Backup Code',
     soundLabel: 'Sound FX',
     hapticsLabel: 'Touch Haptics',
@@ -166,7 +166,7 @@ const EN_TRANSLATIONS = {
     endlessSubtitle: 'Chain combos and trigger specials to earn bonus moves!',
     bonusMoveEarned: '+1 Bonus Move!',
     // iOS guide
-    iosGuideTitle: "Install Sprout's Loft on Home Screen",
+    iosGuideTitle: 'Install Sprout Match on Home Screen',
     iosGuideStep1: '1. Tap the Share button in the Safari toolbar.',
     iosGuideStep2: '2. Scroll down and tap "Add to Home Screen".',
     closeBtn: 'Close',
@@ -241,7 +241,7 @@ const EN_TRANSLATIONS = {
     claimTodayBtn: 'Claim Today’s Gift',
     alreadyClaimedToday: 'Already claimed today — come back tomorrow!',
     roomHint: 'Tap the critters in your Cozy Room to play!',
-    sproutLoft: "Sprout's Loft",
+    sproutLoft: 'Sprout Match',
     cozyLabel: 'Cozy',
     decorate: 'Decorate',
     doneBtn: 'Done',
@@ -277,7 +277,7 @@ const EN_TRANSLATIONS = {
     tapToSkip: 'Tap anywhere to skip',
     pressBackAgainToExit: 'Press back again to exit',
     // Step 3: FTUE Onboarding, Progressive Loft & Cozy Lanterns
-    onboardingStep1Title: "Welcome to Sprout's Loft!",
+    onboardingStep1Title: 'Welcome to Sprout Match!',
     onboardingStep1Sub: 'What should Sprout call you, Grove Keeper?',
     onboardingNamePlaceholder: 'Grove Keeper',
     onboardingContinueBtn: 'Continue',
@@ -328,6 +328,31 @@ const EN_TRANSLATIONS = {
     sanctuaryFeedSpeech: 'Yummy treat! Thank you so much!',
     sanctuarySetHomeSpeech: 'Yay! I will greet you on the Home Screen now!',
     sanctuaryActiveBadge: 'Active',
+    // Studio Splash
+    studioName: 'TINY DESK FOUNDRY',
+    studioPresents: 'Presents',
+    // Sanctuary & Wardrobe
+    sanctuaryWardrobeTitle: 'Sanctuary & Wardrobe',
+    tabCritters: 'Critters',
+    tabCritterWardrobe: 'Wardrobe',
+    stagePreviewDay: 'Daylight',
+    stagePreviewNight: 'Cozy Night',
+    wardrobePreviewing: 'Previewing',
+    wardrobeUnlockBtn: 'Unlock',
+    wardrobeUnlockedToast: 'Outfit unlocked & equipped!',
+    wardrobeEquippedToast: 'Outfit equipped!',
+    wardrobeNeedCoins: 'Not enough Dew Coins for this outfit!',
+    wardrobeNeedStars: 'Earn more Stars in Campaign to unlock!',
+    wardrobeStarsReq: 'Stars',
+    wardrobeDefaultLabel: 'Cozy Original',
+    setAsActivePartnerBtn: 'Set as Active Partner',
+    activePartnerBtn: 'Active Partner',
+    outfitSproutCrown: 'Sprout Crown',
+    outfitLeafCape: 'Leaf Cape',
+    outfitCozyScarf: 'Cozy Scarf',
+    outfitFlowerHalo: 'Flower Halo',
+    outfitStarryNightcap: 'Starry Nightcap',
+    outfitHoneyApron: 'Honey Apron',
 } as const;
 
 export const TRANSLATIONS = {

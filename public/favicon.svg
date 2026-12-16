@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <clipPath id="sm-rounded-frame">
+      <rect x="16" y="16" width="480" height="480" rx="108" />
+    </clipPath>
+    <pattern id="sm-cream-stripes" width="64" height="512" patternUnits="userSpaceOnUse">
+      <rect width="32" height="512" fill="#FFF8E7" />
+      <rect x="32" width="32" height="512" fill="#F5ECD3" />
+    </pattern>
+  </defs>
+
+  <g clip-path="url(#sm-rounded-frame)">
+    <rect x="0" y="0" width="512" height="512" fill="url(#sm-cream-stripes)" />
+    <circle cx="256" cy="242" r="192" fill="#FFF4CC" stroke="#4A2E1B" stroke-width="12" />
+    <path d="M144 196 L108 86 L216 146 Z" fill="#E87A3E" stroke="#4A2E1B" stroke-width="14" stroke-linejoin="round" />
+    <path d="M154 180 L134 118 L196 154 Z" fill="#F9C7A8" />
+    <path d="M368 196 L404 86 L296 146 Z" fill="#E87A3E" stroke="#4A2E1B" stroke-width="14" stroke-linejoin="round" />
+    <path d="M358 180 L378 118 L316 154 Z" fill="#F9C7A8" />
+    <ellipse cx="256" cy="238" rx="134" ry="104" fill="#E87A3E" stroke="#4A2E1B" stroke-width="14" />
+    <path d="M132 252 Q256 346 380 252 Q350 332 256 340 Q162 332 132 252 Z" fill="#FCECD4" />
+    <path d="M142 164 C150 108 200 92 256 92 C312 92 362 108 370 164 C324 140 188 140 142 164 Z" fill="#8B532D" stroke="#4A2E1B" stroke-width="13" stroke-linejoin="round" />
+    <path d="M174 134 Q256 116 338 134" stroke="#E8C59E" stroke-width="9" fill="none" stroke-linecap="round" />
+    <path d="M256 92 Q260 56 266 42" stroke="#4A2E1B" stroke-width="12" stroke-linecap="round" />
+    <path d="M260 66 Q304 24 336 48 Q308 86 260 66 Z" fill="#63C76A" stroke="#4A2E1B" stroke-width="10.5" stroke-linejoin="round" />
+    <path d="M256 70 Q216 32 188 60 Q218 90 256 70 Z" fill="#4CAF50" stroke="#4A2E1B" stroke-width="10.5" stroke-linejoin="round" />
+    <ellipse cx="164" cy="260" rx="22" ry="13" fill="#F48B82" opacity="0.85" />
+    <ellipse cx="348" cy="260" rx="22" ry="13" fill="#F48B82" opacity="0.85" />
+    <ellipse cx="256" cy="254" rx="15" ry="10.5" fill="#4A2E1B" />
+    <circle cx="198" cy="230" r="18" fill="#4A2E1B" />
+    <circle cx="314" cy="230" r="18" fill="#4A2E1B" />
+    <circle cx="192" cy="224" r="7" fill="#FFF8E7" />
+    <circle cx="308" cy="224" r="7" fill="#FFF8E7" />
+    <path d="M234 274 Q245 290 256 277 Q267 290 278 274" fill="none" stroke="#4A2E1B" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round" />
+    <g transform="translate(128, 398) rotate(-10)">
+      <path d="M0 -50 C34 -42 46 -12 40 20 C34 44 14 52 0 52 C-14 52 -34 44 -40 20 C-46 -12 -34 -42 0 -50 Z" fill="#4CAF50" stroke="#4A2E1B" stroke-width="12" stroke-linejoin="round" />
+      <path d="M0 -34 L0 36" stroke="#86EFAC" stroke-width="6" stroke-linecap="round" />
+      <ellipse cx="-14" cy="-16" rx="8" ry="14" transform="rotate(-20 -14 -16)" fill="#FFFDF5" opacity="0.7" />
+    </g>
+    <g transform="translate(384, 398) rotate(10)">
+      <polygon points="0,-50 42,-16 26,44 -26,44 -42,-16" fill="#E85D4A" stroke="#4A2E1B" stroke-width="12" stroke-linejoin="round" />
+      <polygon points="0,-32 24,-12 14,26 -14,26 -24,-12" fill="#F48B82" opacity="0.55" />
+      <circle cx="-14" cy="-16" r="7.5" fill="#FFFDF5" opacity="0.82" />
+    </g>
+    <g transform="translate(256, 394)">
+      <polygon points="0,-56 50,-28 50,28 0,56 -50,28 -50,-28" fill="#FDE047" stroke="#4A2E1B" stroke-width="12.5" stroke-linejoin="round" />
+      <polygon points="0,-36 32,-18 32,18 0,36 -32,18 -32,-18" fill="#FFF4CC" opacity="0.6" />
+      <path d="M-24 -22 L-6 -32" stroke="#FFFDF5" stroke-width="8" stroke-linecap="round" />
+      <path d="M32 -36 L35 -28 L43 -25 L35 -22 L32 -14 L29 -22 L21 -25 L29 -28 Z" fill="#FFFDF5" stroke="#4A2E1B" stroke-width="4" stroke-linejoin="round" />
+    </g>
+  </g>
+  <rect x="16" y="16" width="480" height="480" rx="108" stroke="#4A2E1B" stroke-width="16" />
+</svg>

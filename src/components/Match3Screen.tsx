@@ -2422,7 +2422,8 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               {/* Wave 3: Edge mascot peeking at the top-right rim of the board
                   frame (outside the grid, no horizontal overflow at 390px). */}
               <div
-                className="absolute -top-9 right-1 sm:-top-10 sm:right-2 z-30 pointer-events-none"
+                data-testid="board-edge-mascot"
+                className="absolute -top-4 right-1 sm:-top-5 sm:right-2 z-30 pointer-events-none"
                 aria-hidden="true"
               >
                 <motion.div
