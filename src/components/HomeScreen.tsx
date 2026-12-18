@@ -3,8 +3,12 @@ import {
   Award,
   Check,
   Coins,
+  Eye,
+  EyeOff,
   Heart,
+  Home,
   Infinity as InfinityIcon,
+  Lock,
   Map,
   Package,
   Palette,
@@ -12,10 +16,13 @@ import {
   Settings,
   ShoppingBag,
   Star,
+  Users,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
+import {CRITTERS} from '../data/creatures';
 import {
   calculateCozyScore,
   COZY_GOAL,
@@ -24,10 +31,17 @@ import {
   getDecorItemById,
 } from '../data/decorItems';
 import {t} from '../data/i18n';
+import {LEVELS} from '../data/levels';
 import {CritterId, DecorItemId, DecorZone, PlayerSaveData} from '../types/game';
 import {soundEngine} from '../utils/audio';
-import {getHighestCompletedLevel, getTotalStars} from '../utils/storage';
+import {
+  getEffectiveLobbyCritters,
+  getHighestCompletedLevel,
+  getTotalStars,
+  MAX_LOBBY_CRITTERS,
+} from '../utils/storage';
 import {COZY_MILESTONES} from './CozyMilestonesModal';
+import {CritterPuppet} from './CritterPuppet';
 import {DecorItemSvg} from './DecorItemSvg';
 import {LoftRoomScene} from './LoftRoomScene';
 import {MiniMusicPlayer} from './MiniMusicPlayer';
@@ -55,6 +69,8 @@ interface HomeScreenProps {
   onNextBgmTrack: () => void;
   onToggleSound: () => void;
   onCritterTapped: (id: CritterId) => void;
+  onToggleLobbyCritter?: (id: CritterId) => {added: boolean; limitReached?: boolean; isMain?: boolean};
+  onSelectHomeCompanion?: (id: CritterId) => void;
   onPlaceDecor: (id: DecorItemId) => void;
   onMoveDecor: (id: DecorItemId, x: number, y: number) => void;
   onRemoveDecor: (id: DecorItemId) => void;
@@ -84,6 +100,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onNextBgmTrack,
   onToggleSound,
   onCritterTapped,
+  onToggleLobbyCritter,
+  onSelectHomeCompanion,
   onPlaceDecor,
   onMoveDecor,
   onRemoveDecor,
@@ -100,8 +118,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [showWishHearts, setShowWishHearts] = useState(false);
   const prevWishSeqRef = useRef(wishCelebrationSeq);
   const [hasSeenLv1UnlockHint, setHasSeenLv1UnlockHint] = useState(false);
+  const [showLoftGuestsModal, setShowLoftGuestsModal] = useState(false);
+  const [guestsToast, setGuestsToast] = useState<string | null>(null);
 
   const activeWish = useMemo(() => getActiveLoftWish(save), [save]);
+  const effectiveLobbyCritters = useMemo(() => getEffectiveLobbyCritters(save), [save]);
+  const unlockedCritterCount = useMemo(
+    () => CRITTERS.filter((c) => save.critters[c.id]?.unlocked).length,
+    [save.critters]
+  );
+  const showLoftGuestsBtn = unlockedCritterCount >= 2 && Boolean(onToggleLobbyCritter);
 
   const clearedCount = useMemo(
     () => Object.values(save.levels).filter((l) => l.completed).length,
@@ -115,7 +141,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const litLanterns = Math.min(save.winStreak ?? 0, 3);
 
   const highestCleared = getHighestCompletedLevel(save);
-  const nextLevelId = Math.min(12, highestCleared + 1);
+  const nextLevelId = Math.min(LEVELS.length, highestCleared + 1);
   const totalStars = getTotalStars(save);
   const cozyScore = useMemo(() => calculateCozyScore(save.placedDecor), [save.placedDecor]);
   const cozyPct = Math.min(100, Math.round((cozyScore / COZY_GOAL) * 100));
@@ -167,6 +193,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     const timer = window.setTimeout(() => setDecorToast(null), 2200);
     return () => window.clearTimeout(timer);
   }, [decorToast]);
+
+  useEffect(() => {
+    if (!guestsToast) return;
+    const timer = window.setTimeout(() => setGuestsToast(null), 2400);
+    return () => window.clearTimeout(timer);
+  }, [guestsToast]);
 
   useEffect(() => {
     if (wishCelebrationSeq <= prevWishSeqRef.current) return;
@@ -223,30 +255,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden flex flex-col bg-[#FFF8E7] text-[#4A2E1B]">
-      {/* TOP HEADER BAR: [Coins + Stars] | [Sprout's Loft + Cozy X/300] | [Audio + Settings] */}
+      {/* TOP HEADER BAR: [Coins + Stars] | [Sprout Match + Cozy X/300] | [Audio + Settings] */}
       <header
-        className="relative z-30 shrink-0 w-full bg-[#FFF8E7] border-b-[3px] border-[#4A2E1B] px-2.5 sm:px-5 pb-2 flex items-center justify-between gap-2"
+        className="relative z-30 shrink-0 w-full bg-[#FFF8E7] border-b-[3px] border-[#4A2E1B] px-2 sm:px-5 pb-2 flex items-center justify-between gap-1.5 sm:gap-2"
         style={{paddingTop: 'max(10px, env(safe-area-inset-top))'}}
       >
         {/* Left: Dew Coins & Stars */}
         <div className="flex items-center gap-1 shrink-0">
           <span
             ref={coinWalletRef}
-            className="inline-flex items-center gap-1 bg-[#FDE8E1] border-2 border-[#4A2E1B] rounded-lg px-1.5 py-1 text-[11px] font-mono-num font-extrabold leading-none"
+            className="inline-flex items-center gap-1 bg-[#FDE8E1] border-2 border-[#4A2E1B] rounded-lg px-1.5 sm:px-2.5 py-1 text-[11px] sm:text-xs font-mono-num font-extrabold leading-none"
           >
             <Coins className="w-3.5 h-3.5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
             <span>{save.dewCoins}</span>
           </span>
-          <span className="inline-flex items-center gap-1 bg-[#FFF4CC] border-2 border-[#4A2E1B] rounded-lg px-1.5 py-1 text-[11px] font-mono-num font-extrabold leading-none">
+          <span className="inline-flex items-center gap-1 bg-[#FFF4CC] border-2 border-[#4A2E1B] rounded-lg px-1.5 sm:px-2.5 py-1 text-[11px] sm:text-xs font-mono-num font-extrabold leading-none">
             <Star className="w-3.5 h-3.5 fill-[#FDE047] text-[#4A2E1B] shrink-0" strokeWidth={2.2} />
             <span>{totalStars}</span>
           </span>
         </div>
 
-        {/* Center: Sprout's Loft + Cozy Progress */}
-        <div className="flex-1 min-w-0 flex flex-col items-center justify-center">
-          <div className="flex items-center justify-center gap-1.5">
-            <svg viewBox="0 0 40 40" className="w-5 h-5 shrink-0" fill="none" aria-hidden="true">
+        {/* Center: Sprout Match + Cozy Progress (shrink-safe on 360px/375px) */}
+        <div className="flex-1 min-w-0 flex flex-col items-center justify-center px-0.5 sm:px-1">
+          <div className="flex items-center justify-center gap-1 sm:gap-1.5 max-w-full min-w-0">
+            <svg viewBox="0 0 40 40" className="w-4.5 h-4.5 sm:w-5 sm:h-5 shrink-0" fill="none" aria-hidden="true">
               <path d="M20 9 Q20.5 5.5 21.2 4" stroke="#4A2E1B" strokeWidth="1.9" strokeLinecap="round" />
               <path d="M20.3 6.5 Q24.5 2.5 28 4.8 Q25 8.5 20.3 6.5 Z" fill="#63C76A" stroke="#4A2E1B" strokeWidth="1.7" strokeLinejoin="round" />
               <path d="M20 7 Q16 3.5 13 5.8 Q15.8 8.8 20 7 Z" fill="#4CAF50" stroke="#4A2E1B" strokeWidth="1.7" strokeLinejoin="round" />
@@ -259,10 +291,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <path d="M13.5 23.2 Q15.3 21.1 17.1 23.2" stroke="#4A2E1B" strokeWidth="1.9" strokeLinecap="round" />
               <path d="M22.9 23.2 Q24.7 21.1 26.5 23.2" stroke="#4A2E1B" strokeWidth="1.9" strokeLinecap="round" />
             </svg>
-            <h1
-              className="cozy-title-stroke text-[15px] sm:text-lg font-bold tracking-tight whitespace-nowrap"
-              style={{overflow: 'visible', paddingRight: '6px', flexShrink: 0}}
-            >
+            <h1 className="cozy-title-stroke text-[13px] sm:text-lg font-bold tracking-tight truncate max-w-full">
               {t(lang, 'sproutLoft')}
             </h1>
           </div>
@@ -274,7 +303,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               onOpenCozyMilestones();
             }}
             aria-label={t(lang, 'cozyMilestonesTitle')}
-            className="relative w-full max-w-[154px] sm:max-w-[200px] h-4.5 rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B] overflow-visible mt-0.5 cursor-pointer hover:brightness-95 active:scale-[0.98] transition-transform"
+            className="relative w-full max-w-[114px] sm:max-w-[190px] h-4 sm:h-4.5 rounded-full bg-[#F5ECD3] border-2 border-[#4A2E1B] overflow-visible mt-0.5 cursor-pointer hover:brightness-95 active:scale-[0.98] transition-transform"
           >
             <div className="relative w-full h-full rounded-full overflow-hidden">
               <div
@@ -284,7 +313,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   willChange: 'transform',
                 }}
               />
-              <span className="absolute inset-0 flex items-center justify-center font-mono-num text-[9.5px] font-extrabold text-[#4A2E1B] leading-none">
+              <span className="absolute inset-0 flex items-center justify-center font-mono-num text-[9px] sm:text-[9.5px] font-extrabold text-[#4A2E1B] leading-none">
                 {t(lang, 'cozyLabel')} {cozyScore}{' '}
                 {cozyScore >= COZY_GOAL ? '· MAX' : `/ ${COZY_GOAL}`}
               </span>
@@ -298,7 +327,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
 
         {/* Right: Music, Audio & Settings */}
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {!isDecorating && (
             <MiniMusicPlayer
               language={lang}
@@ -317,12 +346,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             type="button"
             onClick={onToggleSound}
             aria-label={t(lang, 'soundLabel')}
-            className="cozy-btn-sm min-h-[44px] min-w-[44px] bg-[var(--cozy-card)] text-[var(--cozy-ink)] flex items-center justify-center hover:bg-[var(--cozy-card-butter)] cursor-pointer"
+            className="cozy-btn-sm w-9 h-9 sm:w-11 sm:h-11 min-h-[36px] min-w-[36px] sm:min-h-[44px] sm:min-w-[44px] bg-[var(--cozy-card)] text-[var(--cozy-ink)] flex items-center justify-center hover:bg-[var(--cozy-card-butter)] cursor-pointer"
           >
             {save.soundEnabled ? (
-              <Volume2 className="w-4.5 h-4.5 text-[#4CAF50]" strokeWidth={2.6} />
+              <Volume2 className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#4CAF50]" strokeWidth={2.6} />
             ) : (
-              <VolumeX className="w-4.5 h-4.5 text-[var(--cozy-ink-soft)]" strokeWidth={2.6} />
+              <VolumeX className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[var(--cozy-ink-soft)]" strokeWidth={2.6} />
             )}
           </button>
 
@@ -330,9 +359,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             type="button"
             onClick={onOpenAccount}
             aria-label={t(lang, 'accountBackup')}
-            className="cozy-btn-sm min-h-[44px] min-w-[44px] bg-[var(--cozy-modal-header)] text-[var(--cozy-ink)] flex items-center justify-center hover:brightness-95 cursor-pointer"
+            className="cozy-btn-sm w-9 h-9 sm:w-11 sm:h-11 min-h-[36px] min-w-[36px] sm:min-h-[44px] sm:min-w-[44px] bg-[var(--cozy-modal-header)] text-[var(--cozy-ink)] flex items-center justify-center hover:brightness-95 cursor-pointer"
           >
-            <Settings className="w-4.5 h-4.5 text-[var(--cozy-ink)]" strokeWidth={2.6} />
+            <Settings className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[var(--cozy-ink)]" strokeWidth={2.6} />
           </button>
         </div>
       </header>
@@ -350,9 +379,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           onSpeechChange={setSpeech}
         />
 
-        {/* Single Compact Left Column: Quests (Lv3+), Crates (Lv3+), Endless (Lv5+) */}
-        {!isDecorating && (showQuestsAndChest || showEndless) && (
-          <div className="absolute left-2.5 sm:left-4 top-3 z-30 flex flex-col gap-2">
+        {/* Single Compact Left Column: Quests (Lv3+), Crates (Lv3+), Endless (Lv5+), Loft Guests */}
+        {!isDecorating && (showQuestsAndChest || showEndless || showLoftGuestsBtn) && (
+          <div className="absolute left-3 sm:left-4 top-3 z-30 flex flex-col gap-2">
             {showQuestsAndChest && (
               <>
                 <button
@@ -396,6 +425,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 className="cozy-btn-sm w-11 h-11 bg-[#E4F5E1]/95 hover:bg-[#D1EDD0] flex items-center justify-center cursor-pointer"
               >
                 <InfinityIcon className="w-5 h-5 text-[#4CAF50]" strokeWidth={2.6} />
+              </button>
+            )}
+
+            {showLoftGuestsBtn && (
+              <button
+                type="button"
+                data-testid="loft-guests-btn"
+                onClick={() => {
+                  soundEngine.playSheetOpen();
+                  setShowLoftGuestsModal(true);
+                }}
+                title={t(lang, 'loftGuestsTitle')}
+                aria-label={t(lang, 'loftGuestsTitle')}
+                className="relative cozy-btn-sm w-11 h-11 bg-[#FDE8E1]/95 hover:bg-[#FBD7CB] flex items-center justify-center cursor-pointer"
+              >
+                <Users className="w-5 h-5 text-[#E87A3E]" strokeWidth={2.5} />
+                <span className="absolute -bottom-1 -right-1.5 px-1 h-4 rounded-full bg-[#FFFDF5] border-2 border-[#4A2E1B] text-[#4A2E1B] font-mono-num text-[8.5px] font-extrabold flex items-center justify-center">
+                  {effectiveLobbyCritters.length}/{MAX_LOBBY_CRITTERS}
+                </span>
               </button>
             )}
           </div>
@@ -572,9 +620,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       {!isDecorating ? (
         <footer className="relative z-30 shrink-0 w-full bg-[#FFF8E7] border-t-[3px] border-[#4A2E1B]">
           <div
-            className="mx-auto w-full max-w-[min(100vw,36rem)] box-border flex items-stretch gap-1 sm:gap-2"
+            className="mx-auto w-full max-w-[min(100vw,36rem)] box-border flex items-stretch gap-1.5 sm:gap-2"
             style={{
-              padding: '8px 8px calc(12px + env(safe-area-inset-bottom, 12px)) 8px',
+              padding: '8px 12px calc(12px + env(safe-area-inset-bottom, 12px)) 12px',
             }}
           >
             {/* 1. Shop (Unlocked after clearing Level 1) */}
@@ -585,8 +633,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   setHasSeenLv1UnlockHint(true);
                   onOpenShop();
                 }}
-                style={{flex: '0 0 54px'}}
-                className="relative cozy-btn min-h-[58px] bg-[#FFF4CC] hover:bg-[#FCE9A6] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
+                className="relative cozy-btn flex-[0_0_54px] sm:flex-[0_0_62px] min-h-[58px] bg-[#FFF4CC] hover:bg-[#FCE9A6] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
               >
                 {showLv1UnlockBadge && (
                   <span className="absolute -top-2 -right-1 px-1.5 py-0.5 rounded-full bg-[#E85D4A] border-2 border-[#4A2E1B] text-[#FFFDF5] text-[8.5px] font-extrabold leading-none animate-bounce">
@@ -594,7 +641,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </span>
                 )}
                 <ShoppingBag className="w-4.5 h-4.5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
-                <span className="text-[9.5px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
+                <span className="text-[9px] sm:text-[10px] tracking-tight leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
                   {t(lang, 'shop')}
                 </span>
               </button>
@@ -611,14 +658,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   setSpeech(null);
                   setIsDecorating(true);
                 }}
-                style={{flex: '0 0 54px'}}
-                className="relative cozy-btn min-h-[58px] bg-[#E1F2FE] hover:bg-[#CBE7FB] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
+                className="relative cozy-btn flex-[0_0_54px] sm:flex-[0_0_62px] min-h-[58px] bg-[#E1F2FE] hover:bg-[#CBE7FB] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
               >
                 {showLv1UnlockBadge && (
                   <span className="absolute -top-1.5 -right-1 w-3.5 h-3.5 rounded-full bg-[#E85D4A] border-2 border-[#4A2E1B] animate-bounce" />
                 )}
                 <Palette className="w-4.5 h-4.5 text-[#4A2E1B] shrink-0" strokeWidth={2.5} />
-                <span className="text-[9.5px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
+                <span className="text-[9px] sm:text-[10px] tracking-tight leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
                   {t(lang, 'decorate')}
                 </span>
               </button>
@@ -651,11 +697,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenSanctuary}
-                style={{flex: '0 0 54px'}}
-                className="cozy-btn min-h-[58px] bg-[#FDE8E1] hover:bg-[#FBD7CB] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
+                className="cozy-btn flex-[0_0_54px] sm:flex-[0_0_62px] min-h-[58px] bg-[#FDE8E1] hover:bg-[#FBD7CB] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
               >
                 <Heart className="w-4.5 h-4.5 fill-[#F48B82] text-[#4A2E1B] shrink-0" strokeWidth={2.4} />
-                <span className="text-[9.5px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
+                <span className="text-[9px] sm:text-[10px] tracking-tight leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
                   {t(lang, 'sanctuary')}
                 </span>
               </button>
@@ -665,11 +710,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onOpenLevels}
-              style={{flex: '0 0 54px'}}
-              className="cozy-btn min-h-[58px] bg-[#E4F5E1] hover:bg-[#D1EDD0] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
+              className="cozy-btn flex-[0_0_54px] sm:flex-[0_0_62px] min-h-[58px] bg-[#E4F5E1] hover:bg-[#D1EDD0] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
             >
               <Map className="w-4.5 h-4.5 text-[#4CAF50] shrink-0" strokeWidth={2.5} />
-              <span className="text-[9.5px] leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
+              <span className="text-[9px] sm:text-[10px] tracking-tight leading-tight font-bold text-[#4A2E1B] mt-1 whitespace-nowrap">
                 {t(lang, 'mapShort')}
               </span>
             </button>
@@ -781,6 +825,181 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </section>
       )}
+
+      {/* Loft Guests Selector Modal */}
+      <AnimatePresence>
+        {showLoftGuestsModal && (
+          <motion.div
+            initial={{opacity: 0}}
+            animate={{opacity: 1}}
+            exit={{opacity: 0}}
+            transition={{duration: 0.16}}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t(lang, 'loftGuestsTitle')}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                soundEngine.playTap();
+                setShowLoftGuestsModal(false);
+              }
+            }}
+            className="fixed inset-0 z-[150] flex items-end sm:items-center justify-center bg-[rgba(45,28,16,0.55)] sm:p-4"
+          >
+            <motion.div
+              initial={{opacity: 0, y: 18, scale: 0.96}}
+              animate={{opacity: 1, y: 0, scale: 1}}
+              exit={{opacity: 0, y: 12, scale: 0.97}}
+              transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
+              className="relative w-full sm:max-w-lg max-h-[86dvh] flex flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px] bg-[var(--cozy-modal-bg)] border-[3px] border-[var(--cozy-border)] text-[var(--cozy-ink)] shadow-[0_6px_0_var(--cozy-border)] pb-safe"
+            >
+              <div className="shrink-0 flex items-center justify-between gap-3 bg-[var(--cozy-modal-header)] border-b-[3px] border-[var(--cozy-border)] px-4 sm:px-5 py-3.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] flex items-center justify-center shrink-0">
+                    <Users className="w-5 h-5" strokeWidth={2.5} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h2 className="font-display text-lg font-bold truncate text-[var(--cozy-ink)]">
+                        {t(lang, 'loftGuestsTitle')}
+                      </h2>
+                      <span className="rounded-full bg-[#FFF4CC] border-2 border-[#4A2E1B] px-2 py-0.5 font-mono-num text-[11px] font-extrabold text-[#4A2E1B] shrink-0">
+                        {effectiveLobbyCritters.length}/{MAX_LOBBY_CRITTERS}
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-semibold text-[var(--cozy-ink-soft)] truncate">
+                      {t(lang, 'loftGuestsSubtitle')}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playTap();
+                    setShowLoftGuestsModal(false);
+                  }}
+                  aria-label={t(lang, 'closeBtn')}
+                  className="cozy-btn-sm min-h-[42px] min-w-[42px] flex items-center justify-center bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC] cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" strokeWidth={2.6} />
+                </button>
+              </div>
+
+              {guestsToast && (
+                <div className="mx-4 mt-3 rounded-xl bg-[#FDE8E1] border-2 border-[#4A2E1B] px-3 py-2 text-xs font-bold text-[#9A2E20] text-center">
+                  {guestsToast}
+                </div>
+              )}
+
+              <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 grid grid-cols-2 gap-3">
+                {CRITTERS.map((c) => {
+                  const unlocked = Boolean(save.critters[c.id]?.unlocked);
+                  const isMain = save.activeCompanionId === c.id;
+                  const isInLoft = effectiveLobbyCritters.includes(c.id);
+
+                  return (
+                    <div
+                      key={c.id}
+                      data-testid={`loft-guest-card-${c.id}`}
+                      className={`rounded-2xl border-[2.5px] border-[#4A2E1B] p-2.5 flex flex-col justify-between gap-2 ${
+                        isInLoft
+                          ? 'bg-[#E4F5E1] shadow-[0_3px_0_#4A2E1B]'
+                          : unlocked
+                            ? 'bg-[#FFFDF5] shadow-[0_3px_0_#4A2E1B]'
+                            : 'bg-[#F5ECD3]/75 opacity-75'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <div className="w-12 h-12 rounded-xl bg-[#FFF8E7] border-2 border-[#4A2E1B]/40 flex items-center justify-center shrink-0">
+                          <CritterPuppet
+                            id={c.id}
+                            accessoryId={c.id === 'momo' ? save.equippedAccessoryId : 'none'}
+                            size={44}
+                            locked={!unlocked}
+                            interactive={false}
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-display text-sm font-bold text-[#4A2E1B] truncate">
+                            {c.name[lang]}
+                          </div>
+                          <div className="text-[10px] font-bold text-[#755038] truncate">
+                            {isMain
+                              ? t(lang, 'sanctuaryActiveBadge')
+                              : unlocked
+                                ? isInLoft
+                                  ? t(lang, 'showInLoftBtn')
+                                  : t(lang, 'hiddenFromLoftBtn')
+                                : t(lang, 'lockedLabel')}
+                          </div>
+                        </div>
+                      </div>
+
+                      {!unlocked ? (
+                        <div className="min-h-[34px] rounded-xl bg-[#FFFDF5]/70 border-2 border-[#4A2E1B]/30 text-[10px] font-bold text-[#755038] flex items-center justify-center gap-1 px-2">
+                          <Lock className="w-3 h-3 shrink-0" strokeWidth={2.5} />
+                          <span className="truncate">{t(lang, 'lockedLabel')}</span>
+                        </div>
+                      ) : isMain ? (
+                        <div className="min-h-[34px] rounded-xl bg-[#FFF4CC] border-2 border-[#4A2E1B] text-[10.5px] font-extrabold text-[#4A2E1B] flex items-center justify-center gap-1 px-2">
+                          <Home className="w-3.5 h-3.5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
+                          <span className="truncate">{t(lang, 'activePartnerBtn')}</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            data-testid={`loft-guest-toggle-${c.id}`}
+                            onClick={() => {
+                              if (!onToggleLobbyCritter) return;
+                              const res = onToggleLobbyCritter(c.id);
+                              if (res.limitReached) {
+                                soundEngine.playInvalidSwap();
+                                setGuestsToast(t(lang, 'loftGuestLimitToast'));
+                              } else {
+                                soundEngine.playCritterChirp(res.added ? 'happy' : 'giggle');
+                              }
+                            }}
+                            className={`cozy-btn-sm flex-1 min-h-[34px] px-2 text-[10.5px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer ${
+                              isInLoft
+                                ? 'bg-[#4CAF50] text-[#FFFDF5] hover:bg-[#3F9A43]'
+                                : 'bg-[#FFFDF5] text-[#4A2E1B] hover:bg-[#FFF4CC]'
+                            }`}
+                          >
+                            {isInLoft ? (
+                              <Eye className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
+                            ) : (
+                              <EyeOff className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
+                            )}
+                            <span className="truncate">
+                              {isInLoft ? t(lang, 'showInLoftBtn') : t(lang, 'hiddenFromLoftBtn')}
+                            </span>
+                          </button>
+
+                          {onSelectHomeCompanion && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playSpecialCreate();
+                                onSelectHomeCompanion(c.id);
+                              }}
+                              title={t(lang, 'setAsActivePartnerBtn')}
+                              aria-label={`${t(lang, 'setAsActivePartnerBtn')}: ${c.name[lang]}`}
+                              className="cozy-btn-sm min-w-[34px] min-h-[34px] bg-[#FFF4CC] hover:bg-[#FCE9A6] text-[#E87A3E] flex items-center justify-center cursor-pointer shrink-0"
+                            >
+                              <Home className="w-3.5 h-3.5" strokeWidth={2.5} />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

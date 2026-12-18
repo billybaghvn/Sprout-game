@@ -251,6 +251,30 @@ export function subscribeEquippedOutfits(listener: () => void): () => void {
   };
 }
 
+export const MAX_LOBBY_CRITTERS = 5;
+
+export function getEffectiveLobbyCritters(save: PlayerSaveData): CritterId[] {
+  const mainId: CritterId = save.critters[save.activeCompanionId]?.unlocked
+    ? save.activeCompanionId
+    : 'momo';
+
+  if (Array.isArray(save.lobbyCritterIds)) {
+    const result: CritterId[] = [mainId];
+    for (const id of save.lobbyCritterIds) {
+      if (id !== mainId && save.critters[id]?.unlocked && !result.includes(id)) {
+        result.push(id);
+        if (result.length >= MAX_LOBBY_CRITTERS) break;
+      }
+    }
+    return result;
+  }
+
+  const unlockedOthers = CRITTERS.filter(
+    (c) => c.id !== mainId && save.critters[c.id]?.unlocked
+  ).map((c) => c.id);
+  return [mainId, ...unlockedOthers.slice(0, 3)];
+}
+
 export function getTodayKey(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -431,8 +455,20 @@ export function evaluateCritterUnlocks(save: PlayerSaveData): {
     return {nextSave: save, newlyUnlocked};
   }
 
+  let nextLobbyCritterIds = save.lobbyCritterIds;
+  if (Array.isArray(save.lobbyCritterIds)) {
+    const nextList = [...save.lobbyCritterIds];
+    for (const newId of newlyUnlocked) {
+      if (nextList.length >= MAX_LOBBY_CRITTERS) break;
+      if (!nextList.includes(newId)) {
+        nextList.push(newId);
+      }
+    }
+    nextLobbyCritterIds = nextList;
+  }
+
   return {
-    nextSave: {...save, critters: nextCritters},
+    nextSave: {...save, critters: nextCritters, lobbyCritterIds: nextLobbyCritterIds},
     newlyUnlocked,
   };
 }
@@ -513,6 +549,8 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
     'rainy_window',
     'acorn_waltz',
     'starlight_lullaby',
+    'honey_tea_time',
+    'firefly_meadow',
   ];
   const legacyTrackMap: Record<string, BgmTrackId> = {
     morning_acorn: 'sunbeam_loft',
@@ -608,6 +646,28 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
     }
   }
 
+  const activeCompanionId: CritterId =
+    raw.activeCompanionId && mergedCritters[raw.activeCompanionId]?.unlocked
+      ? raw.activeCompanionId
+      : 'momo';
+
+  let lobbyCritterIds: CritterId[] | undefined;
+  if (Array.isArray(raw.lobbyCritterIds)) {
+    const sanitized: CritterId[] = [activeCompanionId];
+    for (const cid of raw.lobbyCritterIds) {
+      if (
+        typeof cid === 'string' &&
+        cid !== activeCompanionId &&
+        mergedCritters[cid as CritterId]?.unlocked &&
+        !sanitized.includes(cid as CritterId)
+      ) {
+        sanitized.push(cid as CritterId);
+        if (sanitized.length >= MAX_LOBBY_CRITTERS) break;
+      }
+    }
+    lobbyCritterIds = sanitized;
+  }
+
   const normalized: PlayerSaveData = {
     ...base,
     ...raw,
@@ -637,10 +697,8 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
     boosters,
     preLevelBoosters,
     endlessBestScore: Math.max(0, Number(raw.endlessBestScore ?? 0)),
-    activeCompanionId:
-      raw.activeCompanionId && mergedCritters[raw.activeCompanionId]?.unlocked
-        ? raw.activeCompanionId
-        : 'momo',
+    activeCompanionId,
+    lobbyCritterIds,
     levels: raw.levels && typeof raw.levels === 'object' ? raw.levels : {},
     critters: mergedCritters,
     dailyQuestDate: today,

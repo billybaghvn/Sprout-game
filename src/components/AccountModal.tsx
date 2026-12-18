@@ -168,7 +168,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         try {
           await navigator.share({
             files: [jsonFile],
-            title: "Sprout's Loft Account Backup",
+            title: "Sprout Match Account Backup",
           });
           soundEngine.playSpecialCreate();
           onUpdateSettings({lastExportedAt: exportedAt});
@@ -182,7 +182,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         }
       } else {
         try {
-          await navigator.share({title: "Sprout's Loft Backup", text: jsonText});
+          await navigator.share({title: "Sprout Match Backup", text: jsonText});
           soundEngine.playSpecialCreate();
           onUpdateSettings({lastExportedAt: exportedAt});
           setStatusMsg({type: 'ok', text: t(lang, 'backupSharedToast')});

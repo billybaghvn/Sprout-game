@@ -1,6 +1,6 @@
 {
-  "name": "Sprout's Loft",
-  "description": "Sprout's Loft — A cozy 2D Match-3 puzzle and loft decorating game with Sprout the Fox, companion skills, and local offline save.",
+  "name": "Sprout Match",
+  "description": "Sprout Match — A cozy 2D Match-3 puzzle and loft decorating game with Sprout the Fox, companion skills, and local offline save.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -45,10 +45,12 @@ import {soundEngine} from './utils/audio';
 import {
   evaluateCritterUnlocks,
   exportAccountBackupFile,
+  getEffectiveLobbyCritters,
   getOutfitById,
   getTodayKey,
   getTotalStars,
   loadSaveFromLocalStorage,
+  MAX_LOBBY_CRITTERS,
   normalizePreLevelBoosters,
   persistSaveToLocalStorage,
   PRE_LEVEL_BOOSTER_COSTS,
@@ -540,9 +542,50 @@ export default function App() {
 
   const handleSelectHomeCompanion = useCallback(
     (id: CritterId) => {
-      updateSave((prev) => ({...prev, activeCompanionId: id}));
+      updateSave((prev) => {
+        const currentLobby = getEffectiveLobbyCritters(prev);
+        const nextLobby = [id, ...currentLobby.filter((cid) => cid !== id)].slice(
+          0,
+          MAX_LOBBY_CRITTERS
+        );
+        return {
+          ...prev,
+          activeCompanionId: id,
+          lobbyCritterIds: prev.lobbyCritterIds ? nextLobby : prev.lobbyCritterIds,
+        };
+      });
     },
     [updateSave]
+  );
+
+  const handleToggleLobbyCritter = useCallback(
+    (critterId: CritterId): {added: boolean; limitReached?: boolean; isMain?: boolean} => {
+      if (critterId === save.activeCompanionId) {
+        return {added: true, isMain: true};
+      }
+      if (!save.critters[critterId]?.unlocked) {
+        return {added: false};
+      }
+      const current = getEffectiveLobbyCritters(save);
+      if (current.includes(critterId)) {
+        const nextList = current.filter((id) => id !== critterId);
+        updateSave((prev) => ({
+          ...prev,
+          lobbyCritterIds: nextList,
+        }));
+        return {added: false};
+      }
+      if (current.length >= MAX_LOBBY_CRITTERS) {
+        return {added: false, limitReached: true};
+      }
+      const nextList = [...current, critterId];
+      updateSave((prev) => ({
+        ...prev,
+        lobbyCritterIds: nextList,
+      }));
+      return {added: true};
+    },
+    [save, updateSave]
   );
 
   const handleUnlockOutfit = useCallback(
@@ -1179,7 +1222,17 @@ export default function App() {
 
   return (
     <div className="min-h-[100dvh] w-full bg-[#FFF8E7] text-[#4A2E1B]">
-      {screen === 'home' && (
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={screen}
+          initial={{opacity: 0}}
+          animate={{opacity: 1}}
+          exit={{opacity: 0}}
+          transition={{duration: 0.14, ease: [0.22, 1, 0.36, 1]}}
+          style={{willChange: 'opacity'}}
+          className={screen === 'sanctuary' ? 'min-h-[100dvh] w-full' : 'h-[100dvh] w-full overflow-hidden'}
+        >
+          {screen === 'home' && (
         <HomeScreen
           save={save}
           showMusicPopover={showMusicPopover}
@@ -1242,6 +1295,8 @@ export default function App() {
             updateSave((prev) => ({...prev, soundEnabled: !prev.soundEnabled}));
           }}
           onCritterTapped={handleHomeCritterTap}
+          onToggleLobbyCritter={handleToggleLobbyCritter}
+          onSelectHomeCompanion={handleSelectHomeCompanion}
           onPlaceDecor={handlePlaceDecor}
           onMoveDecor={handleMoveDecor}
           onRemoveDecor={handleRemoveDecor}
@@ -1264,6 +1319,7 @@ export default function App() {
           onPetCritter={handlePetCritter}
           onFeedCritter={handleFeedCritter}
           onSelectHomeCompanion={handleSelectHomeCompanion}
+          onToggleLobbyCritter={handleToggleLobbyCritter}
           onUnlockOutfit={handleUnlockOutfit}
           onEquipOutfit={handleEquipOutfit}
         />
@@ -1326,6 +1382,8 @@ export default function App() {
           }}
         />
       )}
+        </motion.div>
+      </AnimatePresence>
 
       {showQuestsModal && (
         <DailyQuestsModal

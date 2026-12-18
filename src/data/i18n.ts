@@ -204,6 +204,8 @@ const EN_TRANSLATIONS = {
     trackRainyWindow: 'Rainy Window',
     trackAcornWaltz: 'Acorn Waltz',
     trackStarlightLullaby: 'Starlight Lullaby',
+    trackHoneyTeaTime: 'Honey Tea Time',
+    trackFireflyMeadow: 'Firefly Meadow',
     // Boosters & Bonus Time
     boosterPaw: 'Paw Tap',
     boosterCross: 'Cross Swipe',
@@ -223,7 +225,8 @@ const EN_TRANSLATIONS = {
     sproutBonusSub: 'Turning leftover moves into bonus blasts...',
     boosterRewarded: '+1 Free Booster!',
     // Wave 2: Wardrobe, Acorn Chest, 7-Day Streak, Cozy Room
-    tabWardrobe: 'Outfits',
+    tabWardrobe: 'Buff Gear',
+    buffGearSlotHint: 'Passive buff always active · Outfit look takes priority on matching slot',
     equipBtn: 'Equip',
     equippedBtn: 'Equipped',
     passiveBuffTag: 'Buff:',
@@ -353,6 +356,27 @@ const EN_TRANSLATIONS = {
     outfitFlowerHalo: 'Flower Halo',
     outfitStarryNightcap: 'Starry Nightcap',
     outfitHoneyApron: 'Honey Apron',
+    // Loft Guests selector
+    loftGuestsBtn: 'Loft Pets',
+    loftGuestsTitle: 'Loft Guests',
+    loftGuestsSubtitle: 'Choose which unlocked critters roam your Loft (up to 5).',
+    showInLoftBtn: 'In Loft',
+    hiddenFromLoftBtn: 'Resting',
+    toggleLoftGuestOn: 'Show in Loft',
+    toggleLoftGuestOff: 'Hide from Loft',
+    loftGuestLimitToast: 'Up to 5 critters can roam the Loft at once!',
+    loftGuestMainLockedHint: 'Active Partner always stays in the Loft',
+    // Chapter 1 Map zones & strings
+    levelsClearedSuffix: 'Cleared',
+    milestoneChestClearedToast: 'Milestone Cleared! Check your Crates on the Loft.',
+    milestoneChestLockedPrefix: 'Milestone Chest: Clear Level',
+    milestoneChestLockedSuffix: 'to earn a bonus crate!',
+    chapter2PreviewDesc: 'Sprout is busy tidying up the Starlight Attic for the next update. Keep collecting stars in Chapter 1!',
+    backToChapter1Btn: 'Back to Chapter 1',
+    mapZoneSunlitPorch: 'Sunlit Porch',
+    mapZoneMossyBrook: 'Mossy Brook',
+    mapZoneBerryGlade: 'Berry & Shroom Glade',
+    mapZoneStarlightArch: 'Starlight Ridge',
 } as const;
 
 export const TRANSLATIONS = {

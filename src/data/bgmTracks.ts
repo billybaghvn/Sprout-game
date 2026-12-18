@@ -4,7 +4,7 @@ export interface BgmTrackMeta {
   id: BgmTrackId;
   title: string;
   bpm: number;
-  iconKind: 'musicbox' | 'sun' | 'rain' | 'acorn' | 'star';
+  iconKind: 'musicbox' | 'sun' | 'rain' | 'acorn' | 'star' | 'tea' | 'firefly';
   description: {
     vi: string;
     en: string;
@@ -67,6 +67,28 @@ export const BGM_TRACK_META: BgmTrackMeta[] = [
       en: 'Dreamy 7th chords beneath starlight · 74 BPM',
     },
     accentColor: '#A78BFA',
+  },
+  {
+    id: 'honey_tea_time',
+    title: 'Honey Tea Time',
+    bpm: 84,
+    iconKind: 'tea',
+    description: {
+      vi: 'Kalimba trà mật ong ấm áp buổi chiều · 84 BPM',
+      en: 'Warm afternoon kalimba & honeyed chords · 84 BPM',
+    },
+    accentColor: '#F59E0B',
+  },
+  {
+    id: 'firefly_meadow',
+    title: 'Firefly Meadow',
+    bpm: 94,
+    iconKind: 'firefly',
+    description: {
+      vi: 'Marimba đồng cỏ đom đóm lung linh · 94 BPM',
+      en: 'Breezy twilight marimba & firefly chimes · 94 BPM',
+    },
+    accentColor: '#34D399',
   },
 ];
 

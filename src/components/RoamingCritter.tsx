@@ -210,7 +210,7 @@ export const RoamingCritter: React.FC<RoamingCritterProps> = React.memo(
           top: 0,
           zIndex,
           transform: `translate3d(${pxX.toFixed(1)}px, ${pxY.toFixed(1)}px, 0) translate(-50%, -86%)`,
-          transition: `transform ${pose.durationMs}ms linear, opacity 200ms ease`,
+          transition: `transform ${pose.durationMs}ms cubic-bezier(0.35, 0.06, 0.25, 0.98), opacity 200ms ease`,
           willChange: 'transform',
         }}
         className={`absolute ${isDecorating ? 'pointer-events-none opacity-65' : ''}`}
@@ -280,7 +280,7 @@ export const RoamingCritter: React.FC<RoamingCritterProps> = React.memo(
                 transform: pose.facingRight
                   ? 'scaleX(-1) translateZ(0)'
                   : 'scaleX(1) translateZ(0)',
-                transition: 'transform 160ms ease',
+                transition: 'transform 190ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
             >
               <CritterPuppet

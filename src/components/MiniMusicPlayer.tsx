@@ -51,7 +51,7 @@ export const MiniMusicPlayer: React.FC<MiniMusicPlayerProps> = React.memo(
         role="region"
         aria-label={t(language, 'musicBoxTitle')}
       >
-        {/* Compact Circular Note Button matching Sound & Settings (44x44px hitbox) */}
+        {/* Compact Circular Note Button matching Sound & Settings (responsive 36px/44px hitbox) */}
         <button
           type="button"
           onClick={() => {
@@ -62,14 +62,14 @@ export const MiniMusicPlayer: React.FC<MiniMusicPlayerProps> = React.memo(
           aria-expanded={isOpen}
           aria-label={t(language, 'musicBoxTitle')}
           title={meta.title}
-          className={`cozy-btn-sm min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer transition-colors ${
+          className={`cozy-btn-sm w-9 h-9 sm:w-11 sm:h-11 min-h-[36px] min-w-[36px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center cursor-pointer transition-colors ${
             musicEnabled
               ? 'bg-[var(--cozy-card-butter)] text-[var(--cozy-ink)] hover:brightness-95'
               : 'bg-[var(--cozy-card)] text-[var(--cozy-ink-soft)] hover:bg-[var(--cozy-card-butter)]'
           }`}
         >
           <Music
-            className={`w-4.5 h-4.5 ${
+            className={`w-4 h-4 sm:w-4.5 sm:h-4.5 ${
               musicEnabled ? 'text-[var(--cozy-fox)] animate-note-bob' : 'text-[var(--cozy-ink-soft)]'
             }`}
             strokeWidth={2.6}

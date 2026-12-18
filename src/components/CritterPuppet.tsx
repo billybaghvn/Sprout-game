@@ -622,7 +622,24 @@ export const CritterPuppet: React.FC<CritterPuppetProps> = React.memo(({
   const sproutSrc = id === 'momo' ? resolveSproutSvg(reaction) : null;
 
   const renderAccessoryOverlay = () => {
-    if (locked || !accessoryId || accessoryId === 'none') return null;
+    if (locked || id !== 'momo' || !accessoryId || accessoryId === 'none') return null;
+
+    // Slot-aware visual priority: Sanctuary Outfits take visual precedence over
+    // Shop Buff Gear on the same visual slot (head or neck), while passive buffs stay active.
+    const outfitOccupiesHead =
+      outfitStyle === 'sprout_crown' ||
+      outfitStyle === 'flower_halo' ||
+      outfitStyle === 'starry_nightcap';
+    const outfitOccupiesNeck =
+      outfitStyle === 'cozy_scarf' || outfitStyle === 'leaf_cape';
+
+    if (outfitOccupiesHead && (accessoryId === 'leaf_beret' || accessoryId === 'acorn_crown')) {
+      return null;
+    }
+    if (outfitOccupiesNeck && accessoryId === 'cozy_scarf') {
+      return null;
+    }
+
     if (accessoryId === 'leaf_beret') {
       return (
         <svg viewBox="0 0 160 160" className="absolute inset-0 w-full h-full pointer-events-none">

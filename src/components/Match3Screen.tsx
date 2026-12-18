@@ -18,7 +18,7 @@ import {AnimatePresence, motion} from 'motion/react';
 import {getCritterById} from '../data/creatures';
 import {getActiveLoftWish} from '../data/decorItems';
 import {GEM_NAMES, t} from '../data/i18n';
-import {getLevelById} from '../data/levels';
+import {getLevelById, LEVELS} from '../data/levels';
 import {computeActiveBuffs, getBackgroundById} from '../data/shopAndAchievements';
 import {
   BoardCell,
@@ -1110,7 +1110,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     setGoalPillPos({x: rect.left + rect.width / 2, y: rect.bottom + 8});
   }, [goalClearedPill]);
 
-  // DEV-only debug hook for web-playtest / develop-web-game skills.
+  // DEV-only debug hook for playwright-core + system Chrome (viewport 390x844) / develop-web-game skills.
   // Guarded by import.meta.env.DEV so production (Capacitor APK) builds tree-shake it out.
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -2383,7 +2383,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
       {/* Main Playfield (~75% Screen Area Dedicated to 7x7 Board) */}
       <main
-        className="relative z-10 flex-1 min-h-0 w-full max-w-lg mx-auto px-2 sm:px-4 flex flex-col items-center justify-between"
+        className="relative z-10 flex-1 min-h-0 w-full max-w-lg mx-auto px-3 sm:px-4 flex flex-col items-center justify-between"
         style={{paddingBottom: 'calc(18px + env(safe-area-inset-bottom, 14px))'}}
       >
         {/* Board Stage Wrapper */}
@@ -2418,7 +2418,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
           {/* Centered 7x7 Board Area (~75% Mobile Screen Area) */}
           <div className="flex-1 min-h-0 w-full flex items-center justify-center">
-            <div className="relative w-full max-w-[min(96vw,480px)] sm:max-w-[496px]">
+            <div className="relative w-full max-w-[min(93vw,476px)] sm:max-w-[496px]">
               {/* Wave 3: Edge mascot peeking at the top-right rim of the board
                   frame (outside the grid, no horizontal overflow at 390px). */}
               <div
@@ -2439,7 +2439,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                   <CritterPuppet
                     id={companion.id}
                     reaction={edgeMascotPulse > 0 ? 'happy' : critterReaction}
-                    accessoryId={save.equippedAccessoryId}
+                    accessoryId={companion.id === 'momo' ? save.equippedAccessoryId : 'none'}
                     size={44}
                     interactive={false}
                   />
@@ -2521,7 +2521,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                     disabled={isVoid}
                     layout={highGfx ? 'position' : false}
                     type="button"
-                    initial={cell.isNew ? {scale: 0.55, opacity: 0, y: highGfx ? -22 : -10} : false}
+                    initial={cell.isNew ? {scale: 0.62, opacity: 0, y: highGfx ? -26 : -12} : false}
                     animate={
                       isFlashing
                         ? {scale: 1.22, opacity: 0.12}
@@ -2531,7 +2531,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                     }
                     transition={
                       highGfx
-                        ? {layout: {type: 'spring', stiffness: 460, damping: 32}, duration: 0.16}
+                        ? {layout: {type: 'spring', stiffness: 420, damping: 29, mass: 0.72}, duration: 0.15}
                         : {duration: 0.1}
                     }
                     transformTemplate={GPU_TRANSFORM_TEMPLATE}
@@ -2563,6 +2563,9 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                           : ''
                     } ${streakSpawnKeys.has(k) ? 'animate-streak-spawn' : ''}`}
                   >
+                    {!isVoid && isFlashing && (
+                      <span aria-hidden="true" className="match-pop-ring pointer-events-none" />
+                    )}
                     {!isVoid && cell.moss && (
                       <svg
                         viewBox="0 0 32 32"
@@ -2684,16 +2687,56 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                       );
                     }
 
+                    const rainbowAngles = [0, 45, 90, 135, 180, 225, 270, 315];
+                    const rainbowColors = ['#FDE047', '#F472B6', '#38BDF8', '#4CAF50'];
                     return (
-                      <motion.div
-                        key={`rb-${idx}`}
-                        initial={{scale: 0.25, rotate: 0, opacity: 1}}
-                        animate={{scale: 3.8, rotate: highGfx ? 90 : 0, opacity: 0}}
-                        transition={{duration: highGfx ? 0.42 : 0.22, ease: 'easeOut'}}
-                        transformTemplate={GPU_TRANSFORM_TEMPLATE}
-                        style={{top: `${topPct}%`, left: `${leftPct}%`, willChange: 'transform, opacity'}}
-                        className="absolute -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border-[4px] border-[#4A2E1B] bg-[#FDE8E1]/70"
-                      />
+                      <React.Fragment key={`rb-${idx}`}>
+                        <motion.div
+                          initial={{scale: 0.25, rotate: 0, opacity: 1}}
+                          animate={{scale: 3.8, rotate: highGfx ? 90 : 0, opacity: 0}}
+                          transition={{duration: highGfx ? 0.44 : 0.24, ease: 'easeOut'}}
+                          transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                          style={{top: `${topPct}%`, left: `${leftPct}%`, willChange: 'transform, opacity'}}
+                          className="absolute -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border-[4px] border-[#FDE047] bg-[#FDE8E1]/55"
+                        />
+                        <motion.div
+                          initial={{scale: 0.2, opacity: 0.95}}
+                          animate={{scale: 3.1, opacity: 0}}
+                          transition={{duration: highGfx ? 0.4 : 0.22, delay: 0.04, ease: 'easeOut'}}
+                          transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                          style={{top: `${topPct}%`, left: `${leftPct}%`, willChange: 'transform, opacity'}}
+                          className="absolute -translate-x-1/2 -translate-y-1/2 w-24 h-24 rounded-full border-[3.5px] border-[#F472B6]"
+                        />
+                        <motion.div
+                          initial={{scale: 0.15, opacity: 0.9}}
+                          animate={{scale: 2.5, opacity: 0}}
+                          transition={{duration: highGfx ? 0.36 : 0.2, delay: 0.08, ease: 'easeOut'}}
+                          transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                          style={{top: `${topPct}%`, left: `${leftPct}%`, willChange: 'transform, opacity'}}
+                          className="absolute -translate-x-1/2 -translate-y-1/2 w-20 h-20 rounded-full border-[3px] border-[#38BDF8]"
+                        />
+                        {rainbowAngles.map((deg, sIdx) => {
+                          const rad = (deg * Math.PI) / 180;
+                          const dx = Math.cos(rad) * 52;
+                          const dy = Math.sin(rad) * 52;
+                          return (
+                            <motion.span
+                              key={`rb-sp-${idx}-${deg}`}
+                              initial={{x: 0, y: 0, scale: 0.5, rotate: 45, opacity: 1}}
+                              animate={{x: dx, y: dy, scale: [1, 1.3, 0.25], rotate: 135, opacity: [1, 1, 0]}}
+                              transition={{duration: 0.42, ease: 'easeOut'}}
+                              transformTemplate={GPU_TRANSFORM_TEMPLATE}
+                              style={{
+                                top: `${topPct}%`,
+                                left: `${leftPct}%`,
+                                backgroundColor: rainbowColors[sIdx % rainbowColors.length],
+                                willChange: 'transform, opacity',
+                              }}
+                              className="absolute -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-[2px] border border-[#4A2E1B]"
+                            />
+                          );
+                        })}
+                      </React.Fragment>
                     );
                   })}
                 </div>
@@ -2783,7 +2826,13 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                     className="relative z-50 flex flex-col items-center gap-1 cozy-card bg-[#FFF8E7] px-3 py-2 shadow-[0_4px_0_#4A2E1B]"
                   >
                     <div className="relative z-50">
-                      <CritterPuppet id={skillBanner.critterId} reaction="smug" size={64} interactive={false} />
+                      <CritterPuppet
+                        id={skillBanner.critterId}
+                        reaction="smug"
+                        accessoryId={skillBanner.critterId === 'momo' ? save.equippedAccessoryId : 'none'}
+                        size={64}
+                        interactive={false}
+                      />
                     </div>
                     <span className="relative z-50 font-display text-sm sm:text-base font-extrabold text-[#4A2E1B] bg-[#FDE047] border-[2.5px] border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-3 py-0.5 rounded-xl whitespace-nowrap">
                       ⚡ {skillBanner.skillName}!
@@ -2797,7 +2846,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           </div>
 
           {/* Bottom Thumb Bar: Icon Boosters + Circular Sprout Skill Button (Hidden in Bonus Time) */}
-          <div className="shrink-0 w-full max-w-[min(96vw,480px)] sm:max-w-[496px] pt-1.5 pb-1">
+          <div className="shrink-0 w-full max-w-[min(93vw,476px)] sm:max-w-[496px] pt-1.5 pb-1">
             {bonusTimeActive ? (
               <button
                 type="button"
@@ -3136,7 +3185,12 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             {endState.type === 'victory' && (
               <>
                 <div className="flex justify-center">
-                  <CritterPuppet id={companion.id} reaction="smug" size={112} />
+                  <CritterPuppet
+                    id={companion.id}
+                    reaction="smug"
+                    accessoryId={companion.id === 'momo' ? save.equippedAccessoryId : 'none'}
+                    size={112}
+                  />
                 </div>
                 <div className="flex items-center justify-center gap-2">
                   {[1, 2, 3].map((s) => (
@@ -3231,7 +3285,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                 )}
 
                 <div className="space-y-2.5 pt-2">
-                  {level.id < 12 && (
+                  {level.id < LEVELS.length && (
                     <button
                       type="button"
                       onClick={() => onStartNextLevel(level.id + 1)}
@@ -3276,7 +3330,12 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             {endState.type === 'defeat' && (
               <>
                 <div className="flex justify-center">
-                  <CritterPuppet id={companion.id} reaction="shocked" size={110} />
+                  <CritterPuppet
+                    id={companion.id}
+                    reaction="shocked"
+                    accessoryId={companion.id === 'momo' ? save.equippedAccessoryId : 'none'}
+                    size={110}
+                  />
                 </div>
                 <h2 className="font-display text-2xl font-bold text-[#4A2E1B]">
                   {t(lang, 'defeatTitle')}
@@ -3311,6 +3370,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                   <CritterPuppet
                     id={companion.id}
                     reaction={endState.isNewBest ? 'happy' : 'curious'}
+                    accessoryId={companion.id === 'momo' ? save.equippedAccessoryId : 'none'}
                     size={105}
                   />
                 </div>

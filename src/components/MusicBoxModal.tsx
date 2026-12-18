@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {
   CloudRain,
+  Coffee,
   Disc3,
   Minimize2,
   Music2,
@@ -15,6 +16,7 @@ import {
   Sparkles,
   Sun,
   VolumeX,
+  WandSparkles,
   X,
 } from 'lucide-react';
 import {motion} from 'motion/react';
@@ -120,6 +122,10 @@ const TrackBadgeIcon: React.FC<{kind: BgmTrackMeta['iconKind']}> = ({kind}) => {
       return <CloudRain className="w-4 h-4 text-[#4A2E1B]" strokeWidth={2.5} />;
     case 'acorn':
       return <AcornSvgIcon className="w-4 h-4" />;
+    case 'tea':
+      return <Coffee className="w-4 h-4 text-[#4A2E1B]" strokeWidth={2.5} />;
+    case 'firefly':
+      return <WandSparkles className="w-4 h-4 text-[#4A2E1B]" strokeWidth={2.5} />;
     case 'star':
     default:
       return <Sparkles className="w-4 h-4 text-[#4A2E1B]" strokeWidth={2.5} />;
@@ -447,7 +453,7 @@ export const MusicBoxModal: React.FC<MusicBoxModalProps> = ({
             </div>
           </div>
 
-          {/* 2. PLAYLIST (5 TRACKS) */}
+          {/* 2. PLAYLIST (7 TRACKS) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
               <span className="text-xs font-extrabold uppercase tracking-wide text-[#755038]">

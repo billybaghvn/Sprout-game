@@ -237,50 +237,50 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             <button
               type="button"
               onClick={() => setTab('decor')}
-              className={`min-h-[38px] px-1 rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[46px] sm:min-h-[40px] px-1 py-1 rounded-xl text-[10px] sm:text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-colors cursor-pointer leading-tight ${
                 tab === 'decor'
                   ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
                   : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
               }`}
             >
               <Palette className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
-              <span>{t(lang, 'tabDecor')}</span>
+              <span className="truncate max-w-full">{t(lang, 'tabDecor')}</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('backgrounds')}
-              className={`min-h-[38px] px-1 rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[46px] sm:min-h-[40px] px-1 py-1 rounded-xl text-[10px] sm:text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-colors cursor-pointer leading-tight ${
                 tab === 'backgrounds'
                   ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
                   : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
               }`}
             >
               <ImageIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
-              <span>{t(lang, 'tabBackgrounds')}</span>
+              <span className="truncate max-w-full">{t(lang, 'tabBackgrounds')}</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('wardrobe')}
-              className={`min-h-[38px] px-1 rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[46px] sm:min-h-[40px] px-1 py-1 rounded-xl text-[10px] sm:text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-colors cursor-pointer leading-tight ${
                 tab === 'wardrobe'
                   ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
                   : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
               }`}
             >
               <Shirt className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
-              <span>{t(lang, 'tabWardrobe')}</span>
+              <span className="truncate max-w-full">{t(lang, 'tabWardrobe')}</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('eggs')}
-              className={`min-h-[38px] px-1 rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[46px] sm:min-h-[40px] px-1 py-1 rounded-xl text-[10px] sm:text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-colors cursor-pointer leading-tight ${
                 tab === 'eggs'
                   ? 'bg-[#E87A3E] text-[#FFFDF5] border-2 border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
                   : 'text-[#4A2E1B] hover:bg-[#FFF4CC]'
               }`}
             >
               <Egg className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
-              <span>{t(lang, 'tabEggs')}</span>
+              <span className="truncate max-w-full">{t(lang, 'tabEggs')}</span>
             </button>
           </div>
         </div>
@@ -516,9 +516,14 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           </div>
         )}
 
-        {/* TAB 2: Wardrobe & Passive Buffs */}
+        {/* TAB 2: Buff Gear & Passive Buffs */}
         {tab === 'wardrobe' && (
-          <div className="px-6 py-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="px-4 sm:px-6 py-4 sm:py-5 space-y-3.5">
+            <div className="rounded-xl bg-[#E1F2FE] border-2 border-[#4A2E1B] px-3 py-2 text-[11px] font-bold text-[#4A2E1B] flex items-center gap-2">
+              <Zap className="w-4 h-4 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
+              <span>{t(lang, 'buffGearSlotHint')}</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {ACCESSORIES.map((acc) => {
               const owned = save.ownedAccessories.includes(acc.id);
               const equipped = save.equippedAccessoryId === acc.id;
@@ -530,7 +535,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-16 h-16 rounded-2xl bg-[#FFF8E7] border-2 border-[#4A2E1B] flex items-center justify-center shrink-0">
-                      <CritterPuppet id="momo" accessoryId={acc.id} size={56} />
+                      <CritterPuppet id="momo" accessoryId={acc.id} outfitId="default" size={56} interactive={false} />
                     </div>
                     <div className="min-w-0 space-y-1">
                       <h3 className="font-display text-sm font-bold text-[#4A2E1B] truncate">
@@ -591,6 +596,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 </div>
               );
             })}
+            </div>
           </div>
         )}
 

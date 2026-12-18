@@ -15,6 +15,7 @@ import {
   ReactionType,
 } from '../types/game';
 import {soundEngine} from '../utils/audio';
+import {getEffectiveLobbyCritters} from '../utils/storage';
 import {DecorItemSvg} from './DecorItemSvg';
 import {RoamingCritter, RoamingCritterHeart} from './RoamingCritter';
 
@@ -57,18 +58,15 @@ const WINDOW_THEMES: Record<
   starlight_lake: {sky: '#CFEAFE', hillBack: '#8FD9A8', hillFront: '#38BDF8', isNight: true, wallTint: '#F4FAFF'},
 };
 
-function pickInitialActorConfigs(
-  activeCompanionId: CritterId,
-  unlockedOtherIds: CritterId[]
-): InitialActorConfig[] {
-  const allIds: CritterId[] = [activeCompanionId, ...unlockedOtherIds.slice(0, 3)];
+function pickInitialActorConfigs(lobbyIds: CritterId[]): InitialActorConfig[] {
   const presets = [
     {x: 52, y: 76},
-    {x: 24, y: 81},
-    {x: 78, y: 72},
-    {x: 38, y: 67},
+    {x: 23, y: 82},
+    {x: 78, y: 73},
+    {x: 36, y: 67},
+    {x: 66, y: 85},
   ];
-  return allIds.map((id, i) => {
+  return lobbyIds.map((id, i) => {
     const pos = presets[i] ?? {
       x: 20 + ((i * 21) % 60),
       y: 66 + ((i * 9) % 24),
@@ -298,21 +296,12 @@ export const LoftRoomScene: React.FC<LoftRoomSceneProps> = ({
     return () => window.removeEventListener('resize', updateSize);
   }, []);
 
-  // Stable list of critters in the loft
-  const critterKey = useMemo(() => {
-    const unlocked = CRITTERS.filter(
-      (c) => c.id !== save.activeCompanionId && save.critters[c.id]?.unlocked
-    )
-      .map((c) => c.id)
-      .join(',');
-    return `${save.activeCompanionId}|${unlocked}`;
-  }, [save.activeCompanionId, save.critters]);
+  // Stable list of critters in the loft (controlled by activeCompanionId + lobbyCritterIds)
+  const effectiveLobbyIds = useMemo(() => getEffectiveLobbyCritters(save), [save]);
+  const critterKey = effectiveLobbyIds.join(',');
 
   const actorConfigs = useMemo(() => {
-    const unlockedOthers = CRITTERS.filter(
-      (c) => c.id !== save.activeCompanionId && save.critters[c.id]?.unlocked
-    ).map((c) => c.id);
-    const configs = pickInitialActorConfigs(save.activeCompanionId, unlockedOthers);
+    const configs = pickInitialActorConfigs(effectiveLobbyIds);
     const nextMap: Partial<Record<CritterId, ActorCoordSlot>> = {};
     for (const c of configs) {
       nextMap[c.id] = actorCoordsRef.current[c.id] ?? {

@@ -8,6 +8,8 @@ export const BGM_TRACK_ORDER: BgmTrackId[] = [
   'rainy_window',
   'acorn_waltz',
   'starlight_lullaby',
+  'honey_tea_time',
+  'firefly_meadow',
 ];
 
 const BGM_TRACK_SLUGS: Record<BgmTrackId, string> = {
@@ -16,6 +18,8 @@ const BGM_TRACK_SLUGS: Record<BgmTrackId, string> = {
   rainy_window: 'rainy-window',
   acorn_waltz: 'acorn-waltz',
   starlight_lullaby: 'starlight-lullaby',
+  honey_tea_time: 'honey-tea-time',
+  firefly_meadow: 'firefly-meadow',
 };
 
 const DEFAULT_TRACK_DURATION_SEC = 42;

@@ -4,6 +4,8 @@ import {
   Check,
   Coins,
   Cookie,
+  Eye,
+  EyeOff,
   Heart,
   Home,
   Lock,
@@ -20,6 +22,7 @@ import {t} from '../data/i18n';
 import {CritterId, PlayerSaveData, ReactionType} from '../types/game';
 import {soundEngine} from '../utils/audio';
 import {
+  getEffectiveLobbyCritters,
   getEquippedOutfitId,
   getOutfitById,
   getOutfitsForCritter,
@@ -37,6 +40,7 @@ interface SanctuaryScreenProps {
   onPetCritter: (id: CritterId) => {leveledUp: boolean; newLevel: number};
   onFeedCritter: (id: CritterId) => {success: boolean; leveledUp: boolean; newLevel: number};
   onSelectHomeCompanion: (id: CritterId) => void;
+  onToggleLobbyCritter?: (id: CritterId) => {added: boolean; limitReached?: boolean; isMain?: boolean};
   onUnlockOutfit: (
     critterId: CritterId,
     outfitId: string
@@ -119,6 +123,7 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
   onPetCritter,
   onFeedCritter,
   onSelectHomeCompanion,
+  onToggleLobbyCritter,
   onUnlockOutfit,
   onEquipOutfit,
 }) => {
@@ -141,6 +146,8 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
   const isHomeCompanion = save.activeCompanionId === selectedId;
   const stageTheme = CRITTER_STAGE_THEME[selectedId];
   const totalStars = getTotalStars(save);
+  const lobbyCritterIds = getEffectiveLobbyCritters(save);
+  const isInLobby = lobbyCritterIds.includes(selectedId);
 
   const equippedOutfitId = getEquippedOutfitId(save, selectedId);
   const critterOutfits = getOutfitsForCritter(selectedId);
@@ -453,6 +460,7 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
               <div className={`relative z-10 ${selectedProg.unlocked ? 'animate-critter-breathe' : ''}`}>
                 <CritterPuppet
                   id={selectedId}
+                  accessoryId={selectedId === 'momo' ? save.equippedAccessoryId : 'none'}
                   outfitId={previewOutfitDef.id}
                   reaction={reaction}
                   size={200}
@@ -602,25 +610,61 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={handleSetHome}
-                disabled={isHomeCompanion}
-                className={`w-full min-h-[46px] text-sm font-bold inline-flex items-center justify-center gap-2 ${
-                  isHomeCompanion
-                    ? 'rounded-xl bg-[#FFF4CC] text-[#4A2E1B] border-[2.5px] border-[#4A2E1B] cursor-default'
-                    : 'cozy-btn bg-[#E87A3E] text-[#FFFDF5] hover:bg-[#D6692F] cursor-pointer'
-                }`}
-              >
-                {isHomeCompanion ? (
-                  <Check className="w-4 h-4" strokeWidth={2.8} />
-                ) : (
-                  <Home className="w-4 h-4" strokeWidth={2.5} />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleSetHome}
+                  disabled={isHomeCompanion}
+                  className={`w-full min-h-[46px] text-sm font-bold inline-flex items-center justify-center gap-2 ${
+                    isHomeCompanion
+                      ? 'rounded-xl bg-[#FFF4CC] text-[#4A2E1B] border-[2.5px] border-[#4A2E1B] cursor-default'
+                      : 'cozy-btn bg-[#E87A3E] text-[#FFFDF5] hover:bg-[#D6692F] cursor-pointer'
+                  }`}
+                >
+                  {isHomeCompanion ? (
+                    <Check className="w-4 h-4" strokeWidth={2.8} />
+                  ) : (
+                    <Home className="w-4 h-4" strokeWidth={2.5} />
+                  )}
+                  <span className="truncate">
+                    {isHomeCompanion ? t(lang, 'activePartnerBtn') : t(lang, 'setAsActivePartnerBtn')}
+                  </span>
+                </button>
+
+                {onToggleLobbyCritter && (
+                  <button
+                    type="button"
+                    data-testid="sanctuary-lobby-toggle"
+                    disabled={isHomeCompanion}
+                    onClick={() => {
+                      const res = onToggleLobbyCritter(selectedId);
+                      if (res.limitReached) {
+                        soundEngine.playInvalidSwap();
+                        setNotice(t(lang, 'loftGuestLimitToast'));
+                      } else {
+                        soundEngine.playCritterChirp(res.added ? 'happy' : 'giggle');
+                      }
+                    }}
+                    title={isHomeCompanion ? t(lang, 'loftGuestMainLockedHint') : undefined}
+                    className={`w-full min-h-[46px] text-sm font-bold inline-flex items-center justify-center gap-2 ${
+                      isHomeCompanion
+                        ? 'rounded-xl bg-[#E4F5E1]/70 text-[#245A27] border-[2.5px] border-[#4A2E1B]/50 cursor-default'
+                        : isInLobby
+                          ? 'cozy-btn bg-[#E4F5E1] text-[#245A27] hover:bg-[#D1EDD0] cursor-pointer'
+                          : 'cozy-btn bg-[#FFFDF5] text-[#755038] hover:bg-[#FFF4CC] cursor-pointer'
+                    }`}
+                  >
+                    {isInLobby ? (
+                      <Eye className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+                    ) : (
+                      <EyeOff className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+                    )}
+                    <span className="truncate">
+                      {isInLobby ? t(lang, 'showInLoftBtn') : t(lang, 'toggleLoftGuestOn')}
+                    </span>
+                  </button>
                 )}
-                <span>
-                  {isHomeCompanion ? t(lang, 'activePartnerBtn') : t(lang, 'setAsActivePartnerBtn')}
-                </span>
-              </button>
+              </div>
             </div>
           )}
 
@@ -724,6 +768,7 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
                   const prog = save.critters[c.id];
                   const isSelected = c.id === selectedId;
                   const isActiveHome = save.activeCompanionId === c.id;
+                  const isCardInLobby = lobbyCritterIds.includes(c.id);
                   const cTheme = CRITTER_STAGE_THEME[c.id];
                   const unlocked = prog.unlocked;
 
@@ -761,6 +806,12 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
                           <span className="hidden sm:inline">{t(lang, 'sanctuaryActiveBadge')}</span>
                         </span>
                       )}
+                      {!isActiveHome && unlocked && isCardInLobby && (
+                        <span
+                          title={t(lang, 'showInLoftBtn')}
+                          className="absolute top-2.5 right-2.5 z-10 w-3 h-3 rounded-full bg-[#4CAF50] border-2 border-[#4A2E1B]"
+                        />
+                      )}
                       {!unlocked && !isActiveHome && (
                         <span
                           className="absolute top-2 right-2 z-10 inline-flex items-center justify-center w-6 h-6 rounded-full"
@@ -794,6 +845,7 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
                         <div className={unlocked ? 'animate-critter-breathe' : ''}>
                           <CritterPuppet
                             id={c.id}
+                            accessoryId={c.id === 'momo' ? save.equippedAccessoryId : 'none'}
                             size={84}
                             locked={!unlocked}
                             interactive={false}

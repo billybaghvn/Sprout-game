@@ -5,7 +5,9 @@ export type BgmTrackId =
   | 'sunbeam_loft'
   | 'rainy_window'
   | 'acorn_waltz'
-  | 'starlight_lullaby';
+  | 'starlight_lullaby'
+  | 'honey_tea_time'
+  | 'firefly_meadow';
 
 export type BoosterType = 'paw' | 'cross' | 'shuffle';
 
@@ -277,6 +279,7 @@ export interface PlayerSaveData {
   boosters: BoosterInventory;
   endlessBestScore: number;
   activeCompanionId: CritterId;
+  lobbyCritterIds?: CritterId[];
   levels: Record<number, LevelProgress>;
   critters: Record<CritterId, CritterProgress>;
   dailyQuestDate: string;
