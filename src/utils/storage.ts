@@ -409,6 +409,8 @@ export function createInitialSaveData(): PlayerSaveData {
     completedWishIds: [],
     unlockedOutfits: [],
     equippedOutfits: {},
+    seenFeatureTours: [],
+    triedCritterSkills: [],
   };
 }
 
@@ -734,6 +736,14 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
       : [],
     unlockedOutfits,
     equippedOutfits,
+    seenFeatureTours: Array.isArray(raw.seenFeatureTours)
+      ? raw.seenFeatureTours.filter((id): id is string => typeof id === 'string')
+      : [],
+    triedCritterSkills: Array.isArray(raw.triedCritterSkills)
+      ? (raw.triedCritterSkills.filter((id): id is CritterId =>
+          CRITTERS.some((c) => c.id === id)
+        ) as CritterId[])
+      : [],
   };
 
   return evaluateCritterUnlocks(normalized).nextSave;

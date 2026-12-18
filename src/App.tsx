@@ -2,6 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {App as CapacitorApp} from '@capacitor/app';
 import {Capacitor} from '@capacitor/core';
 import {AnimatePresence, motion} from 'motion/react';
+import {Smartphone} from 'lucide-react';
 import sproutTitleImg from './assets/fox-states/fox_happy.svg';
 import {t} from './data/i18n';
 import {AccountModal} from './components/AccountModal';
@@ -9,6 +10,10 @@ import {AchievementsModal} from './components/AchievementsModal';
 import {ChestModal, ChestRewardResult} from './components/ChestModal';
 import {COZY_MILESTONES, CozyMilestonesModal} from './components/CozyMilestonesModal';
 import {DailyQuestsModal} from './components/DailyQuestsModal';
+import {
+  FeatureSpotlightOverlay,
+  SpotlightStepSpec,
+} from './components/FeatureSpotlightOverlay';
 import {FlyingRewardsOverlay, RewardBurst} from './components/FlyingRewardsOverlay';
 import {HomeScreen} from './components/HomeScreen';
 import {LevelSelectScreen} from './components/LevelSelectScreen';
@@ -151,6 +156,7 @@ export default function App() {
   const [exitToastVisible, setExitToastVisible] = useState(false);
   const [pendingCoinBurst, setPendingCoinBurst] = useState<number | null>(null);
   const [rewardBursts, setRewardBursts] = useState<RewardBurst[]>([]);
+  const [tourStepIdx, setTourStepIdx] = useState(0);
   const burstIdRef = useRef(0);
   const lastBackPressRef = useRef(0);
   const match3BackHandlerRef = useRef<(() => boolean) | null>(null);
@@ -258,6 +264,22 @@ export default function App() {
       if (fadeTimer !== undefined) window.clearTimeout(fadeTimer);
     };
   }, [showTitleScreen]);
+
+  useEffect(() => {
+    setTourStepIdx(0);
+  }, [screen]);
+
+  // Best-effort portrait lock on supporting mobile browsers/PWAs (native Android locked in AndroidManifest)
+  useEffect(() => {
+    try {
+      const orientation = window.screen?.orientation as
+        | {lock?: (orientation: string) => Promise<void>}
+        | undefined;
+      void orientation?.lock?.('portrait')?.catch?.(() => {});
+    } catch {
+      // Ignore unsupported orientation lock errors (e.g. desktop / iOS Safari)
+    }
+  }, []);
 
   useEffect(() => {
     if (!exitToastVisible) return;
@@ -1109,6 +1131,20 @@ export default function App() {
   const requestCampaignLevel = useCallback(
     (id: number) => {
       soundEngine.playTap();
+      if (id === 10) {
+        updateSave((prev) => {
+          const seen = prev.seenFeatureTours ?? [];
+          if (seen.includes('lv10_free_paw')) return prev;
+          return {
+            ...prev,
+            seenFeatureTours: [...seen, 'lv10_free_paw'],
+            boosters:
+              prev.boosters.paw > 0
+                ? prev.boosters
+                : {...prev.boosters, paw: 1},
+          };
+        });
+      }
       const clearedCount = getClearedLevelCount(save.levels);
       if (id === 1 && clearedCount === 0) {
         startCampaignLevel(id);
@@ -1116,7 +1152,26 @@ export default function App() {
       }
       setPreLevelTargetId(id);
     },
-    [getClearedLevelCount, save.levels, startCampaignLevel]
+    [getClearedLevelCount, save.levels, startCampaignLevel, updateSave]
+  );
+
+  const handleMarkCritterSkillTried = useCallback(
+    (critterId: CritterId) => {
+      updateSave((prev) => {
+        const tried = prev.triedCritterSkills ?? [];
+        if (tried.includes(critterId)) return prev;
+        return {...prev, triedCritterSkills: [...tried, critterId]};
+      });
+    },
+    [updateSave]
+  );
+
+  const handleEquipCritterAndTryNext = useCallback(
+    (critterId: CritterId, nextLevelId: number) => {
+      handleSelectHomeCompanion(critterId);
+      requestCampaignLevel(nextLevelId);
+    },
+    [handleSelectHomeCompanion, requestCampaignLevel]
   );
 
   // Quick-buy a pre-level booster with Dew Coins (adds to its inventory count).
@@ -1377,6 +1432,8 @@ export default function App() {
           onLevelVictory={handleLevelVictory}
           onWinStreakReset={handleResetWinStreak}
           onEndlessFinished={handleEndlessFinished}
+          onMarkCritterSkillTried={handleMarkCritterSkillTried}
+          onEquipCritterAndTryNext={handleEquipCritterAndTryNext}
           onRegisterBackHandler={(fn) => {
             match3BackHandlerRef.current = fn;
           }}
@@ -1471,6 +1528,179 @@ export default function App() {
 
       <FlyingRewardsOverlay bursts={rewardBursts} />
       <OfflineIndicator language={save.language} />
+
+      {/* 5-Star Progressive Feature Onboarding Tours */}
+      {(() => {
+        const hasBlockingUi =
+          isDemo ||
+          showTitleScreen ||
+          !save.hasCompletedOnboarding ||
+          showAccountModal ||
+          showQuestsModal ||
+          showAchievementsModal ||
+          showShopModal ||
+          showChestModal ||
+          showLoginStreakModal ||
+          showCozyModal ||
+          showMusicBoxModal ||
+          showMusicPopover ||
+          preLevelTargetId !== null;
+        if (hasBlockingUi) return null;
+
+        const lang = save.language;
+        const seen = save.seenFeatureTours ?? [];
+        const clearedCount = getClearedLevelCount(save.levels);
+        const unlockedCount = Object.values(save.critters).filter((c) => c.unlocked).length;
+
+        let activeTour: {id: string; steps: SpotlightStepSpec[]} | null = null;
+        if (screen === 'home') {
+          if (clearedCount === 0 && !seen.includes('tour_loft_intro')) {
+            activeTour = {
+              id: 'tour_loft_intro',
+              steps: [
+                {
+                  targetTestId: 'music-box-btn',
+                  title: t(lang, 'tourMusicTitle'),
+                  body: t(lang, 'tourMusicBody'),
+                },
+                {
+                  targetTestId: 'play-btn',
+                  title: t(lang, 'tourPlayTitle'),
+                  body: t(lang, 'tourPlayBody'),
+                  allowTargetClick: true,
+                },
+              ],
+            };
+          } else if (clearedCount >= 1 && !seen.includes('tour_lv1_shop_decor')) {
+            activeTour = {
+              id: 'tour_lv1_shop_decor',
+              steps: [
+                {
+                  targetTestId: 'shop-btn',
+                  title: t(lang, 'tourShopTitle'),
+                  body: t(lang, 'tourShopBody'),
+                },
+                {
+                  targetTestId: 'decorate-btn',
+                  title: t(lang, 'tourDecorTitle'),
+                  body: t(lang, 'tourDecorBody'),
+                },
+              ],
+            };
+          } else if (clearedCount >= 2 && !seen.includes('tour_lv2_sanctuary')) {
+            activeTour = {
+              id: 'tour_lv2_sanctuary',
+              steps: [
+                {
+                  targetTestId: 'sanctuary-btn',
+                  title: t(lang, 'tourSanctuaryTitle'),
+                  body: t(lang, 'tourSanctuaryBody'),
+                  allowTargetClick: true,
+                },
+              ],
+            };
+          } else if (clearedCount >= 3 && !seen.includes('tour_lv3_quests_chest')) {
+            activeTour = {
+              id: 'tour_lv3_quests_chest',
+              steps: [
+                {
+                  targetTestId: 'quests-btn',
+                  title: t(lang, 'tourQuestsTitle'),
+                  body: t(lang, 'tourQuestsBody'),
+                },
+                {
+                  targetTestId: 'chest-btn',
+                  title: t(lang, 'tourChestTitle'),
+                  body: t(lang, 'tourChestBody'),
+                },
+              ],
+            };
+          } else if (clearedCount >= 5 && !seen.includes('tour_lv5_endless')) {
+            const steps: SpotlightStepSpec[] = [
+              {
+                targetTestId: 'endless-btn',
+                title: t(lang, 'tourEndlessTitle'),
+                body: t(lang, 'tourEndlessBody'),
+              },
+            ];
+            if (unlockedCount >= 2) {
+              steps.push({
+                targetTestId: 'loft-guests-btn',
+                title: t(lang, 'tourGuestsTitle'),
+                body: t(lang, 'tourGuestsBody'),
+              });
+            }
+            activeTour = {id: 'tour_lv5_endless', steps};
+          }
+        } else if (screen === 'sanctuary') {
+          if (!seen.includes('tour_wardrobe_inside')) {
+            activeTour = {
+              id: 'tour_wardrobe_inside',
+              steps: [
+                {
+                  targetTestId: 'sanctuary-care-controls',
+                  title: t(lang, 'tourSanctuaryCareTitle'),
+                  body: t(lang, 'tourSanctuaryCareBody'),
+                },
+                {
+                  targetTestId: 'sanctuary-tab-wardrobe',
+                  title: t(lang, 'tourWardrobeTitle'),
+                  body: t(lang, 'tourWardrobeBody'),
+                  allowTargetClick: true,
+                },
+              ],
+            };
+          }
+        }
+
+        if (!activeTour) return null;
+        const clampedIdx = Math.min(tourStepIdx, activeTour.steps.length - 1);
+        const step = activeTour.steps[clampedIdx];
+        const finishTour = () => {
+          const finishedId = activeTour!.id;
+          setTourStepIdx(0);
+          updateSave((prev) => {
+            const curSeen = prev.seenFeatureTours ?? [];
+            if (curSeen.includes(finishedId)) return prev;
+            return {...prev, seenFeatureTours: [...curSeen, finishedId]};
+          });
+        };
+
+        return (
+          <FeatureSpotlightOverlay
+            language={lang}
+            activeStep={step}
+            stepIndex={clampedIdx}
+            totalSteps={activeTour.steps.length}
+            onNext={() => {
+              if (clampedIdx < activeTour!.steps.length - 1) {
+                setTourStepIdx(clampedIdx + 1);
+              } else {
+                finishTour();
+              }
+            }}
+            onSkip={finishTour}
+          />
+        );
+      })()}
+
+      {/* Portrait Orientation Guard (Mobile Touch Landscape Only) */}
+      <div
+        data-testid="landscape-guard"
+        className="landscape-mobile-guard fixed inset-0 z-[250] flex-col items-center justify-center cozy-wall-bg text-[var(--cozy-ink)] p-6 text-center gap-4 select-none"
+      >
+        <div className="cozy-card bg-[var(--cozy-modal-bg)] p-6 max-w-sm w-full flex flex-col items-center gap-3">
+          <div className="w-16 h-16 rounded-2xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] flex items-center justify-center">
+            <Smartphone className="w-8 h-8 text-[#E87A3E] -rotate-90" strokeWidth={2.4} />
+          </div>
+          <h2 className="font-display text-xl font-bold text-[var(--cozy-ink)]">
+            {t(save.language, 'rotateToPortraitTitle')}
+          </h2>
+          <p className="text-xs sm:text-sm font-semibold text-[var(--cozy-ink-soft)] leading-relaxed">
+            {t(save.language, 'rotateToPortraitDesc')}
+          </p>
+        </div>
+      </div>
       {exitToastVisible && (
         <div
           role="status"

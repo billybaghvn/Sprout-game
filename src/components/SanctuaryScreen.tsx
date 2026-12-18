@@ -300,17 +300,17 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
         </button>
 
         <div className="text-center min-w-0 flex-1 px-1">
-          <h1 className="cozy-title-stroke text-base sm:text-2xl font-bold truncate">
+          <h1 className="cozy-title-stroke text-[15px] sm:text-2xl font-extrabold leading-tight">
             {t(lang, 'sanctuaryWardrobeTitle')}
           </h1>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div className="min-h-[38px] px-2.5 rounded-xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] inline-flex items-center gap-1 text-xs font-mono-num font-bold text-[#4A2E1B]">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div className="min-h-[36px] sm:min-h-[38px] px-2 sm:px-2.5 rounded-xl bg-[#FFF4CC] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] inline-flex items-center gap-1 text-[11px] sm:text-xs font-mono-num font-bold text-[#4A2E1B]">
             <Coins className="w-3.5 h-3.5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
             <span>{save.dewCoins}</span>
           </div>
-          <div className="min-h-[38px] px-2.5 rounded-xl bg-[#E4F5E1] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] inline-flex items-center gap-1 text-xs font-mono-num font-bold text-[#4A2E1B]">
+          <div className="min-h-[36px] sm:min-h-[38px] px-2 sm:px-2.5 rounded-xl bg-[#E4F5E1] border-[2.5px] border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] inline-flex items-center gap-1 text-[11px] sm:text-xs font-mono-num font-bold text-[#4A2E1B]">
             <Sparkles className="w-3.5 h-3.5 text-[#4CAF50] shrink-0" strokeWidth={2.5} />
             <span>{save.treats}</span>
           </div>
@@ -589,7 +589,7 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
 
           {/* Interactive Care Controls */}
           {selectedProg.unlocked && (
-            <div className="mt-4 w-full max-w-md space-y-2.5">
+            <div data-testid="sanctuary-care-controls" className="mt-4 w-full max-w-md space-y-2.5">
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"

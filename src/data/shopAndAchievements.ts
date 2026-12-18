@@ -225,14 +225,14 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'tutorial_graduate',
     title: {vi: 'Tốt Nghiệp Khu Vườn', en: 'Grove Graduate'},
     description: {
-      vi: 'Hoàn thành cả 3 màn Hướng dẫn cơ chế Match-3.',
-      en: 'Complete all 3 interactive Match-3 Tutorial stages.',
+      vi: 'Hoàn thành các màn Hướng dẫn cơ chế Match-3 cơ bản.',
+      en: 'Complete all 4 core Match-3 Tutorial stages.',
     },
-    target: 3,
+    target: 4,
     rewardCoins: 90,
     rewardTreats: 4,
     getProgress: (save) =>
-      [1, 2, 3].filter((id) => Boolean(save.levels[id]?.completed)).length,
+      [1, 2, 3, 4].filter((id) => Boolean(save.levels[id]?.completed)).length,
   },
   {
     id: 'all_critters',

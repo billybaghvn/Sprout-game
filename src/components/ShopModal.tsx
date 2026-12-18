@@ -31,6 +31,7 @@ import {soundEngine} from '../utils/audio';
 import {CozyBackdrop} from './CozyBackdrop';
 import {CritterPuppet} from './CritterPuppet';
 import {DecorItemSvg} from './DecorItemSvg';
+import {GemIcon} from './GemTile';
 
 interface ShopModalProps {
   save: PlayerSaveData;
@@ -830,6 +831,24 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         <p className="text-xs font-semibold text-[#755038]">
                           {getCritterById(ceremony.critterId).title[lang]}
                         </p>
+                        {(() => {
+                          const hatchedCritter = getCritterById(ceremony.critterId);
+                          return (
+                            <div className="w-full rounded-xl bg-[#FFFDF5] border-2 border-[#4A2E1B] px-3 py-2 text-left flex items-start gap-2">
+                              <div className="w-7 h-7 shrink-0 rounded-lg bg-[#FFF4CC] border border-[#4A2E1B]/40 p-1 mt-0.5">
+                                <GemIcon gem={hatchedCritter.skill.chargeGem} highGraphics={false} />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="text-xs font-extrabold text-[#E87A3E]">
+                                  {hatchedCritter.skill.name[lang]}
+                                </div>
+                                <div className="text-[11px] font-semibold text-[#755038] leading-snug">
+                                  {hatchedCritter.skill.description[lang]}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })()}
                         {!ceremony.isNew && (
                           <p className="text-xs font-bold text-[#245A27] pt-1">
                             {t(lang, 'hatchedDuplicateBonus')}

@@ -231,13 +231,19 @@ export function findValidMove(board: BoardCell[][]): [[number, number], [number,
 }
 
 export function getTutorialInitialPair(tutorialKind?: TutorialKind): [[number, number], [number, number]] | null {
-  if (tutorialKind === 'match3') {
+  if (tutorialKind === 'match3' || tutorialKind === 'special_combo') {
     return [
       [3, 2],
       [3, 3],
     ];
   }
-  if (tutorialKind === 'specials' || tutorialKind === 'moss') {
+  if (
+    tutorialKind === 'specials' ||
+    tutorialKind === 'sunbeam' ||
+    tutorialKind === 'bomb' ||
+    tutorialKind === 'moss' ||
+    tutorialKind === 'rainbow'
+  ) {
     return [
       [2, 3],
       [3, 3],
@@ -253,7 +259,7 @@ export function createInitialBoard(
 ): BoardCell[][] {
   const mossSet = new Set(mossPositions.map(([r, c]) => cellKey(r, c)));
 
-  for (let attempt = 0; attempt < 35; attempt++) {
+  for (let attempt = 0; attempt < 60; attempt++) {
     const board: BoardCell[][] = [];
     for (let r = 0; r < BOARD_SIZE; r++) {
       const row: BoardCell[] = [];
@@ -291,7 +297,7 @@ export function createInitialBoard(
       board[2][2].gem = other;
       board[4][2].gem = other;
       if (findMatches(board).matchedKeys.size === 0) return board;
-    } else if (tutorialKind === 'specials') {
+    } else if (tutorialKind === 'specials' || tutorialKind === 'sunbeam') {
       // Plant a guaranteed 4-in-a-row Dew Leaf match by swapping (2,3) <-> (3,3)
       const other = gemTypes.find((g) => g !== 'leaf') ?? 'acorn';
       const alt = gemTypes.find((g) => g !== 'leaf' && g !== other) ?? 'berry';
@@ -300,7 +306,6 @@ export function createInitialBoard(
       board[3][4].gem = 'leaf';
       board[2][3].gem = 'leaf';
       board[3][3].gem = other;
-      // Guard neighbours so no unintended pre-matches form
       board[3][0].gem = alt;
       board[3][5].gem = alt;
       board[1][3].gem = alt;
@@ -310,6 +315,31 @@ export function createInitialBoard(
       board[4][1].gem = other;
       board[4][2].gem = alt;
       board[4][4].gem = other;
+      if (findMatches(board).matchedKeys.size === 0) return board;
+    } else if (tutorialKind === 'bomb') {
+      // Plant a guaranteed 5-gem L-shape Acorn Bomb by swapping (2,3) <-> (3,3)
+      const other = gemTypes.find((g) => g !== 'acorn') ?? 'leaf';
+      const alt = gemTypes.find((g) => g !== 'acorn' && g !== other) ?? 'berry';
+      board[3][1].gem = 'acorn';
+      board[3][2].gem = 'acorn';
+      board[4][3].gem = 'acorn';
+      board[5][3].gem = 'acorn';
+      board[2][3].gem = 'acorn';
+      board[3][3].gem = other;
+      board[3][0].gem = alt;
+      board[3][4].gem = alt;
+      board[0][3].gem = other;
+      board[1][3].gem = alt;
+      board[6][3].gem = alt;
+      board[2][1].gem = other;
+      board[2][2].gem = alt;
+      board[2][4].gem = other;
+      board[4][1].gem = other;
+      board[4][2].gem = alt;
+      board[4][4].gem = other;
+      board[5][1].gem = alt;
+      board[5][2].gem = other;
+      board[5][4].gem = alt;
       if (findMatches(board).matchedKeys.size === 0) return board;
     } else if (tutorialKind === 'moss') {
       // Plant a guaranteed 3-berry match directly over moss squares (3,2), (3,3), (3,4)
@@ -325,6 +355,47 @@ export function createInitialBoard(
       board[4][3].gem = alt;
       board[2][2].gem = other;
       board[2][4].gem = alt;
+      if (findMatches(board).matchedKeys.size === 0) return board;
+    } else if (tutorialKind === 'rainbow') {
+      // Plant a guaranteed 5-in-a-line Rainbow Prism by swapping (2,3) <-> (3,3)
+      const targetGem: GemType = gemTypes.includes('mushroom') ? 'mushroom' : gemTypes[0];
+      const other = gemTypes.find((g) => g !== targetGem) ?? 'leaf';
+      const alt = gemTypes.find((g) => g !== targetGem && g !== other) ?? 'berry';
+      board[3][1].gem = targetGem;
+      board[3][2].gem = targetGem;
+      board[3][4].gem = targetGem;
+      board[3][5].gem = targetGem;
+      board[2][3].gem = targetGem;
+      board[3][3].gem = other;
+      board[3][0].gem = alt;
+      board[3][6].gem = alt;
+      board[1][3].gem = alt;
+      board[4][3].gem = alt;
+      board[2][1].gem = other;
+      board[2][2].gem = alt;
+      board[2][4].gem = other;
+      board[2][5].gem = alt;
+      board[4][1].gem = other;
+      board[4][2].gem = alt;
+      board[4][4].gem = other;
+      board[4][5].gem = alt;
+      if (findMatches(board).matchedKeys.size === 0) return board;
+    } else if (tutorialKind === 'special_combo') {
+      // Plant two adjacent special gems at (3,2) and (3,3) ready to swap together
+      const gemA: GemType = gemTypes[0] ?? 'leaf';
+      const gemB: GemType = gemTypes.find((g) => g !== gemA) ?? 'acorn';
+      const other = gemTypes.find((g) => g !== gemA && g !== gemB) ?? 'berry';
+      const alt = gemTypes.find((g) => g !== gemA && g !== gemB && g !== other) ?? 'amber';
+      board[3][2].gem = gemA;
+      board[3][2].special = 'row';
+      board[3][3].gem = gemB;
+      board[3][3].special = 'bomb';
+      board[3][1].gem = other;
+      board[3][4].gem = alt;
+      board[2][2].gem = alt;
+      board[4][2].gem = other;
+      board[2][3].gem = other;
+      board[4][3].gem = alt;
       if (findMatches(board).matchedKeys.size === 0) return board;
     } else if (findValidMove(board)) {
       return board;

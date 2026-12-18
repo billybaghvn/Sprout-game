@@ -29,6 +29,7 @@ import {
   PlayerSaveData,
   ReactionType,
   SpecialType,
+  TutorialKind,
 } from '../types/game';
 import {soundEngine} from '../utils/audio';
 import {
@@ -94,6 +95,8 @@ interface Match3ScreenProps {
     treatsEarned: number,
     coinsEarned: number
   ) => {isNewBest: boolean};
+  onMarkCritterSkillTried?: (critterId: CritterId) => void;
+  onEquipCritterAndTryNext?: (critterId: CritterId, nextLevelId: number) => void;
   onRegisterBackHandler?: (handler: (() => boolean) | null) => void;
 }
 
@@ -252,7 +255,7 @@ function findValidMoveVoid(
 function makeVoidBoard(
   gemTypes: GemType[],
   mossPositions: [number, number][] | undefined,
-  tutorialKind: 'match3' | 'specials' | 'moss' | undefined,
+  tutorialKind: TutorialKind | undefined,
   voidKeys: Set<string>
 ): BoardCell[][] {
   const mossKeys = new Set<string>();
@@ -479,7 +482,7 @@ function applyWinStreakSpecials(
   board: BoardCell[][],
   streakCount: number,
   isTutorial?: boolean,
-  tutorialKind?: 'match3' | 'specials' | 'moss'
+  tutorialKind?: TutorialKind
 ): {board: BoardCell[][]; spawnedKeys: Set<string>} {
   const count = Math.min(Math.max(0, Math.floor(streakCount)), 3);
   // Void cells use the rainbow sentinel, so this guard is belt-and-braces:
@@ -529,7 +532,7 @@ function applyPreLevelSpecials(
   board: BoardCell[][],
   selected: SelectedPreBoosters | null | undefined,
   isTutorial?: boolean,
-  tutorialKind?: 'match3' | 'specials' | 'moss'
+  tutorialKind?: TutorialKind
 ): BoardCell[][] {
   if (!selected || (!selected.sunbeam && !selected.bomb)) return board;
 
@@ -590,6 +593,8 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   onLevelVictory,
   onWinStreakReset,
   onEndlessFinished,
+  onMarkCritterSkillTried,
+  onEquipCritterAndTryNext,
   onRegisterBackHandler,
 }) => {
   const lang = save.language;
@@ -627,6 +632,10 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     4,
     Math.round(baseChargeNeeded / (1 + activeBuffs.skillChargeBoostPct / 100))
   );
+  const isFirstSkillTrial =
+    mode === 'campaign' &&
+    level.tutorialKind !== 'match3' &&
+    !(save.triedCritterSkills ?? []).includes(companion.id);
   const initialMoves =
     (mode === 'endless' ? 20 : level.moves) +
     activeBuffs.extraMoves +
@@ -634,10 +643,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const activeGemTypes = mode === 'endless' ? ENDLESS_GEMS : level.gemTypes;
 
   const [board, setBoard] = useState<BoardCell[][]>(() =>
-    createInitialBoard(
+    makeVoidBoard(
       activeGemTypes,
       mode === 'campaign' ? level.mossPositions : [],
-      mode === 'campaign' ? level.tutorialKind : undefined
+      mode === 'campaign' ? level.tutorialKind : undefined,
+      voidKeys
     )
   );
   const [selected, setSelected] = useState<[number, number] | null>(null);
@@ -661,7 +671,9 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       ? Math.max(1, chargeNeeded - 8)
       : mode === 'campaign' && level.tutorialKind === 'match3'
         ? Math.max(0, chargeNeeded - 3)
-        : 0
+        : isFirstSkillTrial
+          ? Math.ceil(chargeNeeded * 0.6)
+          : 0
   );
   const [matchedFlashKeys, setMatchedFlashKeys] = useState<Set<string>>(new Set());
   const [hintKeys, setHintKeys] = useState<Set<string>>(new Set());
@@ -1006,7 +1018,9 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       ? Math.max(1, chargeNeeded - 8)
       : mode === 'campaign' && level.tutorialKind === 'match3'
         ? Math.max(0, chargeNeeded - 3)
-        : 0;
+        : isFirstSkillTrial
+          ? Math.ceil(chargeNeeded * 0.6)
+          : 0;
     const baseBoard = makeVoidBoard(
       activeGemTypes,
       mode === 'campaign' ? level.mossPositions : [],
@@ -1083,7 +1097,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     setBonusTimeActive(false);
     setCritterReaction('idle');
     setEndState(null);
-  }, [activeGemTypes, chargeNeeded, initialMoves, isDemoMode, lang, level, mode]);
+  }, [activeGemTypes, chargeNeeded, initialMoves, isDemoMode, isFirstSkillTrial, lang, level, mode, preLevelBoosters, voidKeys]);
 
   useEffect(() => {
     resetGame();
@@ -1883,6 +1897,9 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const handleCastCompanionSkill = async () => {
     if (isBusy || isPaused || endState || skillCharge < chargeNeeded) return;
     const myRunId = runIdRef.current;
+    if (isFirstSkillTrial) {
+      onMarkCritterSkillTried?.(companion.id);
+    }
     setIsBusy(true);
     setSelected(null);
     setHintKeys(new Set());
@@ -2154,13 +2171,31 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   }, [critterReaction, endState, movesLeft, skillReady]);
 
   const getTutorialInstruction = (): string | null => {
-    if (mode !== 'campaign' || !level.isTutorial || bonusTimeActive || endState) return null;
-    if (skillReady) return t(lang, 'tutorialSkillTip');
-    if (level.tutorialKind === 'specials') {
-      return movesUsed === 0 ? t(lang, 'tutorialSpecialsStep1') : t(lang, 'tutorialSpecialsStep2');
+    if (mode !== 'campaign' || bonusTimeActive || endState) return null;
+    if (skillReady) {
+      if (isFirstSkillTrial) {
+        return `${t(lang, 'critterSkillTrialTip')} ${companion.name[lang]} · ${companion.skill.name[lang]} — ${companion.skill.description[lang]}`;
+      }
+      if (level.isTutorial) return t(lang, 'tutorialSkillTip');
+    }
+    if (level.tutorialKind === 'booster_hint' && movesUsed === 0 && save.boosters.paw > 0) {
+      return t(lang, 'tutorialBoosterHint');
+    }
+    if (!level.isTutorial) return null;
+    if (level.tutorialKind === 'sunbeam' || level.tutorialKind === 'specials') {
+      return movesUsed === 0 ? t(lang, 'tutorialSunbeamStep1') : t(lang, 'tutorialSunbeamStep2');
+    }
+    if (level.tutorialKind === 'bomb') {
+      return movesUsed === 0 ? t(lang, 'tutorialBombStep1') : t(lang, 'tutorialBombStep2');
     }
     if (level.tutorialKind === 'moss') {
       return movesUsed === 0 ? t(lang, 'tutorialMossStep1') : t(lang, 'tutorialMossStep2');
+    }
+    if (level.tutorialKind === 'rainbow') {
+      return movesUsed === 0 ? t(lang, 'tutorialRainbowStep1') : t(lang, 'tutorialRainbowStep2');
+    }
+    if (level.tutorialKind === 'special_combo') {
+      return movesUsed === 0 ? t(lang, 'tutorialComboStep1') : t(lang, 'tutorialComboStep2');
     }
     return movesUsed === 0 ? t(lang, 'tutorialStep1') : t(lang, 'tutorialStep2');
   };
@@ -3267,19 +3302,58 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                 })()}
 
                 {endState.newlyUnlocked.length > 0 && (
-                  <div className="rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] p-3.5 space-y-2">
-                    <p className="text-xs font-bold text-[#E87A3E]">
+                  <div className="rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] p-3.5 space-y-2.5 text-left">
+                    <p className="text-xs font-extrabold text-[#E87A3E] text-center">
                       {t(lang, 'newCritterUnlocked')}
                     </p>
-                    <div className="flex items-center justify-center gap-3">
-                      {endState.newlyUnlocked.map((cid) => (
-                        <div key={cid} className="flex flex-col items-center">
-                          <CritterPuppet id={cid} size={64} reaction="bounce" />
-                          <span className="text-xs font-bold text-[#4A2E1B]">
-                            {getCritterById(cid).name[lang]}
-                          </span>
-                        </div>
-                      ))}
+                    <div className="space-y-2">
+                      {endState.newlyUnlocked.map((cid) => {
+                        const cCfg = getCritterById(cid);
+                        const isEquippedNow = save.activeCompanionId === cid;
+                        return (
+                          <div
+                            key={cid}
+                            className="flex items-center gap-2.5 rounded-xl bg-[#FFF4CC]/60 border-2 border-[#4A2E1B]/25 p-2"
+                          >
+                            <div className="shrink-0">
+                              <CritterPuppet id={cid} size={56} reaction="bounce" />
+                            </div>
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-extrabold text-[#4A2E1B]">
+                                  {cCfg.name[lang]}
+                                </span>
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFDF5] border border-[#4A2E1B]/30 px-1.5 py-0.5 text-[10px] font-bold text-[#755038]">
+                                  <span className="w-3 h-3 inline-block">
+                                    <GemIcon gem={cCfg.skill.chargeGem} highGraphics={false} />
+                                  </span>
+                                  {cCfg.skill.name[lang]}
+                                </span>
+                              </div>
+                              <p className="text-[11px] font-semibold text-[#755038] leading-snug">
+                                {cCfg.skill.description[lang]}
+                              </p>
+                              {level.id < LEVELS.length && onEquipCritterAndTryNext && (
+                                <button
+                                  type="button"
+                                  disabled={isEquippedNow}
+                                  onClick={() => onEquipCritterAndTryNext(cid, level.id + 1)}
+                                  className={`mt-1 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold border-2 border-[#4A2E1B] ${
+                                    isEquippedNow
+                                      ? 'bg-[#E4F5E1] text-[#245A27] cursor-default'
+                                      : 'bg-[#FDE047] hover:bg-[#FACC15] text-[#4A2E1B] cursor-pointer'
+                                  }`}
+                                >
+                                  <Zap className="w-3 h-3 shrink-0" strokeWidth={2.5} />
+                                  <span>
+                                    {isEquippedNow ? t(lang, 'equippedNextBtn') : t(lang, 'equipAndTryBtn')}
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

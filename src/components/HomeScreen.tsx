@@ -257,28 +257,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     <div className="relative h-[100dvh] w-full overflow-hidden flex flex-col bg-[#FFF8E7] text-[#4A2E1B]">
       {/* TOP HEADER BAR: [Coins + Stars] | [Sprout Match + Cozy X/300] | [Audio + Settings] */}
       <header
-        className="relative z-30 shrink-0 w-full bg-[#FFF8E7] border-b-[3px] border-[#4A2E1B] px-2 sm:px-5 pb-2 flex items-center justify-between gap-1.5 sm:gap-2"
+        className="relative z-30 shrink-0 w-full bg-[#FFF8E7] border-b-[3px] border-[#4A2E1B] px-1.5 sm:px-5 pb-2 flex items-center justify-between gap-1 sm:gap-2"
         style={{paddingTop: 'max(10px, env(safe-area-inset-top))'}}
       >
         {/* Left: Dew Coins & Stars */}
         <div className="flex items-center gap-1 shrink-0">
           <span
             ref={coinWalletRef}
-            className="inline-flex items-center gap-1 bg-[#FDE8E1] border-2 border-[#4A2E1B] rounded-lg px-1.5 sm:px-2.5 py-1 text-[11px] sm:text-xs font-mono-num font-extrabold leading-none"
+            className="inline-flex items-center gap-0.5 sm:gap-1 bg-[#FDE8E1] border-2 border-[#4A2E1B] rounded-lg px-1.5 sm:px-2.5 py-1 text-[10.5px] sm:text-xs font-mono-num font-extrabold leading-none"
           >
-            <Coins className="w-3.5 h-3.5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
+            <Coins className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#E87A3E] shrink-0" strokeWidth={2.5} />
             <span>{save.dewCoins}</span>
           </span>
-          <span className="inline-flex items-center gap-1 bg-[#FFF4CC] border-2 border-[#4A2E1B] rounded-lg px-1.5 sm:px-2.5 py-1 text-[11px] sm:text-xs font-mono-num font-extrabold leading-none">
-            <Star className="w-3.5 h-3.5 fill-[#FDE047] text-[#4A2E1B] shrink-0" strokeWidth={2.2} />
+          <span className="inline-flex items-center gap-0.5 sm:gap-1 bg-[#FFF4CC] border-2 border-[#4A2E1B] rounded-lg px-1.5 sm:px-2.5 py-1 text-[10.5px] sm:text-xs font-mono-num font-extrabold leading-none">
+            <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-[#FDE047] text-[#4A2E1B] shrink-0" strokeWidth={2.2} />
             <span>{totalStars}</span>
           </span>
         </div>
 
-        {/* Center: Sprout Match + Cozy Progress (shrink-safe on 360px/375px) */}
+        {/* Center: Sprout Match + Cozy Progress */}
         <div className="flex-1 min-w-0 flex flex-col items-center justify-center px-0.5 sm:px-1">
-          <div className="flex items-center justify-center gap-1 sm:gap-1.5 max-w-full min-w-0">
-            <svg viewBox="0 0 40 40" className="w-4.5 h-4.5 sm:w-5 sm:h-5 shrink-0" fill="none" aria-hidden="true">
+          <div className="flex items-center justify-center gap-1 sm:gap-1.5">
+            <svg viewBox="0 0 40 40" className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" fill="none" aria-hidden="true">
               <path d="M20 9 Q20.5 5.5 21.2 4" stroke="#4A2E1B" strokeWidth="1.9" strokeLinecap="round" />
               <path d="M20.3 6.5 Q24.5 2.5 28 4.8 Q25 8.5 20.3 6.5 Z" fill="#63C76A" stroke="#4A2E1B" strokeWidth="1.7" strokeLinejoin="round" />
               <path d="M20 7 Q16 3.5 13 5.8 Q15.8 8.8 20 7 Z" fill="#4CAF50" stroke="#4A2E1B" strokeWidth="1.7" strokeLinejoin="round" />
@@ -291,7 +291,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <path d="M13.5 23.2 Q15.3 21.1 17.1 23.2" stroke="#4A2E1B" strokeWidth="1.9" strokeLinecap="round" />
               <path d="M22.9 23.2 Q24.7 21.1 26.5 23.2" stroke="#4A2E1B" strokeWidth="1.9" strokeLinecap="round" />
             </svg>
-            <h1 className="cozy-title-stroke text-[13px] sm:text-lg font-bold tracking-tight truncate max-w-full">
+            <h1 className="cozy-title-stroke whitespace-nowrap text-[14px] sm:text-xl font-extrabold tracking-tight">
               {t(lang, 'sproutLoft')}
             </h1>
           </div>
@@ -346,7 +346,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             type="button"
             onClick={onToggleSound}
             aria-label={t(lang, 'soundLabel')}
-            className="cozy-btn-sm w-9 h-9 sm:w-11 sm:h-11 min-h-[36px] min-w-[36px] sm:min-h-[44px] sm:min-w-[44px] bg-[var(--cozy-card)] text-[var(--cozy-ink)] flex items-center justify-center hover:bg-[var(--cozy-card-butter)] cursor-pointer"
+            className="cozy-btn-sm w-8 h-8 sm:w-11 sm:h-11 min-h-[34px] min-w-[34px] sm:min-h-[44px] sm:min-w-[44px] bg-[var(--cozy-card)] text-[var(--cozy-ink)] flex items-center justify-center hover:bg-[var(--cozy-card-butter)] cursor-pointer"
           >
             {save.soundEnabled ? (
               <Volume2 className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#4CAF50]" strokeWidth={2.6} />
@@ -359,7 +359,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             type="button"
             onClick={onOpenAccount}
             aria-label={t(lang, 'accountBackup')}
-            className="cozy-btn-sm w-9 h-9 sm:w-11 sm:h-11 min-h-[36px] min-w-[36px] sm:min-h-[44px] sm:min-w-[44px] bg-[var(--cozy-modal-header)] text-[var(--cozy-ink)] flex items-center justify-center hover:brightness-95 cursor-pointer"
+            className="cozy-btn-sm w-8 h-8 sm:w-11 sm:h-11 min-h-[34px] min-w-[34px] sm:min-h-[44px] sm:min-w-[44px] bg-[var(--cozy-modal-header)] text-[var(--cozy-ink)] flex items-center justify-center hover:brightness-95 cursor-pointer"
           >
             <Settings className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[var(--cozy-ink)]" strokeWidth={2.6} />
           </button>
@@ -386,6 +386,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <>
                 <button
                   type="button"
+                  data-testid="quests-btn"
                   onClick={onOpenQuests}
                   title={t(lang, 'dailyQuests')}
                   aria-label={t(lang, 'dailyQuests')}
@@ -401,6 +402,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
                 <button
                   type="button"
+                  data-testid="chest-btn"
                   onClick={onOpenChest}
                   title={t(lang, 'cratesShort')}
                   aria-label={t(lang, 'acornChestTitle')}
@@ -419,6 +421,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {showEndless && (
               <button
                 type="button"
+                data-testid="endless-btn"
                 onClick={onPlayEndless}
                 title={t(lang, 'endlessMode')}
                 aria-label={t(lang, 'endlessMode')}
@@ -629,6 +632,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {showShopAndDecor && (
               <button
                 type="button"
+                data-testid="shop-btn"
                 onClick={() => {
                   setHasSeenLv1UnlockHint(true);
                   onOpenShop();
@@ -696,6 +700,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {showSanctuary && (
               <button
                 type="button"
+                data-testid="sanctuary-btn"
                 onClick={onOpenSanctuary}
                 className="cozy-btn flex-[0_0_54px] sm:flex-[0_0_62px] min-h-[58px] bg-[#FDE8E1] hover:bg-[#FBD7CB] flex flex-col items-center justify-center px-1 py-1 cursor-pointer"
               >

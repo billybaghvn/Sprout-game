@@ -109,7 +109,15 @@ export type PlayMode = 'campaign' | 'endless';
 
 export type ThemeMode = 'light' | 'dark';
 
-export type TutorialKind = 'match3' | 'specials' | 'moss';
+export type TutorialKind =
+  | 'match3'
+  | 'specials'
+  | 'sunbeam'
+  | 'bomb'
+  | 'moss'
+  | 'rainbow'
+  | 'special_combo'
+  | 'booster_hint';
 
 export interface BoardCell {
   id: string;
@@ -305,6 +313,8 @@ export interface PlayerSaveData {
   placedDecor: PlacedDecorItem[];
   claimedCozyMilestones: number[];
   completedWishIds?: string[];
+  seenFeatureTours?: string[];
+  triedCritterSkills?: CritterId[];
 }
 
 export interface SignedSaveEnvelope {

@@ -61,7 +61,7 @@ const NODE_POINTS: NodePoint[] = LEVELS.map((lvl, idx) => {
   return {levelId: lvl.id, x, y, side};
 });
 
-const MILESTONE_CHESTS: ChestNode[] = [5, 10, 15, 20]
+const MILESTONE_CHESTS: ChestNode[] = [5, 10, 15, 20, 25, 30]
   .map((lvlId) => {
     const pt = NODE_POINTS.find((n) => n.levelId === lvlId);
     if (!pt) return null;
@@ -75,6 +75,9 @@ const MILESTONE_CHESTS: ChestNode[] = [5, 10, 15, 20]
     };
   })
   .filter((c): c is ChestNode => c !== null);
+
+const getNodeY = (levelId: number): number =>
+  NODE_POINTS[Math.min(NODE_POINTS.length - 1, Math.max(0, levelId - 1))]?.y ?? TOP_PAD;
 
 const MAIN_PATH_D = NODE_POINTS.reduce((acc, pt, idx) => {
   if (idx === 0) return `M ${pt.x} ${pt.y}`;
@@ -235,14 +238,16 @@ const Chapter1ScenicBackdrop: React.FC<{isDark: boolean}> = React.memo(({isDark}
         }}
       />
       <div
-        className="absolute inset-x-0 top-[1480px] h-[520px]"
+        className="absolute inset-x-0 h-[520px]"
         style={{
+          top: `${Math.max(400, getNodeY(12) - 180)}px`,
           background: `radial-gradient(ellipse 90% 55% at 50% 50%, ${meadowA}, transparent 72%)`,
         }}
       />
       <div
-        className="absolute inset-x-0 top-[760px] h-[640px]"
+        className="absolute inset-x-0 h-[640px]"
         style={{
+          top: `${Math.max(220, getNodeY(20) - 200)}px`,
           background: `radial-gradient(ellipse 92% 55% at 48% 50%, ${meadowA}, transparent 74%)`,
         }}
       />
@@ -253,11 +258,11 @@ const Chapter1ScenicBackdrop: React.FC<{isDark: boolean}> = React.memo(({isDark}
         }}
       />
 
-      {/* ZONE 2 Landmark: Mossy Brook curving beneath trail between Lv.6 (y=1848) & Lv.7 (y=1738) */}
+      {/* ZONE 2 Landmark: Mossy Brook curving beneath trail between Lv.6 & Lv.7 */}
       <svg
         viewBox="0 0 360 150"
         className="absolute left-0 w-full h-[150px]"
-        style={{top: '1720px'}}
+        style={{top: `${getNodeY(7) - 22}px`}}
       >
         <path
           d="M-10 92 Q90 120 180 86 T370 72 L370 116 Q260 132 175 124 T-10 134 Z"
@@ -283,11 +288,11 @@ const Chapter1ScenicBackdrop: React.FC<{isDark: boolean}> = React.memo(({isDark}
         </g>
       </svg>
 
-      {/* ZONE 1 Landmark: Sunlit Porch Fence & Signpost (opposite Lv.1 & Lv.3) */}
+      {/* ZONE 1 Landmark: Sunlit Porch Fence & Signpost (opposite Lv.2 & Lv.4) */}
       <svg
         viewBox="0 0 90 74"
         className="absolute right-2 w-[82px] h-[68px]"
-        style={{top: '2346px'}}
+        style={{top: `${getNodeY(2) - 24}px`}}
       >
         {/* Cozy wooden fence + flower pot */}
         <rect x="10" y="34" width="68" height="8" rx="3" fill="#E8C59E" stroke="#4A2E1B" strokeWidth="2.4" />
@@ -301,7 +306,7 @@ const Chapter1ScenicBackdrop: React.FC<{isDark: boolean}> = React.memo(({isDark}
       <svg
         viewBox="0 0 80 76"
         className="absolute left-3 w-[74px] h-[70px]"
-        style={{top: '2140px'}}
+        style={{top: `${getNodeY(4) - 24}px`}}
       >
         {/* Wooden Signpost & Berry Bush */}
         <rect x="34" y="24" width="9" height="42" rx="3" fill="#8B532D" stroke="#4A2E1B" strokeWidth="2.4" />
@@ -310,11 +315,11 @@ const Chapter1ScenicBackdrop: React.FC<{isDark: boolean}> = React.memo(({isDark}
         <line x1="24" y1="30" x2="43" y2="30" stroke="#755038" strokeWidth="2.2" strokeLinecap="round" />
       </svg>
 
-      {/* ZONE 3 Landmarks: Berry & Shroom Glade Trees & Stump (Lv.11–16) */}
+      {/* ZONE 3 Landmarks: Berry & Shroom Glade Trees & Stump */}
       <svg
         viewBox="0 0 86 96"
         className="absolute left-2 w-[78px] h-[88px]"
-        style={{top: '1248px'}}
+        style={{top: `${getNodeY(12) - 24}px`}}
       >
         <rect x="36" y="54" width="14" height="32" rx="4" fill="#8B532D" stroke="#4A2E1B" strokeWidth="2.6" />
         <circle cx="43" cy="36" r="24" fill={treeCanopyA} stroke="#4A2E1B" strokeWidth="2.8" />
@@ -327,7 +332,7 @@ const Chapter1ScenicBackdrop: React.FC<{isDark: boolean}> = React.memo(({isDark}
       <svg
         viewBox="0 0 88 80"
         className="absolute right-2 w-[80px] h-[72px]"
-        style={{top: '1040px'}}
+        style={{top: `${getNodeY(15) - 24}px`}}
       >
         {/* Cozy Log Stump + Twin Mushrooms */}
         <ellipse cx="44" cy="58" rx="28" ry="8" fill="#D5A876" opacity="0.45" />
@@ -343,18 +348,18 @@ const Chapter1ScenicBackdrop: React.FC<{isDark: boolean}> = React.memo(({isDark}
       <svg
         viewBox="0 0 84 94"
         className="absolute left-2 w-[76px] h-[85px]"
-        style={{top: '812px'}}
+        style={{top: `${getNodeY(18) - 24}px`}}
       >
         <rect x="34" y="52" width="14" height="32" rx="4" fill="#8B532D" stroke="#4A2E1B" strokeWidth="2.6" />
         <polygon points="41,10 66,42 16,42" fill={treeCanopyB} stroke="#4A2E1B" strokeWidth="2.6" strokeLinejoin="round" />
         <polygon points="41,26 70,58 12,58" fill={treeCanopyA} stroke="#4A2E1B" strokeWidth="2.6" strokeLinejoin="round" />
       </svg>
 
-      {/* ZONE 4 Landmarks: Starlight Ridge Lanterns & Finale Archway (Lv.17–22) */}
+      {/* ZONE 4 & 5 Landmarks: Lantern Hollow & Starlight Ridge Archway */}
       <svg
         viewBox="0 0 74 84"
         className="absolute right-2 w-[68px] h-[76px]"
-        style={{top: '598px'}}
+        style={{top: `${getNodeY(22) - 24}px`}}
       >
         {/* Wooden Lantern Post */}
         <path d="M42 74 V22 Q42 12 30 12 H22" fill="none" stroke="#8B532D" strokeWidth="6" strokeLinecap="round" />
@@ -395,15 +400,21 @@ Chapter1ScenicBackdrop.displayName = 'Chapter1ScenicBackdrop';
 
 interface ZoneBannerSpec {
   yPx: number;
-  labelKey: 'mapZoneSunlitPorch' | 'mapZoneMossyBrook' | 'mapZoneBerryGlade' | 'mapZoneStarlightArch';
+  labelKey:
+    | 'mapZoneSunlitPorch'
+    | 'mapZoneMossyBrook'
+    | 'mapZoneBerryGlade'
+    | 'mapZoneLanternHollow'
+    | 'mapZoneStarlightArch';
   badgeBg: string;
 }
 
 const CHAPTER1_ZONES: ZoneBannerSpec[] = [
-  {yPx: 2472, labelKey: 'mapZoneSunlitPorch', badgeBg: '#FFF4CC'},
-  {yPx: 1906, labelKey: 'mapZoneMossyBrook', badgeBg: '#E1F2FE'},
-  {yPx: 1356, labelKey: 'mapZoneBerryGlade', badgeBg: '#E4F5E1'},
-  {yPx: 700, labelKey: 'mapZoneStarlightArch', badgeBg: '#EDE9FE'},
+  {yPx: getNodeY(1) + 74, labelKey: 'mapZoneSunlitPorch', badgeBg: '#FFF4CC'},
+  {yPx: getNodeY(7) + 58, labelKey: 'mapZoneMossyBrook', badgeBg: '#E1F2FE'},
+  {yPx: getNodeY(13) + 58, labelKey: 'mapZoneBerryGlade', badgeBg: '#E4F5E1'},
+  {yPx: getNodeY(19) + 58, labelKey: 'mapZoneLanternHollow', badgeBg: '#FDE8E1'},
+  {yPx: getNodeY(25) + 58, labelKey: 'mapZoneStarlightArch', badgeBg: '#EDE9FE'},
 ];
 
 export const LevelSelectScreen: React.FC<LevelSelectScreenProps> = ({
