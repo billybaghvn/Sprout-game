@@ -4,7 +4,7 @@ export interface BgmTrackMeta {
   id: BgmTrackId;
   title: string;
   bpm: number;
-  iconKind: 'musicbox' | 'sun' | 'rain' | 'acorn' | 'star' | 'tea' | 'firefly';
+  iconKind: 'musicbox' | 'sun' | 'rain' | 'acorn' | 'star' | 'tea' | 'firefly' | 'leaf' | 'cherry' | 'moon';
   description: {
     vi: string;
     en: string;
@@ -89,6 +89,39 @@ export const BGM_TRACK_META: BgmTrackMeta[] = [
       en: 'Breezy twilight marimba & firefly chimes · 94 BPM',
     },
     accentColor: '#34D399',
+  },
+  {
+    id: 'maple_breeze',
+    title: 'Maple Breeze',
+    bpm: 90,
+    iconKind: 'leaf',
+    description: {
+      vi: 'Guitar dây nylon nhẹ nhàng cùng gió thu lá phong · 90 BPM',
+      en: 'Breezy autumn nylon guitar & warm chords · 90 BPM',
+    },
+    accentColor: '#F87171',
+  },
+  {
+    id: 'berry_picnic',
+    title: 'Berry Picnic',
+    bpm: 108,
+    iconKind: 'cherry',
+    description: {
+      vi: 'Marimba & pizzicato vui tươi cho buổi picnic quả mọng · 108 BPM',
+      en: 'Cheerful marimba & pizzicato berry picnic · 108 BPM',
+    },
+    accentColor: '#FACC15',
+  },
+  {
+    id: 'moonlit_pond',
+    title: 'Moonlit Pond',
+    bpm: 76,
+    iconKind: 'moon',
+    description: {
+      vi: 'Piano nỉ êm dịu bên mặt hồ ánh trăng đêm khuya · 76 BPM',
+      en: 'Serene late-night felt piano by a moonlit pond · 76 BPM',
+    },
+    accentColor: '#2DD4BF',
   },
 ];
 

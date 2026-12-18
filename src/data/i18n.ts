@@ -219,6 +219,9 @@ const EN_TRANSLATIONS = {
     trackStarlightLullaby: 'Starlight Lullaby',
     trackHoneyTeaTime: 'Honey Tea Time',
     trackFireflyMeadow: 'Firefly Meadow',
+    trackMapleBreeze: 'Maple Breeze',
+    trackBerryPicnic: 'Berry Picnic',
+    trackMoonlitPond: 'Moonlit Pond',
     // Boosters & Bonus Time
     boosterPaw: 'Paw Tap',
     boosterCross: 'Cross Swipe',
@@ -399,7 +402,7 @@ const EN_TRANSLATIONS = {
     tourNextBtn: 'Next',
     tourDoneBtn: 'Got it!',
     tourMusicTitle: 'Cozy Music Box',
-    tourMusicBody: 'Switch between 7 relaxing BGM tracks or adjust volume anytime right here!',
+    tourMusicBody: 'Switch between 10 relaxing BGM tracks or adjust volume anytime right here!',
     tourPlayTitle: 'Start Your Adventure',
     tourPlayBody: 'Tap Play to jump into Level 1 and learn your first Match-3 combo with Sprout!',
     tourShopTitle: 'Grove Shop Unlocked!',

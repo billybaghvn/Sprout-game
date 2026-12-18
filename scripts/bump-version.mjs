@@ -55,7 +55,7 @@ fs.writeFileSync(gradlePath, gradleContent, 'utf8');
 
 // 3. Update RELEASE_LOG.md
 const releaseLogPath = path.join(gameRoot, 'RELEASE_LOG.md');
-const defaultReleaseLog = `# Release Log — Sprout's Loft (\`Sprout-Studio\`)
+const defaultReleaseLog = `# Release Log — Sprout Match (\`Sprout-Studio\`)
 
 > **Language Policy:** **English-only** for all game content, release notes, and public announcements.  
 > **Package Path:** \`animation-2d/packages/game/\`
@@ -96,4 +96,4 @@ if (!fs.existsSync(releaseLogPath)) {
   fs.writeFileSync(releaseLogPath, logContent, 'utf8');
 }
 
-console.log(`Bumped Sprout's Loft to v${nextVersion} (Android versionCode ${oldVersionCode} → ${newVersionCode}, date: ${releaseDate}).`);
+console.log(`Bumped Sprout Match to v${nextVersion} (Android versionCode ${oldVersionCode} → ${newVersionCode}, date: ${releaseDate}).`);

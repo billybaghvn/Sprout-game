@@ -553,6 +553,9 @@ export function normalizeSaveData(raw: Partial<PlayerSaveData>): PlayerSaveData 
     'starlight_lullaby',
     'honey_tea_time',
     'firefly_meadow',
+    'maple_breeze',
+    'berry_picnic',
+    'moonlit_pond',
   ];
   const legacyTrackMap: Record<string, BgmTrackId> = {
     morning_acorn: 'sunbeam_loft',

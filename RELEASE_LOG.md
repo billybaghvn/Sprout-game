@@ -1,6 +1,6 @@
 # Release Log — Sprout Match (`Sprout-Studio`)
 
-> **Project Status:** Developing (`v0.x-dev` baseline — official launch will be **`v1.0`**)  
+> **Project Status:** **`v1.0.0`** — Official Launch Release  
 > **Language Policy:** **English-only** for all game content, release notes, and public announcements.  
 > **Package Path:** `animation-2d/packages/game/`
 
@@ -14,12 +14,15 @@
 
 ---
 
-## [Unreleased]
+## [1.0.0] — 2026-12-18
 ### Added
+- **3 New Sprout's Music Box BGM Tracks (`public/audio/bgm/`, `animation-2d/scripts/compose-bgm.mjs`, `src/types/game.ts`, `src/data/bgmTracks.ts`, `src/utils/audio.ts`, `src/utils/storage.ts`, `src/data/i18n.ts`, `src/components/MusicBoxModal.tsx`):** Added 3 original acoustic-mastered `-18 LUFS` seamless loops (`maple-breeze.mp3` at 90 BPM with nylon guitar & felt piano, `berry-picnic.mp3` at 108 BPM with marimba & pizzicato, and `moonlit-pond.mp3` at 76 BPM with soft felt piano & sparse upright bass), expanding Sprout's Music Box from 7 to 10 tracks ahead of the `v1.0.0` release review.
 - **Brand Identity & App Icon Refresh — `Sprout Match` (`capacitor.config.ts`, `android/app/src/main/res/values/strings.xml`, `index.html`, `vite.config.ts`, `src/data/i18n.ts`, `GEMINI.md`, `public/`, `android/app/src/main/res/mipmap-*`):** Rebranded the game title from `Sprout Match` to `Sprout Match` while preserving `appId` (`com.sproutstudio.match3`) and `STORAGE_KEY` (`lumigrove_player_save_v1`). Designed a new Neo-Cozy 2D vector app icon featuring Sprout the Fox with sparkling Match-3 gems (`public/icon.svg`, `public/favicon.svg`) and exported updated PNG/ICO assets across `public/` and all Android `mipmap-mdpi` through `mipmap-xxxhdpi` densities (`ic_launcher.png`, `ic_launcher_round.png`, `ic_launcher_foreground.png`).
 - **Tiny Desk Foundry Studio Splash (`src/App.tsx`, `src/index.css`, `src/data/i18n.ts`):** Added a cold-start studio splash featuring a custom Neo-Cozy vector logo (tiny wooden desk, glowing lamp, and potted sprout) with `Presents` and `TINY DESK FOUNDRY`, holding ~1.4s (600ms under `prefers-reduced-motion`) with instant tap-anywhere skip that preserves the Web `AudioContext` gesture gate.
 - **Critter Sanctuary & Wardrobe + Outfits System (`src/utils/storage.ts`, `src/components/CritterPuppet.tsx`, `src/components/SanctuaryScreen.tsx`, `src/App.tsx`):** Added safe save fields `unlockedOutfits?: string[]` and `equippedOutfits?: Record<string, string>` with backward-compatible normalization for localStorage and JSON restore, plus 4 outfits per critter across all 8 critters (`Default` + 3 unlockables via Dew Coins or Stars across 6 vector styles: *Sprout Crown*, *Leaf Cape*, *Cozy Scarf*, *Flower Halo*, *Starry Nightcap*, *Honey Apron*). Overhauled `SanctuaryScreen` into **Sanctuary & Wardrobe** with a personality-tinted Spotlight Stage (Daylight/Cozy Night stage preview toggle, dais pedestal, live outfit preview before Unlock/Equip, and `Set as Active Partner`), segmented Critters/Wardrobe drawer, and reactive `CritterPuppet` outfit sync across Sanctuary, Loft, PreLevelModal, and Match-3.
 ### Improved
+- **Vendor Code-Splitting & Offline PWA Audio Caching (`vite.config.ts`):** Configured Rolldown `codeSplitting` vendor groups (`vendor-react`, `vendor-motion`, `vendor-ui`, `vendor`) to keep every JS chunk under `500 kB`, added `audio/sfx/*.mp3` to Workbox precache `globPatterns`, and enabled `CacheFirst` runtime caching (`sprout-audio-cache`) for `/audio/(bgm|sfx)/*.mp3` tracks.
+- **Warm SFX Softening & De-Harsh Pass (`src/utils/audio.ts`):** Added a `2100 Hz` lowpass filter (`sfxBufferFilter`) on decoded MP3 SFX playback, lowered the synth SFX bus lowpass (`1350 Hz` → `1150 Hz`), switched `playMarimbaNote` to pure sine waves, softened high-frequency combo pitch-shift rates (`0.92x–1.48x`) and pentatonic register (`G4–A5`), tamed leaf/amber foley brightness, and balanced SFX gain multipliers (`0.58–0.72`) relative to BGM.
 - **Board-Edge Mascot Framing (`src/components/Match3Screen.tsx`):** Lowered the top-right board-edge `<CritterPuppet />` anchor (`-top-4` / `sm:-top-5`) so Sprout's full head, ears, outfit, and expression remain cleanly visible below the top HUD.
 - **Accessibility & QA (`src/components/SanctuaryScreen.tsx`):** Added `aria-label` to the mobile Back button in Sanctuary. Verified on `390×844` touch (Daylight & Cozy Night) with 0 console errors, 0 `AudioContext` warnings, 0 nested `<button>` elements, and no horizontal overflow (`scrollWidth <= 390`).
 ### Fixed

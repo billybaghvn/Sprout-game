@@ -7,7 +7,10 @@ export type BgmTrackId =
   | 'acorn_waltz'
   | 'starlight_lullaby'
   | 'honey_tea_time'
-  | 'firefly_meadow';
+  | 'firefly_meadow'
+  | 'maple_breeze'
+  | 'berry_picnic'
+  | 'moonlit_pond';
 
 export type BoosterType = 'paw' | 'cross' | 'shuffle';
 

@@ -1,10 +1,13 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {
+  Cherry,
   CloudRain,
   Coffee,
   Disc3,
+  Leaf,
   Minimize2,
+  Moon,
   Music2,
   Pause,
   Play,
@@ -126,6 +129,12 @@ const TrackBadgeIcon: React.FC<{kind: BgmTrackMeta['iconKind']}> = ({kind}) => {
       return <Coffee className="w-4 h-4 text-[#4A2E1B]" strokeWidth={2.5} />;
     case 'firefly':
       return <WandSparkles className="w-4 h-4 text-[#4A2E1B]" strokeWidth={2.5} />;
+    case 'leaf':
+      return <Leaf className="w-4 h-4 text-[#4A2E1B]" strokeWidth={2.5} />;
+    case 'cherry':
+      return <Cherry className="w-4 h-4 text-[#4A2E1B]" strokeWidth={2.5} />;
+    case 'moon':
+      return <Moon className="w-4 h-4 text-[#4A2E1B]" strokeWidth={2.5} />;
     case 'star':
     default:
       return <Sparkles className="w-4 h-4 text-[#4A2E1B]" strokeWidth={2.5} />;
@@ -453,7 +462,7 @@ export const MusicBoxModal: React.FC<MusicBoxModalProps> = ({
             </div>
           </div>
 
-          {/* 2. PLAYLIST (7 TRACKS) */}
+          {/* 2. PLAYLIST (10 TRACKS) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
               <span className="text-xs font-extrabold uppercase tracking-wide text-[#755038]">

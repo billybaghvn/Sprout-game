@@ -10,6 +10,9 @@ export const BGM_TRACK_ORDER: BgmTrackId[] = [
   'starlight_lullaby',
   'honey_tea_time',
   'firefly_meadow',
+  'maple_breeze',
+  'berry_picnic',
+  'moonlit_pond',
 ];
 
 const BGM_TRACK_SLUGS: Record<BgmTrackId, string> = {
@@ -20,6 +23,9 @@ const BGM_TRACK_SLUGS: Record<BgmTrackId, string> = {
   starlight_lullaby: 'starlight-lullaby',
   honey_tea_time: 'honey-tea-time',
   firefly_meadow: 'firefly-meadow',
+  maple_breeze: 'maple-breeze',
+  berry_picnic: 'berry-picnic',
+  moonlit_pond: 'moonlit-pond',
 };
 
 const DEFAULT_TRACK_DURATION_SEC = 42;
@@ -45,9 +51,9 @@ const SFX_FILENAMES: Record<SfxKey, string> = {
   level_fail: 'sfx-level-fail.mp3',
 };
 
-// C-Major Pentatonic ascending scale frequencies across 2 octaves (C5 to E6)
-const PENTATONIC_FREQS = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
-const PENTATONIC_COMBO_RATES = [1.0, 1.122, 1.26, 1.414, 1.498, 1.682, 1.888, 2.0];
+// Warm G-Major / C-Major Pentatonic ascending scale frequencies (G4 to A5)
+const PENTATONIC_FREQS = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25, 783.99, 880.0];
+const PENTATONIC_COMBO_RATES = [0.92, 1.0, 1.08, 1.16, 1.24, 1.32, 1.4, 1.48];
 
 // Warm Pentatonic bassline pattern frequencies (C2, G2, A2, F2, E2, G2, C2, D2 ~65Hz - 110Hz)
 const BASSLINE_NOTE_FREQS = [65.41, 98.0, 110.0, 87.31, 82.41, 98.0, 65.41, 73.42];
@@ -61,6 +67,7 @@ function resolveAudioAssetUrl(relativePath: string): string {
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private sfxFilter: BiquadFilterNode | null = null;
+  private sfxBufferFilter: BiquadFilterNode | null = null;
   private sfxGain: GainNode | null = null;
   private bgmDuckGain: GainNode | null = null;
   private bgmGain: GainNode | null = null;
@@ -310,15 +317,21 @@ class SoundEngine {
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
 
-      // SFX bus: warm wooden lowpass for synth fallbacks + master sfxGain for all SFX
+      // SFX bus: warm wooden lowpass for synth & MP3 buffer SFX -> master sfxGain
       this.sfxFilter = this.ctx.createBiquadFilter();
       this.sfxFilter.type = 'lowpass';
-      this.sfxFilter.frequency.setValueAtTime(1350, this.ctx.currentTime);
+      this.sfxFilter.frequency.setValueAtTime(1150, this.ctx.currentTime);
       this.sfxFilter.Q.setValueAtTime(0.5, this.ctx.currentTime);
+
+      this.sfxBufferFilter = this.ctx.createBiquadFilter();
+      this.sfxBufferFilter.type = 'lowpass';
+      this.sfxBufferFilter.frequency.setValueAtTime(2100, this.ctx.currentTime);
+      this.sfxBufferFilter.Q.setValueAtTime(0.55, this.ctx.currentTime);
 
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.setValueAtTime(this.soundEnabled ? this.sfxVolume : 0, this.ctx.currentTime);
       this.sfxFilter.connect(this.sfxGain);
+      this.sfxBufferFilter.connect(this.sfxGain);
       this.sfxGain.connect(this.ctx.destination);
 
       // BGM bus: soft gameplay ducking node -> master bgmGain -> destination
@@ -433,7 +446,7 @@ class SoundEngine {
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(opts?.volume ?? 1.0, ctx.currentTime);
     src.connect(gain);
-    gain.connect(this.sfxGain);
+    gain.connect(this.sfxBufferFilter ?? this.sfxGain);
     src.start(ctx.currentTime);
     return true;
   }
@@ -842,11 +855,11 @@ class SoundEngine {
 
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = 'triangle';
+    osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, now);
 
     gain.gain.setValueAtTime(0.0008, now);
-    gain.gain.linearRampToValueAtTime(volume, now + 0.006);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.0006, now + duration);
 
     osc.connect(gain);
@@ -860,7 +873,7 @@ class SoundEngine {
     subOsc.frequency.setValueAtTime(freq * 0.5, now);
 
     subGain.gain.setValueAtTime(0.0006, now);
-    subGain.gain.linearRampToValueAtTime(volume * 0.45, now + 0.005);
+    subGain.gain.linearRampToValueAtTime(volume * 0.38, now + 0.006);
     subGain.gain.exponentialRampToValueAtTime(0.0005, now + duration * 0.75);
 
     subOsc.connect(subGain);
@@ -903,14 +916,14 @@ class SoundEngine {
   }
 
   public playTap() {
-    if (!this.playSfxBuffer('ui_tap', {volume: 0.75})) {
+    if (!this.playSfxBuffer('ui_tap', {volume: 0.58})) {
       this.playMarimbaNote(349.23, 0.065, 0.085, 0);
     }
     this.vibrate(8);
   }
 
   public playSheetOpen() {
-    if (!this.playSfxBuffer('sheet_open', {volume: 0.75})) {
+    if (!this.playSfxBuffer('sheet_open', {volume: 0.58})) {
       this.playTone(310, 0.09, 'triangle', 0.065, 0, 440);
     }
   }
@@ -924,7 +937,7 @@ class SoundEngine {
   }
 
   public playSwap() {
-    if (!this.playSfxBuffer('tile_swap', {volume: 0.78})) {
+    if (!this.playSfxBuffer('tile_swap', {volume: 0.6})) {
       this.playMarimbaNote(293.66, 0.075, 0.075, 0);
       this.playMarimbaNote(392.0, 0.08, 0.07, 0.028);
     }
@@ -932,7 +945,7 @@ class SoundEngine {
   }
 
   public playInvalidSwap() {
-    if (!this.playSfxBuffer('tile_invalid', {volume: 0.85})) {
+    if (!this.playSfxBuffer('tile_invalid', {volume: 0.65})) {
       this.playMarimbaNote(196.0, 0.09, 0.085, 0);
       this.playMarimbaNote(164.81, 0.1, 0.08, 0.06);
     }
@@ -962,7 +975,7 @@ class SoundEngine {
       osc.frequency.exponentialRampToValueAtTime(180, now + 0.07);
 
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.085, now + 0.005);
+      gain.gain.linearRampToValueAtTime(0.07, now + 0.005);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.07);
 
       osc.connect(gain);
@@ -970,15 +983,15 @@ class SoundEngine {
       osc.start(now);
       osc.stop(now + 0.08);
     } else if (gemType === 'amber') {
-      // Honey / Water / Dew: Glassy water drop (sine pitch-bend up 400Hz -> 740Hz)
+      // Honey / Water / Dew: Glassy water drop (sine pitch-bend up 400Hz -> 620Hz)
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(400, now);
-      osc.frequency.exponentialRampToValueAtTime(740, now + 0.09);
+      osc.frequency.exponentialRampToValueAtTime(620, now + 0.09);
 
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.075, now + 0.006);
+      gain.gain.linearRampToValueAtTime(0.055, now + 0.006);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.09);
 
       osc.connect(gain);
@@ -999,12 +1012,12 @@ class SoundEngine {
 
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(2200, now);
-      bp.Q.setValueAtTime(2.2, now);
+      bp.frequency.setValueAtTime(1250, now);
+      bp.Q.setValueAtTime(1.4, now);
 
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.065, now + 0.004);
+      gain.gain.linearRampToValueAtTime(0.048, now + 0.004);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.05);
 
       whiteNoise.connect(bp);
@@ -1022,7 +1035,7 @@ class SoundEngine {
       osc.frequency.exponentialRampToValueAtTime(240, now + 0.08);
 
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.07, now + 0.005);
+      gain.gain.linearRampToValueAtTime(0.055, now + 0.005);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.08);
 
       osc.connect(gain);
@@ -1038,12 +1051,12 @@ class SoundEngine {
     const freq = PENTATONIC_FREQS[idx];
 
     // 1. Play base match buffer with pentatonic playbackRate
-    this.playSfxBuffer('match_pop', {playbackRate: rate, volume: 0.88});
+    this.playSfxBuffer('match_pop', {playbackRate: rate, volume: 0.62});
 
     // 2. Ascending Pentatonic melody note
-    this.playMarimbaNote(freq, 0.15, 0.095, 0);
+    this.playMarimbaNote(freq, 0.15, 0.075, 0);
     if (comboStep >= 2) {
-      this.playMarimbaNote(freq * 1.5, 0.11, 0.05, 0.025);
+      this.playMarimbaNote(freq * 1.25, 0.11, 0.032, 0.025);
     }
 
     // 3. Gem material foley layer (~60-110ms soft synth)
@@ -1062,7 +1075,7 @@ class SoundEngine {
     if (now - this.lastTargetHitTime < 60) return;
     this.lastTargetHitTime = now;
 
-    this.playMarimbaNote(783.99, 0.055, 0.045, 0);
+    this.playMarimbaNote(587.33, 0.055, 0.035, 0);
   }
 
   /**
@@ -1070,9 +1083,9 @@ class SoundEngine {
    * Compact thud + high star chime when each star slams down.
    */
   public playStarImpact(starIndex: number) {
-    const pitchMult = starIndex === 1 ? 1.0 : starIndex === 2 ? 1.25 : 1.5;
+    const pitchMult = starIndex === 1 ? 1.0 : starIndex === 2 ? 1.15 : 1.32;
     this.playWarmThump(220 * pitchMult, 90, 0.08, 0.09, 'triangle', 0);
-    this.playMarimbaNote(659.25 * pitchMult, 0.12, 0.08, 0.02);
+    this.playMarimbaNote(523.25 * pitchMult, 0.12, 0.065, 0.02);
     this.vibrate(12);
   }
 
@@ -1115,7 +1128,7 @@ class SoundEngine {
 
   public playSpecialCreate(comboStep = 1) {
     const pitchMult = Math.pow(1.06, Math.min(4, Math.max(0, comboStep - 1)));
-    if (!this.playSfxBuffer('special_trigger', {playbackRate: pitchMult, volume: 0.88})) {
+    if (!this.playSfxBuffer('special_trigger', {playbackRate: pitchMult, volume: 0.66})) {
       this.playWarmThump(150 * pitchMult, 58, 0.13, 0.12, 'sine');
       this.playMarimbaNote(392.0 * pitchMult, 0.12, 0.095, 0);
       this.playMarimbaNote(493.88 * pitchMult, 0.14, 0.095, 0.05);
@@ -1126,7 +1139,7 @@ class SoundEngine {
 
   public playBombBlast(comboStep = 1) {
     const pitchMult = Math.pow(1.06, Math.min(4, Math.max(0, comboStep - 1)));
-    if (!this.playSfxBuffer('special_trigger', {playbackRate: pitchMult * 0.94, volume: 0.95})) {
+    if (!this.playSfxBuffer('special_trigger', {playbackRate: pitchMult * 0.94, volume: 0.72})) {
       this.playWarmThump(140 * pitchMult, 44, 0.145, 0.2, 'triangle');
       this.playTone(145 * pitchMult, 0.22, 'triangle', 0.14, 0, 58 * pitchMult);
       this.playTone(200 * pitchMult, 0.14, 'sine', 0.1, 0.015, 86 * pitchMult);
@@ -1135,7 +1148,7 @@ class SoundEngine {
   }
 
   public playRainbowBurst() {
-    if (!this.playSfxBuffer('special_trigger', {playbackRate: 1.12, volume: 0.95})) {
+    if (!this.playSfxBuffer('special_trigger', {playbackRate: 1.04, volume: 0.7})) {
       this.playWarmThump(130, 48, 0.15, 0.18, 'sine');
       const notes = [329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
       notes.forEach((n, i) => {
@@ -1153,9 +1166,9 @@ class SoundEngine {
       this.playMarimbaNote(587.33, 0.11, 0.085, 0);
       this.playMarimbaNote(783.99, 0.17, 0.095, 0.055);
     } else {
-      this.playMarimbaNote(659.25, 0.1, 0.085, 0);
-      this.playMarimbaNote(783.99, 0.11, 0.09, 0.05);
-      this.playMarimbaNote(1046.5, 0.2, 0.095, 0.1);
+      this.playMarimbaNote(523.25, 0.1, 0.075, 0);
+      this.playMarimbaNote(659.25, 0.11, 0.075, 0.05);
+      this.playMarimbaNote(783.99, 0.2, 0.075, 0.1);
     }
     this.vibrate(14);
   }
@@ -1170,9 +1183,9 @@ class SoundEngine {
     const step = Math.min(12, Math.max(0, bonusStep));
     const pitchMult = Math.pow(1.07, step);
     const note = 293.66 * pitchMult;
-    this.playMarimbaNote(note, 0.1, 0.09, 0);
+    this.playMarimbaNote(note, 0.1, 0.072, 0);
     if (step >= 3) {
-      this.playMarimbaNote(note * 1.5, 0.08, 0.045, 0.018);
+      this.playMarimbaNote(note * 1.25, 0.08, 0.032, 0.018);
     }
     this.playTone(140 * Math.pow(1.04, Math.min(10, step)), 0.13, 'sine', 0.09, 0, 72);
     this.vibrate(14);
@@ -1226,7 +1239,7 @@ class SoundEngine {
   }
 
   public playVictory() {
-    if (!this.playSfxBuffer('level_win', {volume: 0.92})) {
+    if (!this.playSfxBuffer('level_win', {volume: 0.72})) {
       const melody = [392.0, 493.88, 587.33, 659.25, 587.33, 659.25];
       const times = [0, 0.085, 0.17, 0.26, 0.39, 0.5];
       melody.forEach((n, i) => this.playMarimbaNote(n, 0.24, 0.1, times[i]));
@@ -1235,7 +1248,7 @@ class SoundEngine {
   }
 
   public playDefeat() {
-    if (!this.playSfxBuffer('level_fail', {volume: 0.9})) {
+    if (!this.playSfxBuffer('level_fail', {volume: 0.7})) {
       this.playMarimbaNote(329.63, 0.18, 0.085, 0);
       this.playMarimbaNote(261.63, 0.24, 0.085, 0.18);
     }
