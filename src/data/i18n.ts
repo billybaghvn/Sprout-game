@@ -140,6 +140,7 @@ const EN_TRANSLATIONS = {
     awesomeBtn: 'Awesome!',
     // Account & Graphics
     accountModalTitle: 'Account & Settings',
+    appVersionLabel: 'Game Version',
     accountModalDesc:
       'All game progress is stored offline on this device. Download a .json backup file anytime to protect your account or transfer to another Android phone.',
     playerNameLabel: 'Grove Keeper Name',

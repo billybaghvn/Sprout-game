@@ -44,12 +44,15 @@ export const FeatureSpotlightOverlay: React.FC<FeatureSpotlightOverlayProps> = (
   }));
 
   useEffect(() => {
+    let cancelled = false;
+
+    const getTargetEl = () =>
+      document.querySelector(`[data-testid="${activeStep.targetTestId}"]`) as HTMLElement | null;
+
     const measure = () => {
-      if (typeof window === 'undefined') return;
+      if (cancelled || typeof window === 'undefined') return;
       setViewport({w: window.innerWidth, h: window.innerHeight});
-      const el = document.querySelector(
-        `[data-testid="${activeStep.targetTestId}"]`
-      ) as HTMLElement | null;
+      const el = getTargetEl();
       if (!el) {
         setRect(null);
         return;
@@ -67,14 +70,36 @@ export const FeatureSpotlightOverlay: React.FC<FeatureSpotlightOverlayProps> = (
       });
     };
 
-    measure();
-    const timer = window.setTimeout(measure, 120);
-    const timer2 = window.setTimeout(measure, 320);
+    const ensureVisibleAndMeasure = () => {
+      const el = getTargetEl();
+      if (el && typeof window !== 'undefined') {
+        const r = el.getBoundingClientRect();
+        const isClipped =
+          r.top < 24 ||
+          r.bottom > window.innerHeight - 24 ||
+          r.left < 8 ||
+          r.right > window.innerWidth - 8;
+        if (isClipped) {
+          el.scrollIntoView({behavior: 'smooth', block: 'center', inline: 'nearest'});
+        }
+      }
+      measure();
+    };
+
+    ensureVisibleAndMeasure();
+    // Re-measure frequently while smooth scroll settles so the cutout locks cleanly onto the target
+    const pollId = window.setInterval(measure, 45);
+    const stopPollTimer = window.setTimeout(() => {
+      window.clearInterval(pollId);
+      measure();
+    }, 650);
+
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
     return () => {
-      window.clearTimeout(timer);
-      window.clearTimeout(timer2);
+      cancelled = true;
+      window.clearInterval(pollId);
+      window.clearTimeout(stopPollTimer);
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };

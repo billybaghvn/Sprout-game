@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import {motion} from 'motion/react';
+import pkg from '../../package.json';
 import {ENABLE_SUPPORT_CARD, GUMROAD_TIP_URL} from '../config/supportConfig';
 import {t} from '../data/i18n';
 import {LEVELS} from '../data/levels';
@@ -668,6 +669,17 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 )}
               </div>
             )}
+          </div>
+
+          {/* Game Version */}
+          <div className="pt-3 border-t-[2.5px] border-[var(--cozy-border)]/20 flex items-center justify-between text-xs font-bold text-[var(--cozy-ink-soft)]">
+            <span>{t(lang, 'appVersionLabel')}</span>
+            <span
+              data-testid="settings-app-version"
+              className="font-mono-num px-2.5 py-1 rounded-lg bg-[var(--cozy-card)] border-2 border-[var(--cozy-border)] text-[var(--cozy-ink)]"
+            >
+              v{pkg.version}
+            </span>
           </div>
         </div>
       </motion.div>

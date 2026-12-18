@@ -463,11 +463,43 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
                   accessoryId={selectedId === 'momo' ? save.equippedAccessoryId : 'none'}
                   outfitId={previewOutfitDef.id}
                   reaction={reaction}
-                  size={200}
+                  size={176}
                   locked={!selectedProg.unlocked}
                   onTap={selectedProg.unlocked ? () => triggerReaction() : undefined}
                 />
               </div>
+            </div>
+          </div>
+
+          {/* Unlockable Funny Reactions — right below the Stage so you always see the critter react */}
+          <div className="mt-3 w-full max-w-md text-left space-y-1.5">
+            <div className="text-[11px] font-bold text-[#755038] flex items-center justify-between">
+              <span>{t(lang, 'expressionsTitle')}</span>
+              <span className="text-[10px] font-semibold opacity-80">
+                {selectedConfig.reactions.filter((r) => selectedProg.unlocked && selectedProg.bondLevel >= r.unlockBondLevel).length}/
+                {selectedConfig.reactions.length}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {selectedConfig.reactions.map((r) => {
+                const unlocked =
+                  selectedProg.unlocked && selectedProg.bondLevel >= r.unlockBondLevel;
+                return (
+                  <button
+                    key={r.type}
+                    type="button"
+                    disabled={!unlocked}
+                    onClick={() => triggerReaction(r.type)}
+                    className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-bold ${
+                      unlocked
+                        ? 'cozy-btn-sm bg-[#FFF4CC] text-[#4A2E1B] hover:bg-[#FCE9A6] cursor-pointer'
+                        : 'bg-[#F5ECD3] text-[#755038]/60 border-2 border-[#4A2E1B]/30 cursor-not-allowed'
+                    }`}
+                  >
+                    {unlocked ? r.label[lang] : `Lv.${r.unlockBondLevel}`}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -668,8 +700,8 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
             </div>
           )}
 
-          {/* Companion Match-3 Skill & Unlockable Funny Reactions */}
-          <div className="mt-5 w-full pt-4 border-t-[2.5px] border-[#4A2E1B]/15 grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
+          {/* Companion Match-3 Skill */}
+          <div className="mt-5 w-full pt-4 border-t-[2.5px] border-[#4A2E1B]/15 text-left">
             <div className="space-y-2">
               <div className="text-xs font-bold text-[#755038]">{t(lang, 'skillLabel')}</div>
               <div className="flex items-start gap-3">
@@ -684,31 +716,6 @@ export const SanctuaryScreen: React.FC<SanctuaryScreenProps> = ({
                     {selectedConfig.skill.description[lang]}
                   </p>
                 </div>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="text-xs font-bold text-[#755038]">{t(lang, 'expressionsTitle')}</div>
-              <div className="flex flex-wrap gap-1.5">
-                {selectedConfig.reactions.map((r) => {
-                  const unlocked =
-                    selectedProg.unlocked && selectedProg.bondLevel >= r.unlockBondLevel;
-                  return (
-                    <button
-                      key={r.type}
-                      type="button"
-                      disabled={!unlocked}
-                      onClick={() => triggerReaction(r.type)}
-                      className={`min-h-[34px] px-2.5 rounded-lg text-xs font-bold ${
-                        unlocked
-                          ? 'cozy-btn-sm bg-[#FFF4CC] text-[#4A2E1B] hover:bg-[#FCE9A6] cursor-pointer'
-                          : 'bg-[#F5ECD3] text-[#755038]/60 border-2 border-[#4A2E1B]/30 cursor-not-allowed'
-                      }`}
-                    >
-                      {unlocked ? r.label[lang] : `Lv.${r.unlockBondLevel}`}
-                    </button>
-                  );
-                })}
               </div>
             </div>
           </div>
