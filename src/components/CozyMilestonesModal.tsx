@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect} from 'react';
 import {Check, Coins, Sparkles, X} from 'lucide-react';
 import {motion} from 'motion/react';
 import {COZY_GOAL} from '../data/decorItems';
@@ -12,11 +12,11 @@ export interface CozyMilestoneDef {
 }
 
 export const COZY_MILESTONES: CozyMilestoneDef[] = [
-  {points: 50, coins: 40, title: {vi: 'Chào Đón Ấm Áp', en: 'Warm Welcome'}},
-  {points: 100, coins: 75, title: {vi: 'Góc Nhỏ Xinh', en: 'Snug Nook'}},
-  {points: 175, coins: 120, title: {vi: 'Gác Xép Êm Ái', en: 'Comfy Loft'}},
-  {points: 250, coins: 180, title: {vi: 'Phòng Mơ Ước', en: 'Dreamy Studio'}},
-  {points: 300, coins: 300, title: {vi: 'Đỉnh Cao Cozy', en: 'Master Cozy Loft'}},
+  {points: 50, coins: 40, title: {en: 'Warm Welcome'}},
+  {points: 100, coins: 75, title: {en: 'Snug Nook'}},
+  {points: 175, coins: 120, title: {en: 'Comfy Loft'}},
+  {points: 250, coins: 180, title: {en: 'Dreamy Studio'}},
+  {points: 300, coins: 300, title: {en: 'Master Cozy Loft'}},
 ];
 
 interface CozyMilestonesModalProps {
@@ -35,6 +35,14 @@ export const CozyMilestonesModal: React.FC<CozyMilestonesModalProps> = ({
   onClose,
 }) => {
   const pct = Math.min(100, Math.round((cozyScore / COZY_GOAL) * 100));
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   return (
     <div

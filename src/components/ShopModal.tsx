@@ -142,6 +142,14 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   const decorCardRefs = useRef<Partial<Record<DecorItemId, HTMLDivElement | null>>>({});
 
   useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  useEffect(() => {
     if (!highlightDecorId) return;
     setTab('decor');
     const timer = window.setTimeout(() => {

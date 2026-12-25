@@ -1,12 +1,12 @@
 import {GemType, Language} from '../types/game';
 
 export const GEM_NAMES: Record<GemType, Record<Language, string>> = {
-  leaf: {vi: 'Sprout Leaf', en: 'Sprout Leaf'},
-  acorn: {vi: 'Acorn', en: 'Acorn'},
-  berry: {vi: 'Crowned Berry', en: 'Crowned Berry'},
-  blossom: {vi: 'Candy Jar', en: 'Candy Jar'},
-  mushroom: {vi: 'Violet Shroom', en: 'Violet Shroom'},
-  amber: {vi: 'Honey Jar', en: 'Honey Jar'},
+  leaf: {en: 'Sprout Leaf'},
+  acorn: {en: 'Acorn'},
+  berry: {en: 'Crowned Berry'},
+  blossom: {en: 'Candy Jar'},
+  mushroom: {en: 'Violet Shroom'},
+  amber: {en: 'Honey Jar'},
 };
 
 const EN_TRANSLATIONS = {
@@ -198,7 +198,7 @@ const EN_TRANSLATIONS = {
     nowPlayingUpper: 'NOW PLAYING',
     pausedUpper: 'PAUSED',
     musicBoxTitle: "Sprout's Music Box",
-    openMusicBoxBtn: '♫ Open Music Box',
+    openMusicBoxBtn: 'Open Music Box',
     playlistHeader: 'Playlist',
     tracksCountSuffix: 'tracks',
     playBtn: 'Play',

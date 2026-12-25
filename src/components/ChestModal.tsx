@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Coins, Gift, Sparkles, X} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {getCritterById} from '../data/creatures';
@@ -106,6 +106,14 @@ export const ChestModal: React.FC<ChestModalProps> = ({
   const [phase, setPhase] = useState<'idle' | 'shaking' | 'opened'>('idle');
   const [reward, setReward] = useState<ChestRewardResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const freeCount = save.chestsReady;
   const progressMod = save.winsSinceLastChest % 5;

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect} from 'react';
 import {Check, Coins, Gift, Sparkles, Star, X} from 'lucide-react';
 import {motion} from 'motion/react';
 import {t} from '../data/i18n';
@@ -42,6 +42,14 @@ export const LoginStreakModal: React.FC<LoginStreakModalProps> = ({
   const canClaimToday =
     save.loginRewardLastClaimDate !== today && claimedDay < LOGIN_STREAK_REWARDS.length;
   const nextDay = Math.min(7, claimedDay + 1);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   return (
     <div

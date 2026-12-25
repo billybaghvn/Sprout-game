@@ -320,12 +320,12 @@ class SoundEngine {
       // SFX bus: warm wooden lowpass for synth & MP3 buffer SFX -> master sfxGain
       this.sfxFilter = this.ctx.createBiquadFilter();
       this.sfxFilter.type = 'lowpass';
-      this.sfxFilter.frequency.setValueAtTime(1150, this.ctx.currentTime);
+      this.sfxFilter.frequency.setValueAtTime(4200, this.ctx.currentTime);
       this.sfxFilter.Q.setValueAtTime(0.5, this.ctx.currentTime);
 
       this.sfxBufferFilter = this.ctx.createBiquadFilter();
       this.sfxBufferFilter.type = 'lowpass';
-      this.sfxBufferFilter.frequency.setValueAtTime(2100, this.ctx.currentTime);
+      this.sfxBufferFilter.frequency.setValueAtTime(8000, this.ctx.currentTime);
       this.sfxBufferFilter.Q.setValueAtTime(0.55, this.ctx.currentTime);
 
       this.sfxGain = this.ctx.createGain();
@@ -447,6 +447,18 @@ class SoundEngine {
     gain.gain.setValueAtTime(opts?.volume ?? 1.0, ctx.currentTime);
     src.connect(gain);
     gain.connect(this.sfxBufferFilter ?? this.sfxGain);
+    src.onended = () => {
+      try {
+        src.disconnect();
+      } catch {
+        // Ignore already disconnected
+      }
+      try {
+        gain.disconnect();
+      } catch {
+        // Ignore already disconnected
+      }
+    };
     src.start(ctx.currentTime);
     return true;
   }
@@ -589,7 +601,6 @@ class SoundEngine {
 
     this.isBgmRunning = true;
     this.startTrackPlayback(this.bgmTrack, offsetSec);
-    this.startBasslineScheduler();
   }
 
   private startTrackPlayback(trackId: BgmTrackId, offsetSec = 0) {
@@ -598,11 +609,19 @@ class SoundEngine {
     this.trackOffsetSec = Math.max(0, offsetSec);
 
     void this.loadBgmBuffer(trackId).then((buffer) => {
-      if (!buffer) return;
       if (seq !== this.bgmLoadSeq) return;
       if (!this.isBgmRunning || !this.musicEnabled || this.bgmTrack !== trackId) return;
       if (!this.ctx || !this.bgmDuckGain) return;
 
+      if (!buffer) {
+        // Fallback only when real MP3 BGM decoding fails
+        this.stopActiveSourceNode();
+        this.startBasslineScheduler();
+        return;
+      }
+
+      // Real MP3 BGM buffer is ready: ensure synth bassline is stopped so it never clashes
+      this.stopBasslineScheduler();
       this.stopActiveSourceNode();
 
       const ctx = this.ctx;
@@ -622,6 +641,16 @@ class SoundEngine {
       trackGain.connect(this.bgmDuckGain);
 
       src.onended = () => {
+        try {
+          src.disconnect();
+        } catch {
+          // Ignore already disconnected
+        }
+        try {
+          trackGain.disconnect();
+        } catch {
+          // Ignore already disconnected
+        }
         if (this.currentBgmSource !== src) return;
         this.currentBgmSource = null;
         this.currentBgmGainNode = null;
@@ -701,6 +730,18 @@ class SoundEngine {
     osc.connect(lp);
     lp.connect(gain);
     gain.connect(this.bassGain);
+
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+      } catch {}
+      try {
+        lp.disconnect();
+      } catch {}
+      try {
+        gain.disconnect();
+      } catch {}
+    };
 
     osc.start(noteTime);
     osc.stop(noteTime + 0.72);
@@ -864,6 +905,14 @@ class SoundEngine {
 
     osc.connect(gain);
     gain.connect(destination);
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+      } catch {}
+      try {
+        gain.disconnect();
+      } catch {}
+    };
     osc.start(now);
     osc.stop(now + duration + 0.02);
 
@@ -878,6 +927,14 @@ class SoundEngine {
 
     subOsc.connect(subGain);
     subGain.connect(destination);
+    subOsc.onended = () => {
+      try {
+        subOsc.disconnect();
+      } catch {}
+      try {
+        subGain.disconnect();
+      } catch {}
+    };
     subOsc.start(now);
     subOsc.stop(now + duration + 0.02);
   }
@@ -910,6 +967,14 @@ class SoundEngine {
 
     osc.connect(gain);
     gain.connect(destination);
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+      } catch {}
+      try {
+        gain.disconnect();
+      } catch {}
+    };
 
     osc.start(now);
     osc.stop(now + duration + 0.025);
@@ -980,6 +1045,14 @@ class SoundEngine {
 
       osc.connect(gain);
       gain.connect(destination);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+        } catch {}
+        try {
+          gain.disconnect();
+        } catch {}
+      };
       osc.start(now);
       osc.stop(now + 0.08);
     } else if (gemType === 'amber') {
@@ -996,6 +1069,14 @@ class SoundEngine {
 
       osc.connect(gain);
       gain.connect(destination);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+        } catch {}
+        try {
+          gain.disconnect();
+        } catch {}
+      };
       osc.start(now);
       osc.stop(now + 0.1);
     } else if (gemType === 'leaf') {
@@ -1023,6 +1104,17 @@ class SoundEngine {
       whiteNoise.connect(bp);
       bp.connect(gain);
       gain.connect(destination);
+      whiteNoise.onended = () => {
+        try {
+          whiteNoise.disconnect();
+        } catch {}
+        try {
+          bp.disconnect();
+        } catch {}
+        try {
+          gain.disconnect();
+        } catch {}
+      };
 
       whiteNoise.start(now);
       whiteNoise.stop(now + 0.055);
@@ -1040,6 +1132,14 @@ class SoundEngine {
 
       osc.connect(gain);
       gain.connect(destination);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+        } catch {}
+        try {
+          gain.disconnect();
+        } catch {}
+      };
       osc.start(now);
       osc.stop(now + 0.09);
     }
@@ -1080,13 +1180,13 @@ class SoundEngine {
 
   /**
    * Sequential star slam SFX on victory screen:
-   * Compact thud + high star chime when each star slams down.
+   * Combines a compact warm thump with the ascending star chime (`playStarChime`).
    */
   public playStarImpact(starIndex: number) {
-    const pitchMult = starIndex === 1 ? 1.0 : starIndex === 2 ? 1.15 : 1.32;
+    const level = Math.min(3, Math.max(1, Math.round(starIndex))) as 1 | 2 | 3;
+    const pitchMult = level === 1 ? 1.0 : level === 2 ? 1.15 : 1.32;
     this.playWarmThump(220 * pitchMult, 90, 0.08, 0.09, 'triangle', 0);
-    this.playMarimbaNote(523.25 * pitchMult, 0.12, 0.065, 0.02);
-    this.vibrate(12);
+    this.playStarChime(level);
   }
 
   private playWarmThump(
@@ -1121,6 +1221,17 @@ class SoundEngine {
     osc.connect(lp);
     lp.connect(gain);
     gain.connect(destination);
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+      } catch {}
+      try {
+        lp.disconnect();
+      } catch {}
+      try {
+        gain.disconnect();
+      } catch {}
+    };
 
     osc.start(now);
     osc.stop(now + duration + 0.025);
@@ -1158,6 +1269,9 @@ class SoundEngine {
     this.vibrate([20, 20, 35]);
   }
 
+  /**
+   * In-game star-threshold progress chime (also used by `playStarImpact` on victory).
+   */
   public playStarChime(starLevel: 1 | 2 | 3) {
     if (starLevel === 1) {
       this.playMarimbaNote(523.25, 0.11, 0.085, 0);

@@ -6,8 +6,8 @@
 
   /* Sprout Cozy 2D Daylight Palette (Zero #000000) */
   --cozy-cream: #FFF8E7;
-  --cozy-cream-stripe: #F5ECD3;
-  --cozy-card: #FFFDF5;
+  --cozy-cream-stripe: #F6ECD4;
+  --cozy-card: #FFFDF7;
   --cozy-card-butter: #FFF4CC;
   --cozy-card-mint: #E4F5E1;
   --cozy-card-peach: #FDE8E1;
@@ -15,14 +15,14 @@
 
   --cozy-modal-bg: #FFF8E7;
   --cozy-modal-header: #E8C59E;
-  --cozy-wood: #E8C59E;
-  --cozy-wood-deep: #D5A876;
+  --cozy-wood: #C98B55;
+  --cozy-wood-deep: #B57642;
   --cozy-fox: #E87A3E;
   --cozy-fox-hover: #D6692F;
-  --cozy-sprout: #4CAF50;
-  --cozy-sprout-hover: #3F9A43;
+  --cozy-sprout: #7EC878;
+  --cozy-sprout-hover: #58A552;
   --cozy-ink: #4A2E1B;
-  --cozy-ink-soft: #755038;
+  --cozy-ink-soft: #75503B;
   --cozy-border: #4A2E1B;
   --cozy-title-outline: #4A2E1B;
   --cozy-accent: #E87A3E;
@@ -479,7 +479,6 @@
 
 .gpu-layer {
   transform: translateZ(0);
-  will-change: transform;
   backface-visibility: hidden;
 }
 
@@ -495,12 +494,10 @@
 
 .animate-float-slow {
   animation: floatSlow 3.6s ease-in-out infinite;
-  will-change: transform;
 }
 
 .animate-firefly {
   animation: cozyPetalDrift 4.4s ease-in-out infinite;
-  will-change: transform, opacity;
 }
 
 .animate-board-shake {
@@ -547,19 +544,17 @@
   0%,
   100% {
     transform: translateZ(0) scale(1);
-    box-shadow: 0 3px 0 var(--cozy-ink);
-    background-color: #FDE8E1;
+    opacity: 1;
   }
   50% {
     transform: translateZ(0) scale(1.05);
-    box-shadow: 0 3px 0 var(--cozy-ink), 0 0 0 3px rgba(232, 93, 74, 0.35);
-    background-color: #FECACA;
+    opacity: 0.82;
   }
 }
 
 .animate-moves-warn {
   animation: movesWarnPulse 0.85s ease-in-out infinite;
-  will-change: transform;
+  will-change: transform, opacity;
 }
 
 /* Critter Sanctuary breathe idle — transform-only */
@@ -569,7 +564,6 @@
 }
 .animate-critter-breathe {
   animation: critterBreathe 3.5s ease-in-out infinite;
-  will-change: transform;
 }
 @media (prefers-reduced-motion: reduce) {
   .animate-critter-breathe { animation: none !important; }
@@ -586,7 +580,6 @@
 
 .animate-sunburst {
   animation: sunburstSpin 14s linear infinite;
-  will-change: transform;
 }
 
 @keyframes vinylSpin {
@@ -706,7 +699,7 @@
   border-radius: 12px;
   border: 3px solid #FFFDF5;
   background-color: rgba(253, 224, 71, 0.25);
-  animation: matchPopRing 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: matchPopRing 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform, opacity;
 }
 
@@ -848,7 +841,6 @@
   pointer-events: none;
   line-height: 1.05;
   letter-spacing: 0.01em;
-  will-change: transform, opacity;
 }
 
 .feel-word-pop {
@@ -943,7 +935,6 @@
 .animate-foundry-lamp {
   transform-origin: center top;
   animation: foundryLampGlow 2.2s ease-in-out infinite;
-  will-change: transform, opacity;
 }
 
 /* Pre-level prep modal (shared by Loft / Map / end-screen) */

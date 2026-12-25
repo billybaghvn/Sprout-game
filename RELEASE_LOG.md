@@ -1,6 +1,6 @@
 # Release Log — Sprout Match (`Sprout-Studio`)
 
-> **Project Status:** **`v1.0.0`** — Official Launch Release  
+> **Project Status:** **`v1.0.5`** — Polish & Bug Fix Release  
 > **Language Policy:** **English-only** for all game content, release notes, and public announcements.  
 > **Package Path:** `animation-2d/packages/game/`
 
@@ -14,10 +14,17 @@
 
 ---
 
+## [1.0.5] — 2026-12-25
+### Fixed
+- **End-screen overflow on mobile viewports (`src/components/Match3Screen.tsx`):** Converted the Victory / Defeat / Endless modal to a safe-area-aware, flex-column card capped at `100dvh - 1.5rem - safe-area-inset-*` with an internal scrollable content region (`overflow-y-auto min-h-0`) and a pinned action footer so the `New Critter Unlocked` / `Equip & Try on Next Level` card and CTA buttons never clip off-screen. Compacted the unlocked critter card (`flex-wrap`, `size={48}` puppet, theme tokens) and grouped secondary footer buttons into a 2-column row while keeping `>=44px` touch targets.
+- **Rushed Match-3 animations (`src/components/Match3Screen.tsx`, `src/index.css`):** Slowed overly fast/clipped transition timings while keeping GPU-only `transform`/`opacity` animations and `16px` instant swipe intact — relaxed cascade `flashMs`/`fallMs` (`200/210ms` → `280/310ms`, smooth mode `120/130ms` → `170/190ms`), softened tile `layout` spring (`stiffness: 340, damping: 28, mass: 0.85`), increased swap and invalid-swap bounce-back delays, raised the `Sprout Bonus Time!` blast floor (`70/55ms` → `150/135ms` with a `460ms` opening beat), extended hit-stop (`35ms` → `65ms`), no-moves shuffle pause (`380ms` → `620ms`), companion skill banner/beam/post-cast beats, floating score/flyer/feel-word durations, victory score count-up (`500ms` → `850ms`), sequential star slam (`duration: 0.44s, delay: 0.24s`), confetti drift, and `.match-pop-ring` (`220ms` → `280ms`).
+
+---
+
 ## [1.0.0] — 2026-12-18
 ### Added
 - **3 New Sprout's Music Box BGM Tracks (`public/audio/bgm/`, `animation-2d/scripts/compose-bgm.mjs`, `src/types/game.ts`, `src/data/bgmTracks.ts`, `src/utils/audio.ts`, `src/utils/storage.ts`, `src/data/i18n.ts`, `src/components/MusicBoxModal.tsx`):** Added 3 original acoustic-mastered `-18 LUFS` seamless loops (`maple-breeze.mp3` at 90 BPM with nylon guitar & felt piano, `berry-picnic.mp3` at 108 BPM with marimba & pizzicato, and `moonlit-pond.mp3` at 76 BPM with soft felt piano & sparse upright bass), expanding Sprout's Music Box from 7 to 10 tracks ahead of the `v1.0.0` release review.
-- **Brand Identity & App Icon Refresh — `Sprout Match` (`capacitor.config.ts`, `android/app/src/main/res/values/strings.xml`, `index.html`, `vite.config.ts`, `src/data/i18n.ts`, `GEMINI.md`, `public/`, `android/app/src/main/res/mipmap-*`):** Rebranded the game title from `Sprout Match` to `Sprout Match` while preserving `appId` (`com.sproutstudio.match3`) and `STORAGE_KEY` (`lumigrove_player_save_v1`). Designed a new Neo-Cozy 2D vector app icon featuring Sprout the Fox with sparkling Match-3 gems (`public/icon.svg`, `public/favicon.svg`) and exported updated PNG/ICO assets across `public/` and all Android `mipmap-mdpi` through `mipmap-xxxhdpi` densities (`ic_launcher.png`, `ic_launcher_round.png`, `ic_launcher_foreground.png`).
+- **Brand Identity & App Icon Refresh — `Sprout Match` (`capacitor.config.ts`, `android/app/src/main/res/values/strings.xml`, `index.html`, `vite.config.ts`, `src/data/i18n.ts`, `GEMINI.md`, `public/`, `android/app/src/main/res/mipmap-*`):** Rebranded the game title from `Sprout's Loft` to `Sprout Match` while preserving `appId` (`com.sproutstudio.match3`) and `STORAGE_KEY` (`lumigrove_player_save_v1`). Designed a new Neo-Cozy 2D vector app icon featuring Sprout the Fox with sparkling Match-3 gems (`public/icon.svg`, `public/favicon.svg`) and exported updated PNG/ICO assets across `public/` and all Android `mipmap-mdpi` through `mipmap-xxxhdpi` densities (`ic_launcher.png`, `ic_launcher_round.png`, `ic_launcher_foreground.png`).
 - **Tiny Desk Foundry Studio Splash (`src/App.tsx`, `src/index.css`, `src/data/i18n.ts`):** Added a cold-start studio splash featuring a custom Neo-Cozy vector logo (tiny wooden desk, glowing lamp, and potted sprout) with `Presents` and `TINY DESK FOUNDRY`, holding ~1.4s (600ms under `prefers-reduced-motion`) with instant tap-anywhere skip that preserves the Web `AudioContext` gesture gate.
 - **Critter Sanctuary & Wardrobe + Outfits System (`src/utils/storage.ts`, `src/components/CritterPuppet.tsx`, `src/components/SanctuaryScreen.tsx`, `src/App.tsx`):** Added safe save fields `unlockedOutfits?: string[]` and `equippedOutfits?: Record<string, string>` with backward-compatible normalization for localStorage and JSON restore, plus 4 outfits per critter across all 8 critters (`Default` + 3 unlockables via Dew Coins or Stars across 6 vector styles: *Sprout Crown*, *Leaf Cape*, *Cozy Scarf*, *Flower Halo*, *Starry Nightcap*, *Honey Apron*). Overhauled `SanctuaryScreen` into **Sanctuary & Wardrobe** with a personality-tinted Spotlight Stage (Daylight/Cozy Night stage preview toggle, dais pedestal, live outfit preview before Unlock/Equip, and `Set as Active Partner`), segmented Critters/Wardrobe drawer, and reactive `CritterPuppet` outfit sync across Sanctuary, Loft, PreLevelModal, and Match-3.
 ### Improved

@@ -6,7 +6,6 @@ export interface BgmTrackMeta {
   bpm: number;
   iconKind: 'musicbox' | 'sun' | 'rain' | 'acorn' | 'star' | 'tea' | 'firefly' | 'leaf' | 'cherry' | 'moon';
   description: {
-    vi: string;
     en: string;
   };
   accentColor: string;
@@ -19,7 +18,6 @@ export const BGM_TRACK_META: BgmTrackMeta[] = [
     bpm: 72,
     iconKind: 'musicbox',
     description: {
-      vi: 'Hộp nhạc ru ngủ êm dịu, nhịp chậm thư giãn',
       en: 'Gentle lullaby music box chimes · 72 BPM',
     },
     accentColor: '#F472B6',
@@ -30,7 +28,6 @@ export const BGM_TRACK_META: BgmTrackMeta[] = [
     bpm: 88,
     iconKind: 'sun',
     description: {
-      vi: 'Giai điệu marimba nắng mai ấm áp',
       en: 'Warm morning marimba arpeggios · 88 BPM',
     },
     accentColor: '#E87A3E',
@@ -41,7 +38,6 @@ export const BGM_TRACK_META: BgmTrackMeta[] = [
     bpm: 80,
     iconKind: 'rain',
     description: {
-      vi: 'Hợp âm bossa nhẹ cùng tiếng mưa bên cửa sổ',
       en: 'Soft bossa chords & gentle window rain · 80 BPM',
     },
     accentColor: '#38BDF8',
@@ -52,7 +48,6 @@ export const BGM_TRACK_META: BgmTrackMeta[] = [
     bpm: 104,
     iconKind: 'acorn',
     description: {
-      vi: 'Điệu valse hạt dẻ vui tươi nhịp 3/4',
       en: 'Playful 3/4 woodland waltz · 104 BPM',
     },
     accentColor: '#4CAF50',
@@ -63,7 +58,6 @@ export const BGM_TRACK_META: BgmTrackMeta[] = [
     bpm: 74,
     iconKind: 'star',
     description: {
-      vi: 'Hợp âm 7 mơ màng dưới bầu trời sao',
       en: 'Dreamy 7th chords beneath starlight · 74 BPM',
     },
     accentColor: '#A78BFA',
@@ -74,7 +68,6 @@ export const BGM_TRACK_META: BgmTrackMeta[] = [
     bpm: 84,
     iconKind: 'tea',
     description: {
-      vi: 'Kalimba trà mật ong ấm áp buổi chiều · 84 BPM',
       en: 'Warm afternoon kalimba & honeyed chords · 84 BPM',
     },
     accentColor: '#F59E0B',
@@ -85,7 +78,6 @@ export const BGM_TRACK_META: BgmTrackMeta[] = [
     bpm: 94,
     iconKind: 'firefly',
     description: {
-      vi: 'Marimba đồng cỏ đom đóm lung linh · 94 BPM',
       en: 'Breezy twilight marimba & firefly chimes · 94 BPM',
     },
     accentColor: '#34D399',
@@ -96,7 +88,6 @@ export const BGM_TRACK_META: BgmTrackMeta[] = [
     bpm: 90,
     iconKind: 'leaf',
     description: {
-      vi: 'Guitar dây nylon nhẹ nhàng cùng gió thu lá phong · 90 BPM',
       en: 'Breezy autumn nylon guitar & warm chords · 90 BPM',
     },
     accentColor: '#F87171',
@@ -107,7 +98,6 @@ export const BGM_TRACK_META: BgmTrackMeta[] = [
     bpm: 108,
     iconKind: 'cherry',
     description: {
-      vi: 'Marimba & pizzicato vui tươi cho buổi picnic quả mọng · 108 BPM',
       en: 'Cheerful marimba & pizzicato berry picnic · 108 BPM',
     },
     accentColor: '#FACC15',
@@ -118,7 +108,6 @@ export const BGM_TRACK_META: BgmTrackMeta[] = [
     bpm: 76,
     iconKind: 'moon',
     description: {
-      vi: 'Piano nỉ êm dịu bên mặt hồ ánh trăng đêm khuya · 76 BPM',
       en: 'Serene late-night felt piano by a moonlit pond · 76 BPM',
     },
     accentColor: '#2DD4BF',

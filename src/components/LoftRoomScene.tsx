@@ -429,7 +429,7 @@ export const LoftRoomScene: React.FC<LoftRoomSceneProps> = ({
       const prog = save.critters[cid];
       const unlocked = critter.reactions.filter((r) => r.unlockBondLevel <= (prog?.bondLevel ?? 1));
       const chosen = unlocked[Math.floor(Math.random() * unlocked.length)] ?? critter.reactions[0];
-      const quotes = chosen?.quotes[lang] ?? [`${critter.name[lang]} ♥`];
+      const quotes = chosen?.quotes[lang] ?? [`${critter.name[lang]}!`];
       const quote = quotes[Math.floor(Math.random() * quotes.length)];
 
       if (chosen?.type === 'sneeze') soundEngine.playCritterChirp('sneeze');

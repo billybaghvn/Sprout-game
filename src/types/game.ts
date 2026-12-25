@@ -1,4 +1,9 @@
-export type Language = 'vi' | 'en';
+export type Language = 'en';
+
+export type Localized<T = string> = {
+  en: T;
+  vi?: T;
+};
 
 export type BgmTrackId =
   | 'music_box_nap'
@@ -63,7 +68,7 @@ export type DecorItemId =
 export interface DecorItemDef {
   id: DecorItemId;
   zone: DecorZone;
-  name: Record<Language, string>;
+  name: Localized<string>;
   cozyPoints: number;
   price: number;
   widthPx: number;
@@ -145,22 +150,22 @@ export interface CritterSkillConfig {
     | 'amberDiagonal';
   chargeGem: GemType;
   baseChargeNeeded: number;
-  name: Record<Language, string>;
-  description: Record<Language, string>;
+  name: Localized<string>;
+  description: Localized<string>;
 }
 
 export interface CritterReactionDef {
   type: ReactionType;
   unlockBondLevel: number;
-  label: Record<Language, string>;
-  quotes: Record<Language, string[]>;
+  label: Localized<string>;
+  quotes: Localized<string[]>;
 }
 
 export interface CritterConfig {
   id: CritterId;
-  name: Record<Language, string>;
-  title: Record<Language, string>;
-  bio: Record<Language, string>;
+  name: Localized<string>;
+  title: Localized<string>;
+  bio: Localized<string>;
   primaryColor: string;
   accentColor: string;
   unlockRequirement: {
@@ -192,8 +197,8 @@ export interface LevelConfig {
   id: number;
   isTutorial?: boolean;
   tutorialKind?: TutorialKind;
-  title: Record<Language, string>;
-  subtitle: Record<Language, string>;
+  title: Localized<string>;
+  subtitle: Localized<string>;
   moves: number;
   gemTypes: GemType[];
   objectives: LevelObjective[];
@@ -222,30 +227,30 @@ export interface DailyQuest {
 
 export interface BackgroundItem {
   id: BackgroundId;
-  name: Record<Language, string>;
-  description: Record<Language, string>;
+  name: Localized<string>;
+  description: Localized<string>;
   themeVariant: BackgroundId;
   accentColor: string;
   price: number;
   particleColor: string;
   buff?: PassiveBuff;
-  buffLabel?: Record<Language, string>;
+  buffLabel?: Localized<string>;
 }
 
 export interface AccessoryItem {
   id: AccessoryId;
-  name: Record<Language, string>;
-  description: Record<Language, string>;
+  name: Localized<string>;
+  description: Localized<string>;
   price: number;
   exclusive?: boolean;
   buff: PassiveBuff;
-  buffLabel: Record<Language, string>;
+  buffLabel: Localized<string>;
 }
 
 export interface EggItem {
   id: EggId;
-  name: Record<Language, string>;
-  description: Record<Language, string>;
+  name: Localized<string>;
+  description: Localized<string>;
   price: number;
   shellColor: string;
   spotColor: string;
@@ -256,8 +261,8 @@ export interface EggItem {
 
 export interface AchievementDef {
   id: AchievementId;
-  title: Record<Language, string>;
-  description: Record<Language, string>;
+  title: Localized<string>;
+  description: Localized<string>;
   target: number;
   rewardCoins: number;
   rewardTreats: number;

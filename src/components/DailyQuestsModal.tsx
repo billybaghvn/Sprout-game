@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect} from 'react';
 import {Calendar, Check, Gift, Trophy, X} from 'lucide-react';
 import {motion} from 'motion/react';
 import {GEM_NAMES, t} from '../data/i18n';
@@ -21,6 +21,14 @@ export const DailyQuestsModal: React.FC<DailyQuestsModalProps> = ({
   onOpenAchievements,
   onClose,
 }) => {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   const describeQuest = (q: DailyQuest) => {
     if (q.type === 'matchGems' && q.gem) {
       return `${t(language, 'questMatchGems')} · ${GEM_NAMES[q.gem][language]}`;

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect} from 'react';
 import {Check, Coins, Flame, Gift, Sparkles, Trophy, X} from 'lucide-react';
 import {motion} from 'motion/react';
 import {t} from '../data/i18n';
@@ -18,6 +18,14 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
 }) => {
   const lang = save.language;
   const completedCount = ACHIEVEMENTS.filter((a) => a.getProgress(save) >= a.target).length;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   return (
     <div

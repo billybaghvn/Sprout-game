@@ -756,6 +756,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
   const objectiveChipRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const skillButtonRef = useRef<HTMLButtonElement | null>(null);
   const hudPulseTimers = useRef<Map<number, number>>(new Map());
+  const timersRef = useRef<Set<number>>(new Set());
   const goalDoneRef = useRef<Set<number>>(new Set());
   const feelIdRef = useRef(0);
   const beamIdRef = useRef(0);
@@ -765,20 +766,39 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
 
+  const scheduleTimeout = useCallback((fn: () => void, ms: number): number => {
+    const id = window.setTimeout(() => {
+      timersRef.current.delete(id);
+      fn();
+    }, ms);
+    timersRef.current.add(id);
+    return id;
+  }, []);
+
+  const clearAllTimers = useCallback(() => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current.clear();
+    hudPulseTimers.current.forEach((id) => window.clearTimeout(id));
+    hudPulseTimers.current.clear();
+  }, []);
+
   const pulseObjectiveChip = useCallback((idx: number) => {
     setHudPulse((prev) => ({idx, key: (prev?.key ?? 0) + 1}));
     const existing = hudPulseTimers.current.get(idx);
-    if (existing) window.clearTimeout(existing);
+    if (existing) {
+      window.clearTimeout(existing);
+      timersRef.current.delete(existing);
+    }
     hudPulseTimers.current.set(
       idx,
-      window.setTimeout(() => {
+      scheduleTimeout(() => {
         hudPulseTimers.current.delete(idx);
         setHudPulse((prev) => (prev?.idx === idx ? null : prev));
       }, 340)
     );
     // Light chime when a flying objective token lands on its HUD chip (~60ms throttle inside sound engine)
     soundEngine.playObjectiveTargetHit();
-  }, []);
+  }, [scheduleTimeout]);
 
   const spawnFeelWord = useCallback(
     (text: string, center: {row: number; col: number}, variant: 'pop' | 'combo') => {
@@ -811,11 +831,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         }
         return [...prev.slice(-1), {id: fid, text, row: rowPos, col: colPos, variant}];
       });
-      window.setTimeout(() => {
+      scheduleTimeout(() => {
         setFeelWords((prev) => prev.filter((w) => w.id !== fid));
-      }, 760);
+      }, 920);
     },
-    []
+    [scheduleTimeout]
   );
 
   const cellCenterPx = useCallback((row: number, col: number) => {
@@ -897,17 +917,17 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       const limited = created.slice(0, 8);
       const ids = new Set(limited.map((tItem) => tItem.id));
       setFlyingTokens((prev) => [...prev, ...limited].slice(-8));
-      window.setTimeout(() => {
+      scheduleTimeout(() => {
         setFlyingTokens((prev) => prev.filter((tItem) => !ids.has(tItem.id)));
-      }, 650);
+      }, 740);
       limited.forEach((tItem, idx) => {
-        window.setTimeout(
+        scheduleTimeout(
           () => pulseObjectiveChip(tItem.objectiveIdx),
-          reducedMotionRef.current ? 0 : 470 + idx * 40
+          reducedMotionRef.current ? 0 : 540 + idx * 45
         );
       });
     },
-    [level.objectives, mode, pulseObjectiveChip]
+    [level.objectives, mode, pulseObjectiveChip, scheduleTimeout]
   );
 
   const spawnFloatingScore = useCallback(
@@ -959,11 +979,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           {id: fid, row: rowPos, col: colPos, text: `+${points}`, isBig},
         ];
       });
-      window.setTimeout(() => {
+      scheduleTimeout(() => {
         setFloatingScores((prev) => prev.filter((item) => item.id !== fid));
       }, 720);
     },
-    []
+    [scheduleTimeout]
   );
   const swipeStartRef = useRef<{
     row: number;
@@ -994,18 +1014,19 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       vfxIdRef.current += 1;
       const burstId = vfxIdRef.current;
       setVfxBurst({id: burstId, items});
-      window.setTimeout(
+      scheduleTimeout(
         () => {
           setVfxBurst((prev) => (prev?.id === burstId ? null : prev));
         },
-        highGfx ? 460 : 240
+        highGfx ? 520 : 300
       );
     },
-    [highGfx]
+    [highGfx, scheduleTimeout]
   );
 
   const resetGame = useCallback((forceZeroStreak = false) => {
     runIdRef.current += 1;
+    clearAllTimers();
     skipBonusRef.current = false;
     const initMoves =
       initialMoves -
@@ -1075,11 +1096,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       preBoostersActive?.sunbeam === true || preBoostersActive?.bomb === true;
     if (spawnedKeys.size > 0) {
       setStatusToast(t(lang, 'cozyLanternsBonusToast'));
-      window.setTimeout(() => setStreakSpawnKeys(new Set()), 900);
-      window.setTimeout(() => setStatusToast(null), 2000);
+      scheduleTimeout(() => setStreakSpawnKeys(new Set()), 900);
+      scheduleTimeout(() => setStatusToast(null), 2000);
     } else if (hasPreBoosterSpecial) {
       setStatusToast(t(lang, 'preBoostersReadyToast'));
-      window.setTimeout(() => setStatusToast(null), 2000);
+      scheduleTimeout(() => setStatusToast(null), 2000);
     } else {
       setStatusToast(null);
     }
@@ -1097,19 +1118,17 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     setBonusTimeActive(false);
     setCritterReaction('idle');
     setEndState(null);
-  }, [activeGemTypes, chargeNeeded, initialMoves, isDemoMode, isFirstSkillTrial, lang, level, mode, preLevelBoosters, voidKeys]);
+  }, [activeGemTypes, chargeNeeded, clearAllTimers, initialMoves, isDemoMode, isFirstSkillTrial, lang, level, mode, preLevelBoosters, scheduleTimeout, voidKeys]);
 
   useEffect(() => {
     resetGame();
   }, [levelId, mode, resetGame]);
 
   useEffect(() => {
-    const timers = hudPulseTimers.current;
     return () => {
-      timers.forEach((timerId) => window.clearTimeout(timerId));
-      timers.clear();
+      clearAllTimers();
     };
-  }, []);
+  }, [clearAllTimers]);
 
   // Wave 3: anchor the goal-cleared pill to the finished chip (fixed layer,
   // so the HUD scroll container never clips it).
@@ -1307,7 +1326,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     let startTs = 0;
     const tick = (ts: number) => {
       if (startTs === 0) startTs = ts;
-      const progress = Math.min(1, (ts - startTs) / 500);
+      const progress = Math.min(1, (ts - startTs) / 850);
       const eased = 1 - Math.pow(1 - progress, 3);
       setDisplayScore(Math.round(finalScore * eased));
       if (progress < 1) rafId = window.requestAnimationFrame(tick);
@@ -1396,7 +1415,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           goalDoneRef.current.add(idx);
           setGoalClearedPill(idx);
           setEdgeMascotPulse((p) => p + 1);
-          window.setTimeout(
+          scheduleTimeout(
             () => setGoalClearedPill((prev) => (prev === idx ? null : prev)),
             900
           );
@@ -1405,7 +1424,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         }
       });
     },
-    [level.objectives, mode]
+    [level.objectives, mode, scheduleTimeout]
   );
 
   const runCascadeLoop = useCallback(
@@ -1422,8 +1441,8 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     ) => {
       let currentBoard = startingBoard;
       let comboStep = 0;
-      const flashMs = highGfx ? 200 : 120;
-      const fallMs = highGfx ? 210 : 130;
+      const flashMs = highGfx ? 280 : 170;
+      const fallMs = highGfx ? 310 : 190;
 
       if (initialPreClears && initialPreClears.keys.size > 0) {
         comboStep = 1;
@@ -1460,7 +1479,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           stateRef.current.movesLeft += 1;
           setMovesLeft(stateRef.current.movesLeft);
           setStatusToast(t(lang, 'bonusMoveEarned'));
-          window.setTimeout(() => setStatusToast(null), 1500);
+          scheduleTimeout(() => setStatusToast(null), 1500);
         }
 
         setScore(stateRef.current.score);
@@ -1491,13 +1510,13 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         if (isMega) {
           soundEngine.playRainbowBurst();
           setBoardShaking(true);
-          window.setTimeout(() => setBoardShaking(false), 280);
+          scheduleTimeout(() => setBoardShaking(false), 280);
           setCritterReaction('happy');
         } else {
           soundEngine.playBombBlast();
           if (highGfx) {
             setBoardShaking(true);
-            window.setTimeout(() => setBoardShaking(false), 220);
+            scheduleTimeout(() => setBoardShaking(false), 220);
           }
         }
 
@@ -1560,7 +1579,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           stateRef.current.movesLeft += 1;
           setMovesLeft(stateRef.current.movesLeft);
           setStatusToast(t(lang, 'bonusMoveEarned'));
-          window.setTimeout(() => setStatusToast(null), 1500);
+          scheduleTimeout(() => setStatusToast(null), 1500);
         }
 
         setScore(stateRef.current.score);
@@ -1607,26 +1626,26 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           soundEngine.playBombBlast(comboStep);
           setCritterReaction('happy');
           if (highGfx) {
-            await delay(35);
+            await delay(65);
             if (runIdRef.current !== myRunId) return;
             setBoardShaking(true);
-            window.setTimeout(() => setBoardShaking(false), 130);
+            scheduleTimeout(() => setBoardShaking(false), 160);
           }
         } else if (analysis.specialSpawns.length > 0) {
           soundEngine.playSpecialCreate(comboStep);
           setCritterReaction('happy');
           if (highGfx) {
-            await delay(35);
+            await delay(65);
             if (runIdRef.current !== myRunId) return;
             setBoardShaking(true);
-            window.setTimeout(() => setBoardShaking(false), 130);
+            scheduleTimeout(() => setBoardShaking(false), 160);
           }
         } else {
           const dominantGem = Object.entries(gemsBatch).sort((a, b) => b[1] - a[1])[0]?.[0] as GemType | undefined;
           soundEngine.playMatch(comboStep, dominantGem);
           if (comboStep >= 3 && highGfx) {
             setBoardShaking(true);
-            window.setTimeout(() => setBoardShaking(false), 130);
+            scheduleTimeout(() => setBoardShaking(false), 130);
           }
         }
 
@@ -1671,7 +1690,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           skipBonusRef.current = false;
           setBonusTimeActive(true);
           setCritterReaction('superDance');
-          await delay(260);
+          await delay(460);
           if (runIdRef.current !== myRunId) return;
 
           let bonusStepIdx = 0;
@@ -1726,11 +1745,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
             soundEngine.playBonusPop(bonusStepIdx);
             if (highGfx) {
               setBoardShaking(true);
-              window.setTimeout(() => setBoardShaking(false), 125);
+              scheduleTimeout(() => setBoardShaking(false), 125);
             }
 
-            const flashWait = Math.max(70, 155 - bonusStepIdx * 12);
-            const fallWait = Math.max(55, 115 - bonusStepIdx * 9);
+            const flashWait = Math.max(150, 240 - bonusStepIdx * 10);
+            const fallWait = Math.max(135, 210 - bonusStepIdx * 8);
             await delay(flashWait);
             if (runIdRef.current !== myRunId) return;
             setMatchedFlashKeys(new Set());
@@ -1799,7 +1818,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
       if (!findValidMoveVoid(currentBoard, voidKeys)) {
         setStatusToast(t(lang, 'noMovesShuffle'));
-        await delay(380);
+        await delay(620);
         if (runIdRef.current !== myRunId) return;
         const shuffled = shuffleBoardWithVoid(currentBoard, voidKeys);
         setBoard(shuffled);
@@ -1825,6 +1844,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       onWinStreakReset,
       onMatchEvent,
       onTriggerRewardBurst,
+      scheduleTimeout,
       spawnFeelWord,
       spawnFloatingScore,
       spawnObjectiveFlyers,
@@ -1872,11 +1892,11 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       setBoard(swapped);
 
       if (check.matchedKeys.size === 0) {
-        await delay(highGfx ? 160 : 110);
+        await delay(highGfx ? 220 : 150);
         if (runIdRef.current !== myRunId) return;
         soundEngine.playInvalidSwap();
         setBoard(board);
-        await delay(110);
+        await delay(highGfx ? 190 : 140);
         if (runIdRef.current !== myRunId) return;
         setIsBusy(false);
         return;
@@ -1886,7 +1906,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       stateRef.current.movesLeft = Math.max(0, stateRef.current.movesLeft - 1);
       setMovesLeft(stateRef.current.movesLeft);
       setMovesUsed((u) => u + 1);
-      await delay(highGfx ? 140 : 90);
+      await delay(highGfx ? 210 : 140);
       if (runIdRef.current !== myRunId) return;
 
       await runCascadeLoop(swapped, myRunId, undefined, [cellKey(r1, c1), cellKey(r2, c2)]);
@@ -1921,9 +1941,9 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       color: companion.primaryColor,
     });
     setBoardShaking(true);
-    window.setTimeout(() => setBoardShaking(false), 140);
+    scheduleTimeout(() => setBoardShaking(false), 140);
 
-    await delay(highGfx ? 420 : 220);
+    await delay(highGfx ? 520 : 300);
     if (runIdRef.current !== myRunId) return;
     setSkillBanner((prev) => (prev?.id === bannerId ? null : prev));
     setCritterReaction('happy');
@@ -1953,7 +1973,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     }
 
     setStatusToast(`${companion.name[lang]} · ${companion.skill.name[lang]}!`);
-    window.setTimeout(() => setStatusToast(null), 1700);
+    scheduleTimeout(() => setStatusToast(null), 1700);
     // Wave 3: light beams fly from the skill button (pet) to the exact cells
     // about to explode/convert, before any blast is applied.
     if (!reducedMotionRef.current && skillButtonRef.current) {
@@ -1993,10 +2013,10 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         if (beams.length > 0) {
           setSkillBeams((prev) => [...prev, ...beams].slice(-5));
           const beamIds = new Set(beams.map((b) => b.id));
-          window.setTimeout(() => {
+          scheduleTimeout(() => {
             setSkillBeams((prev) => prev.filter((b) => !beamIds.has(b.id)));
-          }, 340);
-          await delay(320);
+          }, 430);
+          await delay(400);
           if (runIdRef.current !== myRunId) return;
         }
       }
@@ -2005,7 +2025,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
     setBoard(skillResult.nextBoard);
     maybeShowGoalCleared(stateRef.current);
-    await delay(highGfx ? 240 : 130);
+    await delay(highGfx ? 320 : 190);
     if (runIdRef.current !== myRunId) return;
 
     if (skillResult.clearedKeys.size > 0) {
@@ -2029,7 +2049,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       if (!onUseBooster(kind, cost)) {
         setActiveBooster(null);
         setStatusToast(t(lang, 'notEnoughCoins'));
-        window.setTimeout(() => setStatusToast(null), 1600);
+        scheduleTimeout(() => setStatusToast(null), 1600);
         return;
       }
 
@@ -2060,7 +2080,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
         detonatedSpecials: [...visuals, ...expanded.detonatedSpecials],
       });
     },
-    [board, endState, isBusy, isPaused, lang, onUseBooster, runCascadeLoop]
+    [board, endState, isBusy, isPaused, lang, onUseBooster, runCascadeLoop, scheduleTimeout, voidKeys]
   );
 
   const handleBoosterClick = (type: BoosterType) => {
@@ -2068,7 +2088,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     if (type === 'shuffle') {
       if (!onUseBooster('shuffle', BOOSTER_COSTS.shuffle)) {
         setStatusToast(t(lang, 'notEnoughCoins'));
-        window.setTimeout(() => setStatusToast(null), 1600);
+        scheduleTimeout(() => setStatusToast(null), 1600);
         return;
       }
       soundEngine.playSpecialCreate();
@@ -2077,7 +2097,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
       setHintKeys(new Set());
       setBoard((prev) => shuffleBoardWithVoid(prev, voidKeys));
       setStatusToast(t(lang, 'noMovesShuffle'));
-      window.setTimeout(() => setStatusToast(null), 1200);
+      scheduleTimeout(() => setStatusToast(null), 1200);
       return;
     }
 
@@ -2085,7 +2105,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
     const cost = BOOSTER_COSTS[type];
     if (freeCount <= 0 && save.dewCoins < cost) {
       setStatusToast(t(lang, 'notEnoughCoins'));
-      window.setTimeout(() => setStatusToast(null), 1600);
+      scheduleTimeout(() => setStatusToast(null), 1600);
       return;
     }
     soundEngine.playTap();
@@ -2566,8 +2586,8 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                     }
                     transition={
                       highGfx
-                        ? {layout: {type: 'spring', stiffness: 420, damping: 29, mass: 0.72}, duration: 0.15}
-                        : {duration: 0.1}
+                        ? {layout: {type: 'spring', stiffness: 340, damping: 28, mass: 0.85}, duration: 0.2}
+                        : {duration: 0.14}
                     }
                     transformTemplate={GPU_TRANSFORM_TEMPLATE}
                     style={
@@ -2790,10 +2810,15 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                       initial={{opacity: 0, y: 4, scale: 0.7}}
                       animate={{opacity: [0, 1, 1, 0], y: -34, scale: fs.isBig ? 1.18 : 1}}
                       exit={{opacity: 0}}
-                      transition={{duration: 0.68, ease: 'easeOut'}}
+                      transition={{duration: 0.85, ease: 'easeOut'}}
                       transformTemplate={GPU_TRANSFORM_TEMPLATE}
-                      style={{top: `${topPct}%`, left: `${leftPct}%`, willChange: 'transform, opacity'}}
-                      className={`absolute -translate-x-1/2 -translate-y-1/2 font-mono-num font-extrabold tracking-tight drop-shadow-[0_2px_0_#4A2E1B] ${
+                      style={{
+                        top: `${topPct}%`,
+                        left: `${leftPct}%`,
+                        textShadow: '0 2px 0 #4A2E1B',
+                        willChange: 'transform, opacity',
+                      }}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 font-mono-num font-extrabold tracking-tight ${
                         fs.isBig ? 'text-lg sm:text-xl text-[#FDE047]' : 'text-sm sm:text-base text-[#FFFDF5]'
                       }`}
                     >
@@ -2869,8 +2894,9 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                         interactive={false}
                       />
                     </div>
-                    <span className="relative z-50 font-display text-sm sm:text-base font-extrabold text-[#4A2E1B] bg-[#FDE047] border-[2.5px] border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-3 py-0.5 rounded-xl whitespace-nowrap">
-                      ⚡ {skillBanner.skillName}!
+                    <span className="relative z-50 inline-flex items-center gap-1 font-display text-sm sm:text-base font-extrabold text-[#4A2E1B] bg-[#FDE047] border-[2.5px] border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B] px-3 py-0.5 rounded-xl whitespace-nowrap">
+                      <Zap className="w-3.5 h-3.5 shrink-0 fill-current" strokeWidth={2.5} aria-hidden="true" />
+                      <span>{skillBanner.skillName}!</span>
                     </span>
                   </motion.div>
                 </motion.div>
@@ -3065,7 +3091,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                   opacity: [1, 1, 0.15],
                 }}
                 exit={{opacity: 0}}
-                transition={{duration: 0.52, times: [0, 0.45, 1], ease: 'easeInOut'}}
+                transition={{duration: 0.62, times: [0, 0.45, 1], ease: 'easeInOut'}}
                 transformTemplate={GPU_TRANSFORM_TEMPLATE}
                 style={{willChange: 'transform, opacity'}}
                 className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 w-6 h-6"
@@ -3089,7 +3115,7 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
               initial={{x: beam.startX, y: beam.startY, scale: 0.6, opacity: 0}}
               animate={{x: beam.endX, y: beam.endY, scale: [0.6, 1.25, 1], opacity: [0, 1, 1]}}
               exit={{opacity: 0}}
-              transition={{duration: 0.32, ease: 'easeOut'}}
+              transition={{duration: 0.4, ease: 'easeOut'}}
               transformTemplate={GPU_TRANSFORM_TEMPLATE}
               style={{
                 willChange: 'transform, opacity',
@@ -3180,13 +3206,19 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
 
       {/* Victory / Defeat / Endless Modal */}
       {endState && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(45,28,16,0.55)] p-4 overflow-hidden">
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(45,28,16,0.55)] px-4 overflow-hidden"
+          style={{
+            paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+            paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+          }}
+        >
           {endState.type === 'victory' && (
             <div className="absolute inset-0 pointer-events-none overflow-hidden gpu-layer">
               {Array.from({length: 26}).map((_, idx) => {
                 const leftPct = ((idx * 19) % 94) + 3;
-                const delaySec = (idx % 7) * 0.14;
-                const dur = 2.1 + (idx % 4) * 0.35;
+                const delaySec = (idx % 7) * 0.18;
+                const dur = 2.8 + (idx % 4) * 0.4;
                 return (
                   <motion.span
                     key={idx}
@@ -3214,207 +3246,238 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
           <motion.div
             initial={{opacity: 0, scale: 0.92, y: 12}}
             animate={{opacity: 1, scale: 1, y: 0}}
-            transition={{duration: 0.2}}
-            className="relative z-10 cozy-card w-full max-w-sm bg-[var(--cozy-modal-bg)] border-[3px] border-[var(--cozy-border)] text-[var(--cozy-ink)] p-6 text-center space-y-4"
+            transition={{duration: 0.24}}
+            className="relative z-10 cozy-card w-full max-w-sm max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] flex flex-col bg-[var(--cozy-modal-bg)] border-[3px] border-[var(--cozy-border)] text-[var(--cozy-ink)] overflow-hidden text-center"
           >
-            {endState.type === 'victory' && (
-              <>
-                <div className="flex justify-center">
-                  <CritterPuppet
-                    id={companion.id}
-                    reaction="smug"
-                    accessoryId={companion.id === 'momo' ? save.equippedAccessoryId : 'none'}
-                    size={112}
-                  />
-                </div>
-                <div className="flex items-center justify-center gap-2">
-                  {[1, 2, 3].map((s) => (
-                    <motion.span
-                      key={s}
-                      initial={{scale: 0.4, opacity: 0}}
-                      animate={
-                        s <= endState.stars
-                          ? {scale: [0.4, 1.55, 1], opacity: [0, 1, 1]}
-                          : {scale: 1, opacity: 1}
-                      }
-                      transition={
-                        s <= endState.stars
-                          ? {duration: 0.36, delay: reducedMotionRef.current ? 0 : (s - 1) * 0.16}
-                          : {duration: 0.2}
-                      }
-                      onAnimationStart={() => {
-                        if (s <= endState.stars) soundEngine.playStarImpact(s);
-                      }}
-                      className="inline-block"
-                    >
-                      <Star
-                        className={`w-9 h-9 ${
-                          s <= endState.stars
-                            ? 'fill-[#FDE047] text-[#4A2E1B]'
-                            : 'text-[var(--cozy-ink)]/20'
-                        }`}
-                        strokeWidth={2.2}
+            {endState.type === 'victory' && (() => {
+              const hasUnlocked = endState.newlyUnlocked.length > 0;
+              const hasNextLevel = level.id < LEVELS.length;
+              return (
+                <>
+                  <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pre-level-scroll px-4 pt-4 pb-3 space-y-2.5">
+                    <div className="flex justify-center">
+                      <CritterPuppet
+                        id={companion.id}
+                        reaction="smug"
+                        accessoryId={companion.id === 'momo' ? save.equippedAccessoryId : 'none'}
+                        size={hasUnlocked ? 78 : 98}
                       />
-                    </motion.span>
-                  ))}
-                </div>
-                <h2 className="font-display text-2xl font-bold text-[var(--cozy-ink)]">
-                  {t(lang, 'victoryTitle')}
-                </h2>
-                <div className="font-mono-num text-3xl font-bold text-[var(--cozy-accent)]">
-                  {displayScore.toLocaleString()}
-                </div>
-                <div className="flex items-center justify-center gap-3 text-sm font-mono-num font-bold">
-                  <span className="bg-[#E4F5E1] border-2 border-[#4A2E1B] rounded-xl px-3 py-1 text-[#245A27] inline-flex items-center gap-1">
-                    <Sparkles className="w-4 h-4 text-[#4CAF50]" strokeWidth={2.5} />+{endState.treatsEarned}
-                  </span>
-                  <span className="bg-[#FFF4CC] border-2 border-[#4A2E1B] rounded-xl px-3 py-1 text-[#4A2E1B] inline-flex items-center gap-1">
-                    <Coins className="w-4 h-4 text-[#E87A3E]" strokeWidth={2.5} />+{endState.coinsEarned}
-                  </span>
-                </div>
-
-                {mode === 'campaign' && (() => {
-                  const activeWish = getActiveLoftWish(save);
-                  if (!activeWish) return null;
-                  const wishOwned = save.ownedDecor.includes(activeWish.itemId);
-                  const wishMissing = Math.max(0, activeWish.item.price - save.dewCoins);
-                  const isReady = wishOwned || wishMissing === 0;
-                  return (
-                    <div
-                      data-testid="victory-wish-progress"
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--cozy-card-butter)] border-2 border-[var(--cozy-border)] px-3 py-1 text-xs font-bold text-[var(--cozy-ink)] max-w-full"
-                    >
-                      <Heart
-                        className={`w-3.5 h-3.5 shrink-0 ${
-                          isReady
-                            ? 'fill-[#E85D4A] text-[var(--cozy-border)]'
-                            : 'fill-[#F48B82] text-[var(--cozy-border)]'
-                        }`}
-                        strokeWidth={2.2}
-                      />
-                      <span className="truncate">
-                        {isReady
-                          ? `${activeWish.item.name[lang]} · ${t(lang, 'wishMatchReady')}`
-                          : `${t(lang, 'wishMatchMorePrefix')} ${wishMissing} ${t(lang, 'wishMatchMoreSuffix')} ${activeWish.item.name[lang]}`}
+                    </div>
+                    <div className="flex items-center justify-center gap-1.5">
+                      {[1, 2, 3].map((s) => (
+                        <motion.span
+                          key={s}
+                          initial={{scale: 0.4, opacity: 0}}
+                          animate={
+                            s <= endState.stars
+                              ? {scale: [0.4, 1.48, 1], opacity: [0, 1, 1]}
+                              : {scale: 1, opacity: 1}
+                          }
+                          transition={
+                            s <= endState.stars
+                              ? {duration: 0.44, delay: reducedMotionRef.current ? 0 : (s - 1) * 0.24}
+                              : {duration: 0.2}
+                          }
+                          onAnimationStart={() => {
+                            if (s <= endState.stars) soundEngine.playStarImpact(s);
+                          }}
+                          className="inline-block"
+                        >
+                          <Star
+                            className={`${hasUnlocked ? 'w-8 h-8' : 'w-9 h-9'} ${
+                              s <= endState.stars
+                                ? 'fill-[#FDE047] text-[#4A2E1B]'
+                                : 'text-[var(--cozy-ink)]/20'
+                            }`}
+                            strokeWidth={2.2}
+                          />
+                        </motion.span>
+                      ))}
+                    </div>
+                    <h2 className="font-display text-xl sm:text-2xl font-bold text-[var(--cozy-ink)] leading-tight">
+                      {t(lang, 'victoryTitle')}
+                    </h2>
+                    <div className="font-mono-num text-2xl sm:text-3xl font-bold text-[var(--cozy-accent)] leading-none">
+                      {displayScore.toLocaleString()}
+                    </div>
+                    <div className="flex items-center justify-center gap-2.5 text-sm font-mono-num font-bold pt-0.5">
+                      <span className="bg-[#E4F5E1] border-2 border-[#4A2E1B] rounded-xl px-2.5 py-0.5 text-[#245A27] inline-flex items-center gap-1">
+                        <Sparkles className="w-3.5 h-3.5 text-[#4CAF50]" strokeWidth={2.5} />+{endState.treatsEarned}
+                      </span>
+                      <span className="bg-[#FFF4CC] border-2 border-[#4A2E1B] rounded-xl px-2.5 py-0.5 text-[#4A2E1B] inline-flex items-center gap-1">
+                        <Coins className="w-3.5 h-3.5 text-[#E87A3E]" strokeWidth={2.5} />+{endState.coinsEarned}
                       </span>
                     </div>
-                  );
-                })()}
 
-                {endState.newlyUnlocked.length > 0 && (
-                  <div className="rounded-2xl bg-[#FFFDF5] border-[2.5px] border-[#4A2E1B] p-3.5 space-y-2.5 text-left">
-                    <p className="text-xs font-extrabold text-[#E87A3E] text-center">
-                      {t(lang, 'newCritterUnlocked')}
-                    </p>
-                    <div className="space-y-2">
-                      {endState.newlyUnlocked.map((cid) => {
-                        const cCfg = getCritterById(cid);
-                        const isEquippedNow = save.activeCompanionId === cid;
-                        return (
-                          <div
-                            key={cid}
-                            className="flex items-center gap-2.5 rounded-xl bg-[#FFF4CC]/60 border-2 border-[#4A2E1B]/25 p-2"
-                          >
-                            <div className="shrink-0">
-                              <CritterPuppet id={cid} size={56} reaction="bounce" />
-                            </div>
-                            <div className="min-w-0 flex-1 space-y-0.5">
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-xs font-extrabold text-[#4A2E1B]">
-                                  {cCfg.name[lang]}
-                                </span>
-                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFDF5] border border-[#4A2E1B]/30 px-1.5 py-0.5 text-[10px] font-bold text-[#755038]">
-                                  <span className="w-3 h-3 inline-block">
-                                    <GemIcon gem={cCfg.skill.chargeGem} highGraphics={false} />
-                                  </span>
-                                  {cCfg.skill.name[lang]}
-                                </span>
+                    {mode === 'campaign' && (() => {
+                      const activeWish = getActiveLoftWish(save);
+                      if (!activeWish) return null;
+                      const wishOwned = save.ownedDecor.includes(activeWish.itemId);
+                      const wishMissing = Math.max(0, activeWish.item.price - save.dewCoins);
+                      const isReady = wishOwned || wishMissing === 0;
+                      return (
+                        <div
+                          data-testid="victory-wish-progress"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--cozy-card-butter)] border-2 border-[var(--cozy-border)] px-2.5 py-1 text-[11px] font-bold text-[var(--cozy-ink)] max-w-full"
+                        >
+                          <Heart
+                            className={`w-3.5 h-3.5 shrink-0 ${
+                              isReady
+                                ? 'fill-[#E85D4A] text-[var(--cozy-border)]'
+                                : 'fill-[#F48B82] text-[var(--cozy-border)]'
+                            }`}
+                            strokeWidth={2.2}
+                          />
+                          <span className="truncate">
+                            {isReady
+                              ? `${activeWish.item.name[lang]} · ${t(lang, 'wishMatchReady')}`
+                              : `${t(lang, 'wishMatchMorePrefix')} ${wishMissing} ${t(lang, 'wishMatchMoreSuffix')} ${activeWish.item.name[lang]}`}
+                          </span>
+                        </div>
+                      );
+                    })()}
+
+                    {hasUnlocked && (
+                      <div className="rounded-2xl bg-[var(--cozy-card)] border-[2.5px] border-[var(--cozy-border)] p-2.5 space-y-2 text-left">
+                        <p className="text-[11px] font-extrabold text-[var(--cozy-accent)] text-center leading-tight">
+                          {t(lang, 'newCritterUnlocked')}
+                        </p>
+                        <div className="space-y-1.5">
+                          {endState.newlyUnlocked.map((cid) => {
+                            const cCfg = getCritterById(cid);
+                            const isEquippedNow = save.activeCompanionId === cid;
+                            return (
+                              <div
+                                key={cid}
+                                className="flex items-start gap-2 rounded-xl bg-[var(--cozy-card-butter)] border-2 border-[var(--cozy-border)]/25 p-2"
+                              >
+                                <div className="shrink-0 pt-0.5">
+                                  <CritterPuppet id={cid} size={48} reaction="bounce" />
+                                </div>
+                                <div className="min-w-0 flex-1 space-y-1">
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    <span className="text-xs font-extrabold text-[var(--cozy-ink)]">
+                                      {cCfg.name[lang]}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--cozy-card)] border border-[var(--cozy-border)]/30 px-1.5 py-0.5 text-[10px] font-bold text-[var(--cozy-ink-soft)] max-w-full">
+                                      <span className="w-3 h-3 shrink-0 inline-block">
+                                        <GemIcon gem={cCfg.skill.chargeGem} highGraphics={false} />
+                                      </span>
+                                      <span className="truncate">{cCfg.skill.name[lang]}</span>
+                                    </span>
+                                  </div>
+                                  <p className="text-[10.5px] font-semibold text-[var(--cozy-ink-soft)] leading-snug">
+                                    {cCfg.skill.description[lang]}
+                                  </p>
+                                  {hasNextLevel && onEquipCritterAndTryNext && (
+                                    <button
+                                      type="button"
+                                      disabled={isEquippedNow}
+                                      onClick={() => onEquipCritterAndTryNext(cid, level.id + 1)}
+                                      className={`mt-0.5 inline-flex max-w-full items-center gap-1 rounded-lg px-2.5 py-1.5 min-h-[34px] text-[11px] font-extrabold border-2 border-[var(--cozy-border)] leading-tight ${
+                                        isEquippedNow
+                                          ? 'bg-[#E4F5E1] text-[#245A27] cursor-default'
+                                          : 'bg-[#FDE047] hover:bg-[#FACC15] text-[#4A2E1B] cursor-pointer'
+                                      }`}
+                                    >
+                                      <Zap className="w-3 h-3 shrink-0" strokeWidth={2.5} />
+                                      <span className="truncate">
+                                        {isEquippedNow ? t(lang, 'equippedNextBtn') : t(lang, 'equipAndTryBtn')}
+                                      </span>
+                                    </button>
+                                  )}
+                                </div>
                               </div>
-                              <p className="text-[11px] font-semibold text-[#755038] leading-snug">
-                                {cCfg.skill.description[lang]}
-                              </p>
-                              {level.id < LEVELS.length && onEquipCritterAndTryNext && (
-                                <button
-                                  type="button"
-                                  disabled={isEquippedNow}
-                                  onClick={() => onEquipCritterAndTryNext(cid, level.id + 1)}
-                                  className={`mt-1 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold border-2 border-[#4A2E1B] ${
-                                    isEquippedNow
-                                      ? 'bg-[#E4F5E1] text-[#245A27] cursor-default'
-                                      : 'bg-[#FDE047] hover:bg-[#FACC15] text-[#4A2E1B] cursor-pointer'
-                                  }`}
-                                >
-                                  <Zap className="w-3 h-3 shrink-0" strokeWidth={2.5} />
-                                  <span>
-                                    {isEquippedNow ? t(lang, 'equippedNextBtn') : t(lang, 'equipAndTryBtn')}
-                                  </span>
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
 
-                <div className="space-y-2.5 pt-2">
-                  {level.id < LEVELS.length && (
-                    <button
-                      type="button"
-                      onClick={() => onStartNextLevel(level.id + 1)}
-                      className="cozy-btn w-full min-h-[48px] bg-[#E87A3E] text-[#FFFDF5] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#D6692F] cursor-pointer"
-                    >
-                      <span>{t(lang, 'nextLevel')}</span>
-                      <ArrowRight className="w-4 h-4" strokeWidth={2.5} />
-                    </button>
-                  )}
-                  {onReplayLevel && (
-                    <button
-                      type="button"
-                      onClick={() => onReplayLevel(level.id)}
-                      className="cozy-btn w-full min-h-[46px] bg-[#FFFDF5] text-[#4A2E1B] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#FFF4CC] cursor-pointer"
-                    >
-                      <RotateCcw className="w-4 h-4" strokeWidth={2.5} />
-                      <span>{t(lang, 'replayLevelCta')}</span>
-                    </button>
-                  )}
-                  {endState.newlyUnlocked.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={onOpenSanctuary}
-                      className="cozy-btn w-full min-h-[46px] bg-[#4CAF50] text-[#FFFDF5] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#3F9A43] cursor-pointer"
-                    >
-                      <Heart className="w-4 h-4" strokeWidth={2.5} />
-                      <span>{t(lang, 'visitSanctuary')}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onExitHome(endState.coinsEarned)}
-                    className="cozy-btn w-full min-h-[46px] bg-[#FFFDF5] text-[#4A2E1B] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#FFF4CC] cursor-pointer"
-                  >
-                    <Home className="w-4 h-4" strokeWidth={2.5} />
-                    <span>{t(lang, 'quitToMap')}</span>
-                  </button>
-                </div>
-              </>
-            )}
+                  <div className="shrink-0 px-4 pt-2.5 pb-4 border-t-2 border-[var(--cozy-border)]/15 bg-[var(--cozy-modal-bg)] space-y-2">
+                    {hasNextLevel && (
+                      <button
+                        type="button"
+                        onClick={() => onStartNextLevel(level.id + 1)}
+                        className="cozy-btn w-full min-h-[46px] bg-[#E87A3E] text-[#FFFDF5] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#D6692F] cursor-pointer"
+                      >
+                        <span>{t(lang, 'nextLevel')}</span>
+                        <ArrowRight className="w-4 h-4" strokeWidth={2.5} />
+                      </button>
+                    )}
+                    {hasUnlocked ? (
+                      <>
+                        <div className={`grid gap-2 ${onReplayLevel ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                          {onReplayLevel && (
+                            <button
+                              type="button"
+                              onClick={() => onReplayLevel(level.id)}
+                              className="cozy-btn w-full min-h-[44px] bg-[var(--cozy-card)] text-[var(--cozy-ink)] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 hover:bg-[var(--cozy-card-butter)] cursor-pointer px-2"
+                            >
+                              <RotateCcw className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+                              <span className="truncate">{t(lang, 'replayLevelCta')}</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={onOpenSanctuary}
+                            className="cozy-btn w-full min-h-[44px] bg-[#4CAF50] text-[#FFFDF5] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 hover:bg-[#3F9A43] cursor-pointer px-2"
+                          >
+                            <Heart className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+                            <span className="truncate">{t(lang, 'visitSanctuary')}</span>
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onExitHome(endState.coinsEarned)}
+                          className="cozy-btn w-full min-h-[44px] bg-[var(--cozy-card)] text-[var(--cozy-ink)] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 hover:bg-[var(--cozy-card-butter)] cursor-pointer"
+                        >
+                          <Home className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+                          <span>{t(lang, 'quitToMap')}</span>
+                        </button>
+                      </>
+                    ) : (
+                      <div className={`grid gap-2 ${onReplayLevel ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                        {onReplayLevel && (
+                          <button
+                            type="button"
+                            onClick={() => onReplayLevel(level.id)}
+                            className="cozy-btn w-full min-h-[44px] bg-[var(--cozy-card)] text-[var(--cozy-ink)] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 hover:bg-[var(--cozy-card-butter)] cursor-pointer px-2"
+                          >
+                            <RotateCcw className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+                            <span className="truncate">{t(lang, 'replayLevelCta')}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onExitHome(endState.coinsEarned)}
+                          className="cozy-btn w-full min-h-[44px] bg-[var(--cozy-card)] text-[var(--cozy-ink)] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 hover:bg-[var(--cozy-card-butter)] cursor-pointer px-2"
+                        >
+                          <Home className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+                          <span className="truncate">{t(lang, 'quitToMap')}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
 
             {endState.type === 'defeat' && (
-              <>
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pre-level-scroll p-5 space-y-3.5">
                 <div className="flex justify-center">
                   <CritterPuppet
                     id={companion.id}
                     reaction="shocked"
                     accessoryId={companion.id === 'momo' ? save.equippedAccessoryId : 'none'}
-                    size={110}
+                    size={104}
                   />
                 </div>
-                <h2 className="font-display text-2xl font-bold text-[#4A2E1B]">
+                <h2 className="font-display text-2xl font-bold text-[var(--cozy-ink)]">
                   {t(lang, 'defeatTitle')}
                 </h2>
-                <div className="font-mono-num text-2xl font-bold text-[#E87A3E]">
+                <div className="font-mono-num text-2xl font-bold text-[var(--cozy-accent)]">
                   {score.toLocaleString()}
                 </div>
                 <div className="space-y-2.5 pt-2">
@@ -3429,23 +3492,23 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => onExitHome()}
-                    className="cozy-btn w-full min-h-[46px] bg-[#FFFDF5] text-[#4A2E1B] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#FFF4CC] cursor-pointer"
+                    className="cozy-btn w-full min-h-[46px] bg-[var(--cozy-card)] text-[var(--cozy-ink)] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[var(--cozy-card-butter)] cursor-pointer"
                   >
                     <Home className="w-4 h-4" strokeWidth={2.5} />
                     <span>{t(lang, 'quitToMap')}</span>
                   </button>
                 </div>
-              </>
+              </div>
             )}
 
             {endState.type === 'endlessOver' && (
-              <>
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pre-level-scroll p-5 space-y-3.5">
                 <div className="flex justify-center">
                   <CritterPuppet
                     id={companion.id}
                     reaction={endState.isNewBest ? 'happy' : 'curious'}
                     accessoryId={companion.id === 'momo' ? save.equippedAccessoryId : 'none'}
-                    size={105}
+                    size={100}
                   />
                 </div>
                 {endState.isNewBest && (
@@ -3453,10 +3516,10 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                     {t(lang, 'newBest')}
                   </p>
                 )}
-                <h2 className="font-display text-2xl font-bold text-[#4A2E1B]">
+                <h2 className="font-display text-2xl font-bold text-[var(--cozy-ink)]">
                   {t(lang, 'endlessOverTitle')}
                 </h2>
-                <div className="font-mono-num text-3xl font-bold text-[#E87A3E]">
+                <div className="font-mono-num text-3xl font-bold text-[var(--cozy-accent)]">
                   {endState.finalScore.toLocaleString()}
                 </div>
                 <div className="flex items-center justify-center gap-3 text-sm font-mono-num font-bold">
@@ -3508,13 +3571,13 @@ export const Match3Screen: React.FC<Match3ScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => onExitHome(endState.coinsEarned)}
-                    className="cozy-btn w-full min-h-[46px] bg-[#FFFDF5] text-[#4A2E1B] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#FFF4CC] cursor-pointer"
+                    className="cozy-btn w-full min-h-[46px] bg-[var(--cozy-card)] text-[var(--cozy-ink)] font-bold text-sm inline-flex items-center justify-center gap-2 hover:bg-[var(--cozy-card-butter)] cursor-pointer"
                   >
                     <Home className="w-4 h-4" strokeWidth={2.5} />
                     <span>{t(lang, 'quitToMap')}</span>
                   </button>
                 </div>
-              </>
+              </div>
             )}
           </motion.div>
         </div>

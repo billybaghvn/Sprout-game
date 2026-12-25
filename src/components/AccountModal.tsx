@@ -1,4 +1,4 @@
-import React, {useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Capacitor} from '@capacitor/core';
 import {
   AlertCircle,
@@ -12,6 +12,7 @@ import {
   Music,
   Share2,
   Smartphone,
+  Sparkles,
   Sun,
   Upload,
   Volume2,
@@ -120,6 +121,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [pendingRestore, setPendingRestore] = useState<PlayerSaveData | null>(null);
   const [backupExpanded, setBackupExpanded] = useState(false);
   const [pastedBackupCode, setPastedBackupCode] = useState('');
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const isNativeOrAndroidWebView =
     Capacitor.isNativePlatform() ||
@@ -468,7 +477,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             {/* High Graphics Toggle */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-bold min-w-0">
-                <span className="w-4 h-4 text-center text-[#E87A3E] font-bold shrink-0">✦</span>
+                <Sparkles className="w-4 h-4 text-[#E87A3E] shrink-0" strokeWidth={2.5} aria-hidden="true" />
                 <span className="whitespace-nowrap">{t(lang, 'highGraphicsLabel')}</span>
               </div>
               <button
@@ -499,7 +508,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </div>
                 <div className="min-w-0 flex-1 space-y-1">
                   <h3 className="font-display text-base font-bold text-[#4A2E1B] leading-snug">
-                    Buy Sprout a Coffee ☕
+                    Buy Sprout a Coffee
                   </h3>
                   <p className="text-xs font-medium text-[#755038] leading-relaxed">
                     100% free &amp; ad-free. Your support helps me build more levels!

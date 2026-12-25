@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import {Heart} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {AccessoryId, CritterId, ReactionType} from '../types/game';
 import {CritterPuppet} from './CritterPuppet';
@@ -241,7 +242,7 @@ export const RoamingCritter: React.FC<RoamingCritterProps> = React.memo(
               style={{willChange: 'transform, opacity'}}
               className="bond-pop-pill absolute -top-6 left-1/2 -translate-x-1/2 inline-flex items-center gap-0.5 rounded-full px-2.5 py-0.5 text-[11px] font-mono-num font-extrabold whitespace-nowrap pointer-events-none z-30"
             >
-              <span>♥</span>
+              <Heart className="w-3 h-3 fill-current shrink-0" strokeWidth={2.5} aria-hidden="true" />
               <span>+1 bond!</span>
             </motion.div>
           ))}

@@ -15,9 +15,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
     id: 1,
     isTutorial: true,
     tutorialKind: 'match3',
-    title: {vi: 'Màn 1 · Làm Quen Match-3', en: 'Level 1 · Match-3 Basics'},
+    title: {en: 'Level 1 · Match-3 Basics'},
     subtitle: {
-      vi: 'Hướng dẫn 1/3: Vuốt ghép 3 viên ngọc cùng loại và thử kích hoạt kỹ năng của Momo!',
       en: 'Tutorial 1/3: Swipe to match 3 identical gems and cast Momo’s companion skill!',
     },
     moves: 15,
@@ -34,9 +33,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
     id: 2,
     isTutorial: true,
     tutorialKind: 'sunbeam',
-    title: {vi: 'Màn 2 · Tia Nắng Quét Bàn', en: 'Level 2 · Sunbeam Striper'},
+    title: {en: 'Level 2 · Sunbeam Striper'},
     subtitle: {
-      vi: 'Hướng dẫn 2/6: Ghép 4 viên thẳng hàng để tạo Tia Nắng quét cả hàng hoặc cột!',
       en: 'Tutorial 2/6: Match 4 in a row to forge a Sunbeam Striper that sweeps a whole row or column!',
     },
     moves: 18,
@@ -53,9 +51,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
     id: 3,
     isTutorial: true,
     tutorialKind: 'bomb',
-    title: {vi: 'Màn 3 · Bom Hạt Dẻ 3×3', en: 'Level 3 · Acorn Bomb 3×3'},
+    title: {en: 'Level 3 · Acorn Bomb 3×3'},
     subtitle: {
-      vi: 'Hướng dẫn 3/6: Ghép 5 viên hình chữ L hoặc T để tạo Bom Hạt Dẻ nổ tung vùng 3×3!',
       en: 'Tutorial 3/6: Match 5 in an L or T shape to forge an Acorn Bomb with a 3×3 blast!',
     },
     moves: 18,
@@ -72,9 +69,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
     id: 4,
     isTutorial: true,
     tutorialKind: 'moss',
-    title: {vi: 'Màn 4 · Dọn Rêu Cổ Thụ', en: 'Level 4 · Clearing Moss'},
+    title: {en: 'Level 4 · Clearing Moss'},
     subtitle: {
-      vi: 'Hướng dẫn 4/6: Ghép ngọc ngay trên các ô rêu xanh để dọn sạch thảm rêu cổ thụ!',
       en: 'Tutorial 4/6: Match gems directly over green mossy tiles to clear the forest floor!',
     },
     moves: 20,
@@ -96,9 +92,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 5,
-    title: {vi: 'Màn 5 · Suối Đom Đóm', en: 'Level 5 · Firefly Brook'},
+    title: {en: 'Level 5 · Firefly Brook'},
     subtitle: {
-      vi: 'Dọn sạch rêu ven suối và thu thập Hoa Trăng để mở khóa Kiko!',
       en: 'Clear brook moss and gather Candy Jars to welcome Kiko!',
     },
     moves: 22,
@@ -126,9 +121,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
     id: 6,
     isTutorial: true,
     tutorialKind: 'rainbow',
-    title: {vi: 'Màn 6 · Cầu Vồng Lăng Kính', en: 'Level 6 · Rainbow Prism'},
+    title: {en: 'Level 6 · Rainbow Prism'},
     subtitle: {
-      vi: 'Hướng dẫn 5/6: Xuất hiện Nấm Sao! Ghép 5 viên thẳng hàng để gọi Cầu Vồng Lăng Kính.',
       en: 'Tutorial 5/6: Violet Shrooms arrive! Match 5 in a line for a Rainbow Prism Orb.',
     },
     moves: 22,
@@ -148,9 +142,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 7,
-    title: {vi: 'Màn 7 · Vườn Mật Ong', en: 'Level 7 · Honey Glade'},
+    title: {en: 'Level 7 · Honey Glade'},
     subtitle: {
-      vi: 'Tận dụng kỹ năng linh thú đồng hành khi thanh năng lượng đầy!',
       en: 'Unleash your companion skill as soon as the gauge fills!',
     },
     moves: 22,
@@ -167,9 +160,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
     id: 8,
     isTutorial: true,
     tutorialKind: 'special_combo',
-    title: {vi: 'Màn 8 · Kết Hợp Siêu Nổ', en: 'Level 8 · Special Combo'},
+    title: {en: 'Level 8 · Special Combo'},
     subtitle: {
-      vi: 'Hướng dẫn 6/6: Hoán đổi 2 viên đặc biệt cạnh nhau để tạo vụ nổ khổng lồ dọn 12 ô rêu!',
       en: 'Tutorial 6/6: Swap two adjacent special gems together for a giant cross-board blast!',
     },
     moves: 24,
@@ -201,9 +193,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 9,
-    title: {vi: 'Màn 9 · Hoàng Hôn Đèn Lồng', en: 'Level 9 · Lantern Dusk'},
+    title: {en: 'Level 9 · Lantern Dusk'},
     subtitle: {
-      vi: 'Thu thập bộ ba Hoa Trăng, Nấm Sao và Hổ Phách.',
       en: 'Gather Candy Jars, Violet Shrooms, and Honey Jars.',
     },
     moves: 24,
@@ -220,9 +211,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   {
     id: 10,
     tutorialKind: 'booster_hint',
-    title: {vi: 'Màn 10 · Trái Tim Rừng Xanh', en: 'Level 10 · Heart of the Woods'},
+    title: {en: 'Level 10 · Heart of the Woods'},
     subtitle: {
-      vi: 'Giải phóng 14 ô rêu giữa khu vườn cổ thụ — thử trợ năng Bấm Đập khi gặp ô rêu khó!',
       en: 'Free 14 mossy heartwood tiles — use Paw Tap anytime for tricky spots!',
     },
     moves: 25,
@@ -257,9 +247,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 11,
-    title: {vi: 'Màn 11 · Cơn Mưa Sao Băng', en: 'Level 11 · Starfall Clearing'},
+    title: {en: 'Level 11 · Starfall Clearing'},
     subtitle: {
-      vi: 'Tạo chuỗi combo lớn để đạt mốc điểm cao!',
       en: 'Chain cascade combos to reach a soaring score target!',
     },
     moves: 24,
@@ -274,9 +263,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 12,
-    title: {vi: 'Màn 12 · Lễ Hội Ánh Sao', en: 'Level 12 · Starlight Festival'},
+    title: {en: 'Level 12 · Starlight Festival'},
     subtitle: {
-      vi: 'Thử thách cuối cùng của khu vườn phép thuật — dùng hết sức mạnh linh thú!',
       en: 'The grand finale of the enchanted grove — channel full companion magic!',
     },
     moves: 26,
@@ -312,9 +300,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 13,
-    title: {vi: 'Level 13 · Sunbeam Breeze', en: 'Level 13 · Sunbeam Breeze'},
+    title: {en: 'Level 13 · Sunbeam Breeze'},
     subtitle: {
-      vi: 'Fast-paced opener: gather crisp leaves and amber drops in a quick dash!',
       en: 'Fast-paced opener: gather crisp leaves and amber drops in a quick dash!',
     },
     moves: 18,
@@ -329,9 +316,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 14,
-    title: {vi: 'Level 14 · Pebble Stepping', en: 'Level 14 · Pebble Stepping'},
+    title: {en: 'Level 14 · Pebble Stepping'},
     subtitle: {
-      vi: 'Clear 8 mossy stepping stones and forge special gems along the brook.',
       en: 'Clear 8 mossy stepping stones and forge special gems along the brook.',
     },
     moves: 19,
@@ -356,9 +342,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 15,
-    title: {vi: 'Level 15 · Woodland Pantry', en: 'Level 15 · Woodland Pantry'},
+    title: {en: 'Level 15 · Woodland Pantry'},
     subtitle: {
-      vi: 'Steady harvest: stock up on berries and star mushrooms for the loft.',
       en: 'Steady harvest: stock up on berries and star mushrooms for the loft.',
     },
     moves: 22,
@@ -374,9 +359,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 16,
-    title: {vi: 'Level 16 · Rootwork Canopy', en: 'Level 16 · Rootwork Canopy'},
+    title: {en: 'Level 16 · Rootwork Canopy'},
     subtitle: {
-      vi: 'Challenge stage: sweep 14 mossy tiles with chained special combos!',
       en: 'Challenge stage: sweep 14 mossy tiles with chained special combos!',
     },
     moves: 25,
@@ -408,9 +392,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 17,
-    title: {vi: 'Level 17 · Clover Cascade', en: 'Level 17 · Clover Cascade'},
+    title: {en: 'Level 17 · Clover Cascade'},
     subtitle: {
-      vi: '4-color combo burst! Chain huge cascades and rack up specials.',
       en: '4-color combo burst! Chain huge cascades and rack up specials.',
     },
     moves: 20,
@@ -428,9 +411,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 18,
-    title: {vi: 'Level 18 · Dewdrop Dash', en: 'Level 18 · Dewdrop Dash'},
+    title: {en: 'Level 18 · Dewdrop Dash'},
     subtitle: {
-      vi: 'Quick-fire round: scoop up moon blossoms and berries before dusk.',
       en: 'Quick-fire round: scoop up moon blossoms and berries before dusk.',
     },
     moves: 19,
@@ -445,9 +427,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 19,
-    title: {vi: 'Level 19 · Fernglade Sprint', en: 'Level 19 · Fernglade Sprint'},
+    title: {en: 'Level 19 · Fernglade Sprint'},
     subtitle: {
-      vi: 'Clear 10 fern-moss tiles and keep the combo meter humming!',
       en: 'Clear 10 fern-moss tiles and keep the combo meter humming!',
     },
     moves: 20,
@@ -474,9 +455,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 20,
-    title: {vi: 'Level 20 · Amber Hollow', en: 'Level 20 · Amber Hollow'},
+    title: {en: 'Level 20 · Amber Hollow'},
     subtitle: {
-      vi: 'Balanced expedition: collect glowing amber, acorns, and steady specials.',
       en: 'Balanced expedition: collect glowing amber, acorns, and steady specials.',
     },
     moves: 24,
@@ -498,9 +478,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 21,
-    title: {vi: 'Level 21 · Elderwood Trial', en: 'Level 21 · Elderwood Trial'},
+    title: {en: 'Level 21 · Elderwood Trial'},
     subtitle: {
-      vi: 'Peak challenge: clear 16 ancient moss tiles and hit a towering score!',
       en: 'Peak challenge: clear 16 ancient moss tiles and hit a towering score!',
     },
     moves: 28,
@@ -534,9 +513,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 22,
-    title: {vi: 'Level 22 · Starlight Fireworks', en: 'Level 22 · Starlight Fireworks'},
+    title: {en: 'Level 22 · Starlight Fireworks'},
     subtitle: {
-      vi: '4-color combo burst! Trigger massive Rainbow Prism & Bomb chains.',
       en: '4-color combo burst! Trigger massive Rainbow Prism & Bomb chains.',
     },
     moves: 22,
@@ -551,9 +529,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 23,
-    title: {vi: 'Level 23 · Lantern Hollow', en: 'Level 23 · Lantern Hollow'},
+    title: {en: 'Level 23 · Lantern Hollow'},
     subtitle: {
-      vi: 'Navigate the carved corners and clear 12 glowing moss tiles!',
       en: 'Navigate the carved corners and clear 12 glowing moss tiles!',
     },
     moves: 22,
@@ -588,9 +565,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 24,
-    title: {vi: 'Level 24 · Whispering Pines', en: 'Level 24 · Whispering Pines'},
+    title: {en: 'Level 24 · Whispering Pines'},
     subtitle: {
-      vi: 'Gather fresh Sprout Leaves and Candy Jars while forging specials!',
       en: 'Gather fresh Sprout Leaves and Candy Jars while forging specials!',
     },
     moves: 23,
@@ -606,9 +582,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 25,
-    title: {vi: 'Level 25 · Firefly Crossing', en: 'Level 25 · Firefly Crossing'},
+    title: {en: 'Level 25 · Firefly Crossing'},
     subtitle: {
-      vi: 'Milestone Stage! Clear 14 moss tiles around the ancient tree pillar.',
       en: 'Milestone Stage! Clear 14 moss tiles around the ancient tree pillar.',
     },
     moves: 25,
@@ -640,9 +615,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 26,
-    title: {vi: 'Level 26 · Golden Acorn Vault', en: 'Level 26 · Golden Acorn Vault'},
+    title: {en: 'Level 26 · Golden Acorn Vault'},
     subtitle: {
-      vi: 'Stockpile golden acorns and honey jars to hit a gleaming score!',
       en: 'Stockpile golden acorns and honey jars to hit a gleaming score!',
     },
     moves: 24,
@@ -658,9 +632,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 27,
-    title: {vi: 'Level 27 · Dewdrop Cascade', en: 'Level 27 · Dewdrop Cascade'},
+    title: {en: 'Level 27 · Dewdrop Cascade'},
     subtitle: {
-      vi: '4-color frenzy! Chain giant cascades and unleash 7 special blasts.',
       en: '4-color frenzy! Chain giant cascades and unleash 7 special blasts.',
     },
     moves: 20,
@@ -675,9 +648,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 28,
-    title: {vi: 'Level 28 · Twilight Thicket', en: 'Level 28 · Twilight Thicket'},
+    title: {en: 'Level 28 · Twilight Thicket'},
     subtitle: {
-      vi: 'Sweep 16 thorny moss tiles across the notched woodland valley.',
       en: 'Sweep 16 thorny moss tiles across the notched woodland valley.',
     },
     moves: 26,
@@ -716,9 +688,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 29,
-    title: {vi: 'Level 29 · Moonbeam Terrace', en: 'Level 29 · Moonbeam Terrace'},
+    title: {en: 'Level 29 · Moonbeam Terrace'},
     subtitle: {
-      vi: 'Penultimate climb: blend special combos with deep moss clearing!',
       en: 'Penultimate climb: blend special combos with deep moss clearing!',
     },
     moves: 26,
@@ -754,9 +725,8 @@ export const LEVELS: LevelConfigWithVoidCells[] = [
   },
   {
     id: 30,
-    title: {vi: 'Level 30 · Grand Starlight Finale', en: 'Level 30 · Grand Starlight Finale'},
+    title: {en: 'Level 30 · Grand Starlight Finale'},
     subtitle: {
-      vi: 'Chapter 1 Grand Finale! Unleash 4-color Rainbow & Bomb fireworks!',
       en: 'Chapter 1 Grand Finale! Unleash 4-color Rainbow & Bomb fireworks!',
     },
     moves: 26,

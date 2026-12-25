@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {AlertTriangle, CheckCircle2, Download, ArrowRight} from 'lucide-react';
 import {motion} from 'motion/react';
 import {t} from '../data/i18n';
@@ -17,6 +17,14 @@ export const TutorialBackupWarningModal: React.FC<TutorialBackupWarningModalProp
 }) => {
   const [downloaded, setDownloaded] = useState(false);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onContinue();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onContinue]);
+
   const handleDownload = () => {
     onDownloadAccount();
     setDownloaded(true);
@@ -24,7 +32,7 @@ export const TutorialBackupWarningModal: React.FC<TutorialBackupWarningModalProp
 
   return (
     <div
-      role="alertdialog"
+      role="dialog"
       aria-modal="true"
       aria-labelledby="backup-alert-heading"
       className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(45,28,16,0.55)] p-4"

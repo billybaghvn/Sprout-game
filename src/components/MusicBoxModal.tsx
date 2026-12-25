@@ -154,6 +154,14 @@ export const MusicBoxModal: React.FC<MusicBoxModalProps> = ({
   const [playback, setPlayback] = useState(() => soundEngine.getPlaybackStatus());
 
   useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  useEffect(() => {
     const refresh = () => {
       if (!isSeekingRef.current) {
         setPlayback(soundEngine.getPlaybackStatus());

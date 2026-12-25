@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {Bomb, Check, Coins, Flame, Footprints, Lock, Play, Star, Sun, X, Zap} from 'lucide-react';
 import {motion} from 'motion/react';
 import {CRITTERS, getCritterById} from '../data/creatures';
@@ -155,7 +155,15 @@ export const PreLevelModal: React.FC<PreLevelModalProps> = ({
   });
 
   const selectedCritter = getCritterById(selectedCritterId);
-  const titleText = level.title[lang].replace(/^(Level|Màn)\s*\d+\s*·\s*/, '');
+  const titleText = level.title[lang].replace(/^Level\s*\d+\s*·\s*/, '');
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const handleToggleBooster = (kind: PreLevelBoosterKind) => {
     const owned = inventory[kind] > 0;
